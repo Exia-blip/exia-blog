@@ -1394,6 +1394,17 @@
 
 ---
 
+## P-132 RDAP 只认可注册域：拿子域去查，活域名会被判「未注册」
+
+- **现象**：`node scripts/check-dns-delegation.mjs` 对着一个能解析、能 200 的站点报 `注册局：查不到（404）`，退出码 2「未注册或已删除」。同一时刻 `curl -L https://rdap.org/domain/sryze.cc` 是 200，`namespace` 齐全。事故当天差点又按「域名没了」处理。
+- **根因**：脚本从 `SITE_ORIGIN` 取主机名当域名查，`miu.sryze.cc` 是子域，RDAP 是**注册级**数据、只认 eTLD+1，`rdap.org` 对子域直接 404。**404 不是事实，是问错了对象。** 同类还有 `.de5.net` / `.eu.cc` / `.ddns-ip.net` 这些多级后缀，硬切最后两段会把 `sryze.cc` 切错位。
+- **复现**：`node scripts/check-dns-delegation.mjs miu.sryze.cc`（旧实现）→ 404；改跑 `... sryze.cc` → 正常打印注册商/到期/委派。修法：`rdapFor()` 从主机名逐级去掉最左标签最多探三级，谁先 200 用谁，并把「实际查询对象」打进输出。
+- **断言**：`--selftest` 的 9 条锁判定分支；查询对象的判据是输出里那行 `RDAP 查询对象 sryze.cc（miu.sryze.cc 是它的子域）` —— 有这行才证明查的是注册域，没有就是又拿子域去问了。
+- **边界**：① 不引 PSL 是有意的：只探 3 级，够覆盖本项目所有域名后缀，且不增加依赖。② 逐级回退的代价是「真未注册」的域名要 3 次请求才报 404，可接受。③ 子域是**独立 zone**（`miu.sryze.cc` 在 CF 里是单独区域）时，apex 的 RDAP 只能证明「域名活着」，证明不了子域委派 —— 子域委派看 `dig NS miu...` 与权威应答，别混为一谈。
+- **出处**：`scripts/check-dns-delegation.mjs` 的 `rdapFor()`、rdap.org 302→`tld-rdap.verisign.com`、P-128。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

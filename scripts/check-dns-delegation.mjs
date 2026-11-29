@@ -96,6 +96,21 @@ async function rdap(domain) {
   };
 }
 
+/* RDAP 只认「可注册域」（eTLD+1）。直接拿 SITE_ORIGIN 的主机名去查，子域一律 404 ——
+   2026-11-29 就是这么对着一个活着的域名报了「未注册或已删除」（P-132）。
+   不引 PSL：从主机名起逐级去掉最左标签，谁先答就用谁（最多探 3 级，够覆盖 *.de5.net / *.eu.cc 这类）。 */
+async function rdapFor(host) {
+  const labels = String(host).replace(/\.$/, '').toLowerCase().split('.').filter(Boolean);
+  const lastErr = [];
+  for (let i = 0; i <= Math.min(2, labels.length - 2); i++) {
+    const d = labels.slice(i).join('.');
+    const r = await rdap(d);
+    if (r.rdapOk) return { ...r, queried: d };
+    lastErr.push(d);
+  }
+  return { rdapOk: false, queried: labels.join('/'), tried: lastErr };
+}
+
 async function doh(name, type) {
   const out = [];
   for (const [label, url] of [
@@ -236,18 +251,19 @@ if (!domain) {
 console.log(`\n委派体检 ${domain}\n${'-'.repeat(72)}`);
 let info;
 try {
-  info = await rdap(domain);
+  info = await rdapFor(domain);
 } catch (e) {
   console.log(`  RDAP 请求失败：${e.message}（网络问题，不是域名问题）`);
   process.exit(5);
 }
 
 if (!info.rdapOk) {
-  console.log('  注册局：查不到（404）');
+  console.log(`  注册局：查不到（已试 ${(info.tried || []).join(' / ')}）`);
   const v = verdict({ rdapOk: false });
   console.log(`\n退出码 ${v.code}  ${v.why}`);
   process.exit(v.code);
 }
+if (info.queried && info.queried !== domain) console.log(`  RDAP 查询对象      ${info.queried}（${domain} 是它的子域）`);
 
 console.log(`  注册商            ${info.registrar || '-'}`);
 console.log(`  到期              ${info.expiration || '-'}`);
