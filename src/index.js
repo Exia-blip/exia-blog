@@ -1067,8 +1067,13 @@ function renderSeries(post, list) {
 /* 非系列文的兜底导航：同栏目按时间排，取前后各一篇。
    注意判断条件不能只看 post.series —— 系列里只有 1 篇公开文章时，
    renderSeries 因为「不够 2 篇」什么都不渲染，这时候如果这里也跳过，
-   那篇文章就彻底没有出口了（排障记刚上线时就是这个状态）。 */
-function renderAdjacent(post, list, seriesList) {
+   那篇文章就彻底没有出口了（排障记刚上线时就是这个状态）。
+
+   位置在右栏、不在正文卡里（2026-11-29 改）：正文底部那块两列卡片在 300px
+   的栏里会被压成每列 144px，标题一行两个字；而 ≥1400 的右栏是 sticky 的，
+   放在那里全程可见，比滚到底才出现更早一步。两块卡不会同时出现在同一页 ——
+   有系列卡时这个函数返回空，所以右栏永远是「系列 + 相关」或「相关 + 上下篇」两格。 */
+export function renderAdjacent(post, list, seriesList) {
   if (post.series && seriesList && seriesList.length > 1) return '';
   if (!list || list.length < 2) return '';
   const idx = list.findIndex((p) => p.slug === post.slug);
@@ -1091,7 +1096,11 @@ function renderAdjacent(post, list, seriesList) {
   };
   const cells = [cell(prev, 'prev', '上一篇'), cell(next, 'next', '下一篇')].filter(Boolean);
   // 只有一侧有文章时收成单列：留半个虚线空框看着像加载失败
-  return `<nav class="post-adjacent${cells.length === 1 ? ' single' : ''}" aria-label="同栏目相邻文章">
+  /* 卡头不能省：右栏里它紧挨着「相关文章」那张卡，两张白卡都只有标题行，
+     没有标题栏读者分不清哪块是横向推荐、哪块是时间序列。
+     用 h2 而非 aria-label 重复一遍 —— 可视标题本身就够做可访问名。 */
+  return `<nav class="post-adjacent${cells.length === 1 ? ' single' : ''}" aria-labelledby="post-adjacent-h">
+    <h2 class="adj-h" id="post-adjacent-h">上下篇</h2>
     ${cells.join('')}
   </nav>`;
 }
@@ -1320,10 +1329,13 @@ async function servePostPage(env, request, slug) {
       ? `<a class="series-chip" href="#series"><span class="sc-dot"></span>${esc(post.series)} · 第 ${seriesIdx + 1}/${seriesPosts.length} 篇</a>`
       : '';
 
-  /* 右栏：系列目录 + 相关文章。两者空的时候 aside 仍然渲染 ——
+  /* 右栏：系列目录 + 相关文章 + 上下篇。三者空的时候 aside 仍然渲染 ——
      它是 grid 的第三列，撤掉列会让正文在宽屏上整体左移（改版前正是靠一个
-     空的 232px 占位列把正文拨回中间的，见 ≥1600 那段的注释）。 */
-  const side = `${renderSeries(post, seriesPosts)}${renderRelated(post, related)}`;
+     空的 232px 占位列把正文拨回中间的，见 ≥1600 那段的注释）。
+     顺序即阅读动线：系列是纵向连载、相关是横向延伸、上下篇是时间序列收尾。
+     上下篇与系列卡互斥（有系列且不止一篇时 renderAdjacent 返回空），
+     所以这一列最多两块，1080–1399 的两格并排正好填满。 */
+  const side = `${renderSeries(post, seriesPosts)}${renderRelated(post, related)}${renderAdjacent(post, sameCat, seriesPosts)}`;
 
   /* 标题上方一档「读数」：只有标题带硬数字的文章才有。
      抽取规则与标题卡共用 src/stat.js —— 卡片放大 549ms、文章页却显示 20 分钟
@@ -1364,9 +1376,8 @@ async function servePostPage(env, request, slug) {
       ${renderSeries(post, seriesPosts)}
       <div class="md post-body">${bodyHtml}</div>
       <footer class="post-foot"><div class="tagbar" style="margin:0">${tagbar}</div></footer>
-      ${renderAdjacent(post, sameCat, seriesPosts)}
       </div>
-      <aside class="post-side"${side ? ' aria-label="系列与相关文章"' : ' aria-hidden="true"'}>${side}</aside>
+      <aside class="post-side"${side ? ' aria-label="文章导览"' : ' aria-hidden="true"'}>${side}</aside>
       <div class="post-tail">${renderComments(cmtRows, cmtRows.length, user)}</div>
     </article>`;
 

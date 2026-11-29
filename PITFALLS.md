@@ -1405,6 +1405,17 @@
 
 ---
 
+## P-133 用正则前缀匹配当等值判据：写成 `1fr 1fr` 它照样绿
+
+- **现象**：给右栏的上下篇写了一条「必须单列」的断言，判据是 `/grid-template-columns:\s*1fr/`。做注入验证时把值改坏成 `1fr 1fr`（正是要防的那种），断言**仍然通过**；同一轮里另一条「调用点唯一」的注入如期变红，所以差点当成「注入没生效」跳过。
+- **根因**：`1fr 1fr` 以 `1fr` 开头，前缀匹配无法区分「一列」和「两列各一份」。判据只等价于「值以 1fr 起头」，比它声称要守的属性弱一档 —— 假绿形态②。CSS 简写属性尤其容易中招：`padding: 18px` 与 `padding: 18px 18px`、`grid-template-columns: 1fr` 与 `1fr 1fr`、`font: 15px/1.2` 与 `15px/1.2 serif` 全都前缀相同。
+- **复现**：`node -e` 把 `.post-side > .post-adjacent` 块里的 `grid-template-columns: 1fr` 换成 `1fr 1fr` → 旧断言全绿；换成「取值到分号、`assert.equal` 比完整字符串」→ 立刻红并打印实际值「1fr 1fr」。
+- **断言**：`const m = block.match(/grid-template-columns:\s*([^;]+);/); assert.equal(m[1].trim(), '1fr')`。判据是**值相等**而不是**值包含**，报错信息带上实际值，红的时候不用再手翻源码。
+- **边界**：① 不是所有属性都该比全值 —— 有 fallback 链（`font-family`、`background`）时比全值会把合法等价写法判红，那类要拆成「每段候选都必须存在」。② 单值属性（`display`、`color`）同样适用，但更常见的是简写与列表属性。③ 这条的前提是「你先做了一次注入」——不做注入，前缀匹配的假绿永远看不见，因为它在正常值上也是绿的。
+- **出处**：`scripts/test-side-nav.mjs` 的「右栏里的上下篇被覆盖成单列白卡」、`src/style.css` 的 `.post-side > .post-adjacent`、P-127（同源：只跑子集导致假绿）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：
