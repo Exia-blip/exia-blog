@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { THEME_IDS, themeCssTag } from '../src/settings.js';
+import { INLINE_THEMES } from '../src/theme-contract.js';
 
 const cases = [];
 const t = (name, fn) => cases.push([name, fn]);
 
-t('纸韵不额外发 link（已编在 style.css 里）', () => {
-  assert.equal(themeCssTag('paper', 'abc'), '');
+t('内联主题不额外发 link（已编在 style.css 里）', () => {
+  for (const id of INLINE_THEMES) assert.equal(themeCssTag(id, 'abc'), '', `${id} 不该发 link`);
 });
 
 t('其它主题直出 link，版本号来自内容哈希', () => {
@@ -43,7 +44,9 @@ t('空值当作纸韵', () => {
 t('所有主题里只有纸韵不发 link', () => {
   /* 名单从资源清单派生：加主题时不该再来改这里（改了就等于把契约第七处写死） */
   const withLink = THEME_IDS.filter((id) => themeCssTag(id) !== '');
-  assert.deepEqual(withLink, THEME_IDS.filter((id) => id !== 'paper'));
+  /* 「只有纸韵不发 link」是默认还在纸韵时的说法，正确的事实是「内联主题不发 link」。
+     写死 paper 会在加第二套内联主题时假绿，也在纸韵不再是默认时误导读者。 */
+  assert.deepEqual(withLink, THEME_IDS.filter((id) => !INLINE_THEMES.includes(id)));
   assert.ok(withLink.includes('editorial'), 'editorial 没有独立样式表');
 });
 

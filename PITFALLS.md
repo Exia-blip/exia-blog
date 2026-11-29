@@ -1449,6 +1449,17 @@
 
 ---
 
+## P-137 默认主题从「内联基准」换成独立皮肤，假红和假绿一起冒出来
+
+- **现象**：2026-11-30 把 `SITE_THEME` 从纸韵换成玻璃后，TC-06 与 check-live 的 P-051 立刻假红；顺手复查又发现一个**真 bug**：`/?theme=zzzz` 会把 `data-theme` 写成 `zzzz` 且摘掉默认样式表，整页退化成纸韵；已下架的本地偏好 `anzhiyu` 同样把读者甩回纸韵。TC-17/18 全绿，因为它们拿 `anzhiyu` 当 SSR 默认、只测了被正则挡掉的 `?theme=../etc`。
+- **根因**：一堆断言把「默认 = 纸韵 = 编在主表、不发 link」当成前提，默认换成带独立 CSS 的皮肤后前提失效。引导脚本那边则用「清单里有没有 `/theme/<id>.css`」判合法性，而内联主题本来就不在清单里、默认值也不再是纸韵，`?theme=zzzz` 过了格式正则就原样成为 `data-theme`。**格式白名单不等于语义白名单**：`zzzz` 形态完全合法，只是没登记。
+- **复现**：沙箱 `THEME_BOOT` 注入 `{theme:'tessera'}`、无本地偏好，跑 `?theme=zzzz` → `{"theme":"zzzz","links":[]}`；旧 TC-18 依然 `47 通过，0 失败`。
+- **断言**：① `themeBootTag()` 随脚本下发 `__THEME_IDS__`（静态页也发），boot 对预览值与本地偏好都查名单，未知/下架的回落**站点默认**而不是硬编码纸韵；ids 为空时保留旧行为。② TC-18 用 `wrangler.jsonc` 的 `DEFAULT_THEME` 作预期，新增 `?theme=zzzz` / 超长 id / 下架偏好三条，并验证「非法预览不抹掉有效本地偏好」；注入掉名单校验后必须红。③ TC-17 改为遍历 `INLINE_THEMES`，不再拿已下架 id 充数。④ TC-06 补第三种首屏归宿「独立 CSS 有 `--bg:` + SSR head 直出 link」；P-051 改为解析 `window.__ASSET_H__` 的 JSON 后只看 keys。⑤ `test-theme.mjs` 的「只有纸韵不发 link」改成由 `INLINE_THEMES` 派生。
+- **边界**：① 默认主题一旦不是裸 `:root` 基准，所有「默认不发 link / 默认在裸 :root / 默认等于 paper」的断言都要重查，绿的不等于对。② 正则只挡格式，白名单才挡语义；把 `H['/theme/'+id+'.css']` 当白名单会把内联主题误杀。③ 回落目标是站点默认，不是代码里顺手写的基准主题——否则换默认那天，全站脏值访问都静默换皮。④ 全页正则找「带 `?v=` 的清单键」会被合法的 `<link href="/theme/x.css?v=…">` 命中，判据必须限定到 JSON 容器内部（与 P-135 同源）。
+- **出处**：`src/themeboot.js`、`scripts/test-theme-contract.mjs`（TC-06/07/16/17/18）、`scripts/test-theme.mjs`、`scripts/check-live.mjs`（P-051）、`wrangler.jsonc`。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

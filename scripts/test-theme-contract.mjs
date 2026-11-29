@@ -2,18 +2,19 @@
 /**
  * 主题契约（[P-051]）。
  *
- * 契约只有一句话：**一套主题 = 一个 public/theme/<id>.css + settings.js 的
- * THEME_IDS 一行**。文件在就说明有独立样式表，文件不在就说明变量编在主样式表里；
- * 代码里不许再出现「主题名判断」来决定要不要发请求。
+ * 契约只有一句话：**一套主题 = 一个 public/theme/<id>.css（内联主题除外）
+ * + 面板 theme.js 一行**。文件在就说明有独立样式表，文件不在就说明变量编在主样式表里；
+ * 代码里不许再出现「主题名判断」来决定要不要发请求。THEME_IDS 由资源清单派生，
+ * 不手抄。
  *
  * 这条契约以前没写下来，代价是：
  *   - 同一段防闪脚本 10 份副本，9 份不带资源清单 → 切主题丢 SRI 与 ?v=；
- *   - paper / anzhiyu 的判定散在 boot、theme.js 两处；
+ *   - paper 的「要不要发 link」判定散在 boot、theme.js 两处（anzhiyu 已下架）；
  *   - 主题清单散在 settings.js / theme.js / index.js 的循环里三处。
  *
  * 断言分两类：主题文件本身的边界（TC-02~TC-04），
  * 以及「清单只有一份、引导只有一份」的元断言（TC-07~TC-14）。
- * 后者才是真正会重犯的部分 —— 加第 8 套主题时，人总是只改一处。
+ * 后者才是真正会重犯的部分 —— 加新主题时，人总是只改一处。
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -272,6 +273,7 @@ const boot = (stored, search, defaults) => {
     matchMedia: mm,
     window: {
       __THEME_DEFAULT__: defaults,
+      __THEME_IDS__: THEME_IDS,
       __ASSET_H__: JSON.parse(THEME_ASSETS),
       matchMedia: mm,
       innerWidth: 1024,
@@ -304,8 +306,11 @@ const boot = (stored, search, defaults) => {
   return { attrs: sandbox.document.documentElement.attrs, created };
 };
 
+const siteDefaults = { theme: DEFAULT_THEME, mode: 'auto' };
+const defaultHasSkin = () => existsSync(new URL(`public/theme/${DEFAULT_THEME}.css`, ROOT));
+
 t('TC-16 选中的主题真能查清单、真能拿到 href + integrity', () => {
-  const { attrs, created } = boot({ x_theme: 'ink' }, '', { theme: 'anzhiyu', mode: 'auto' });
+  const { attrs, created } = boot({ x_theme: 'ink' }, '', siteDefaults);
   assert.equal(attrs['data-theme'], 'ink');
   assert.equal(created.length, 1, `应该只插一条 link，实际 ${created.length}`);
   const [l] = created;
@@ -314,23 +319,36 @@ t('TC-16 选中的主题真能查清单、真能拿到 href + integrity', () => 
   assert.ok(String(l.integrity || '').startsWith('sha384-'), '没拿到 integrity');
 });
 
-t('TC-17 主表内联的主题（纸韵 / 安知鱼）一个请求都不发', () => {
-  for (const id of ['paper', 'anzhiyu']) {
-    const { attrs, created } = boot({ x_theme: id }, '', { theme: 'anzhiyu', mode: 'auto' });
+t('TC-17 主表内联的主题一个请求都不发', () => {
+  for (const id of INLINE_THEMES) {
+    const { attrs, created } = boot({ x_theme: id }, '', siteDefaults);
     assert.equal(attrs['data-theme'], id);
     assert.equal(created.length, 0, `${id} 不该发请求，实际发了 ${created.length} 条`);
   }
 });
 
-t('TC-18 ?theme= 预览生效，且脏值不会变成一次 404 请求', () => {
-  const { attrs, created } = boot({ x_theme: 'paper' }, '?theme=mono', { theme: 'anzhiyu', mode: 'auto' });
+t('TC-18 ?theme= 预览生效；未知/下架的值回落站点默认，不是硬编码纸韵', () => {
+  const { attrs, created } = boot({ x_theme: 'paper' }, '?theme=mono', siteDefaults);
   assert.equal(attrs['data-theme'], 'mono', '预览没盖过本地偏好');
   assert.equal(created.length, 1);
   assert.match(created[0].href, /^\/theme\/mono\.css\?v=/);
 
-  const dirty = boot({ x_theme: 'paper' }, '?theme=../etc', { theme: 'anzhiyu', mode: 'auto' });
-  assert.equal(dirty.created.length, 0, '脏值不该拼出一个 href');
-  assert.equal(dirty.attrs['data-theme'], 'paper');
+  /* 以前只测 ../etc（被正则挡掉）就断言回落 paper —— 默认主题换成独立皮肤后
+     这是假绿：?theme=zzzz 过得正则、查不到清单，整页会退化成纸韵。
+     两种形态都要测，且预期是「站点默认」，随 wrangler 的 SITE_THEME 走。 */
+  const expectLinks = defaultHasSkin() ? 1 : 0;
+  for (const q of ['?theme=../etc', '?theme=zzzz', `?theme=${'a'.repeat(17)}`]) {
+    const noPref = boot({}, q, siteDefaults);
+    assert.equal(noPref.attrs['data-theme'], DEFAULT_THEME, `${q} 应回落站点默认 ${DEFAULT_THEME}`);
+    assert.equal(noPref.created.length, expectLinks, `${q} 的默认皮肤 link 数不对`);
+    /* 非法预览不该顺手抹掉读者已有的合法偏好 */
+    const withPref = boot({ x_theme: 'paper' }, q, siteDefaults);
+    assert.equal(withPref.attrs['data-theme'], 'paper', `${q} 不该覆盖有效本地偏好`);
+  }
+
+  const stale = boot({ x_theme: 'anzhiyu' }, '', siteDefaults);
+  assert.equal(stale.attrs['data-theme'], DEFAULT_THEME, '已下架主题的本地偏好应回落站点默认');
+  assert.equal(stale.created.length, expectLinks, '回落默认后 skin link 要与直出一致');
 });
 
 /* ---------- 皮肤纪律：禁装饰、限体积、算对比度 ----------
