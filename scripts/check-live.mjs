@@ -12,7 +12,14 @@
  *   node scripts/check-live.mjs https://shturl.cc     # 换域名
  */
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { SITE_ORIGIN } from './site-origin.mjs';
+import { themeCssTag } from '../src/settings.js';
+
+/* 默认主题跟着配置走：纸韵没有独立 CSS，其余皮肤有一份直出 link。
+   判据里不许写死某个 id —— 换主题那天，写死的判据就是假红或假绿。 */
+const DEFAULT_THEME = (readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
+  .match(/"SITE_THEME"\s*:\s*"([a-z0-9-]+)"/) || [])[1] || 'paper';
 
 /* 目标地址只有一个真源：wrangler.jsonc 的 SITE_ORIGIN（见 scripts/site-origin.mjs）。
    以前这里写死 miu.sryze.cc，2026-11-29 换主域那天就得回来改第二处 ——
@@ -472,13 +479,29 @@ console.log(`\n${ORIGIN}\n`);
 {
   const { h, body } = await get('/');
   const link = h.get('link') || '';
-  const pre = link.match(/<([^>]*\/style\.css\?v=[^>]+)>;\s*rel=preload/i);
-  const href = body.match(/<link[^>]+href="(\/style\.css\?v=[^"]+)"/);
-  ok('响应头带 style.css 的 preload', !!pre, pre ? pre[1] : '没有 Link 头');
+  /* 2026-11-30 默认换成玻璃后 Link 头多了第二条 CSS preload。旧判据只验 style.css，
+     主题 CSS 的 preload 与 HTML href 差一个字符串就没人抓 —— 和原事故同一形状。
+     这里验「HTML 里每条直出 stylesheet ↔ Link 头里每条 as=style preload」双向集合。 */
+  const preloads = [...link.matchAll(/<([^>]+)>;\s*rel=preload[^,]*\bas=style/gi)].map((m) => m[1]);
+  const sheets = [...body.matchAll(/<link\b([^>]*\brel="stylesheet"[^>]*)>/gi)]
+    .map((m) => (m[1].match(/href="([^"]+)"/) || [])[1])
+    .filter(Boolean);
+  const missing = sheets.filter((u) => !preloads.includes(u));
+  const extra = preloads.filter((u) => !sheets.includes(u));
+  ok('响应头带 style.css 的 preload', preloads.some((u) => u.includes('/style.css?v=')), link.slice(0, 160));
   ok(
-    'preload 地址与 HTML 里的 href 逐字符一致',
-    !!pre && !!href && pre[1] === href[1],
-    pre && href && pre[1] !== href[1] ? `preload=${pre[1]} html=${href[1]}` : ''
+    '所有 CSS preload 与 HTML href 逐字符一致',
+    sheets.length > 0 && missing.length === 0 && extra.length === 0,
+    missing.length || extra.length
+      ? `HTML 里没预载=${missing.join(',')}；预载不在 HTML=${extra.join(',')}`
+      : `样式表 ${sheets.length} 条 / 预载 ${preloads.length} 条`
+  );
+  /* 默认皮肤必须直出，否则首帧要等脚本切主题；脚本被拦就退回纸韵。 */
+  const defaultSkin = themeCssTag(DEFAULT_THEME) !== '';
+  ok(
+    '默认主题的 CSS 直出且与预载同址',
+    !defaultSkin || sheets.some((u) => u.includes(`/theme/${DEFAULT_THEME}.css?v=`) && preloads.includes(u)),
+    defaultSkin ? `默认 ${DEFAULT_THEME} 应有独立 link` : `默认 ${DEFAULT_THEME} 内联，无独立 link`
   );
 }
 
