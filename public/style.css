@@ -445,6 +445,11 @@ a.cat-chip:hover { filter: brightness(0.96); }
 .tax-grid > .empty { grid-column: 1 / -1; padding: 26px 10px; }
 
 /* ============ 文章页 ============ */
+/* 标题上方的读数行：只有标题里带硬数字的文章才有（抽取规则见 src/stat.js）。
+   30px 这一档是故意的 —— 全站原本 13px 的 .meta 与 32px 的 h1 之间什么都没有，
+   数字和正文同号，等于没有把数字当数字用。抽不到的文章不渲染，不占位。 */
+.post-stat { font: 700 30px/1.1 var(--serif); color: var(--accent); margin: 0 0 10px; letter-spacing: 0.01em; }
+.post-stat i { font-style: normal; font-size: 0.72em; color: var(--muted); margin: 0 0.26em; }
 .post-head { padding: 46px 0 26px; border-bottom: 1px solid var(--line); margin-bottom: 30px; }
 .post-head h1 {
   font-family: var(--serif);

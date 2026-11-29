@@ -116,7 +116,7 @@ export const TOK_EXCEPTION = Object.freeze({
        最近更新」）与行内摘要 `.sp-x` 各一处，都是文字色。
        同日降到 151：首页精选卡的 `.pick-m` 规则随元素一起删除，那处 --muted
        跟着消失 —— 是规则清理，不是拿辅助文字色改做别的语义。 */
-    sites: 151,
+    sites: 152,
   },
 });
 

@@ -8,7 +8,7 @@ export const ASSET_HASH = {
   'copy-notice.js': { v: '37005dfb02', i: 'sha384-06Z7i5AdTVLQWI4ZBpM38rD7urKygjw0ubrO4MHxvqcxw6uAe/Xy6MVyApYMrs4j' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: '092666ed13', i: 'sha384-SmrOod4zV8EQrLRzEbhQKez9axG19fmHK0uVCP7NaDbssUvRYGpYtKgEkRYxyvkv' },
-  'style.css': { v: 'e3eee9ac35', i: 'sha384-VjDaOBPv5yvcxSOy2hj6p4LhttRxcO5GRsLhNCOMvWnV2UQcK4aQiJoAezYmgkBB' },
+  'style.css': { v: 'be58c7bf9c', i: 'sha384-xko5dveOhsN9dY17ZnxjYgnMpSueRyrzLuG1kb5jnsHUOxTU5BFMEEVqIhfbHFNA' },
   'theme.js': { v: '05d5468c5e', i: 'sha384-i7yKkhBDJCGmnI1H+tu6B/PnG3WlE3les9NOl8XF/lPK0VZoN5X5tyoAxmzYAu4E' },
   'theme/edge.css': { v: '0f04aad1e4', i: 'sha384-FeJ+OzTYSPGDZSGtWSlb+O2xkwdKgGwApw4/FRiICJ980b5XyOZyfnnvEzJipQ/b' },
   'theme/editorial.css': { v: 'c14c651c30', i: 'sha384-HKH+V55F+l+BTBPcWPDnjaXL5Qerae1S496ls3S4A5zAwkeZvWg6XEletesIxvVO' },

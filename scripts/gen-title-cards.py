@@ -116,7 +116,54 @@ def chrome(d, host):
     d.text((W - 84 - d.textlength(host, font=f_host), H - 88), host, font=f_host, fill=MUTED)
 
 
-def render(slug, title, category, date, host):
+def draw_stat_body(d, stat, title):
+    """数字版式：战果数字当主角，标题降为副行。
+
+    抽取规则不在这里（唯一的实现在 src/stat.js，构建期由 gen-cards.mjs 算好传进来）——
+    Python 只负责排版。两份正则各写一遍，改一处忘一处就会变成
+    「卡片放大了 549ms、文章页显示 20 分钟」这种同源不同值的烂账。
+    """
+    big = stat.get('big') or ''
+    unit = stat.get('unit') or ''
+    sub = stat.get('sub') or ''
+    max_w = W - 208
+
+    size = 200
+    f_big = font(LATIN, size)
+    fu = font(SANS_B, 52)
+    ux = d.textlength(big, font=f_big) + 14
+    for cand in (240, 220, 200, 180, 160, 140):
+        f = font(LATIN, cand)
+        u = font(SANS_B, max(18, int(cand * 0.26)))
+        trial = d.textlength(big, font=f) + 14 + (d.textlength(unit, font=u) if unit else 0)
+        if trial <= max_w:
+            size, f_big, fu = cand, f, u
+            ux = d.textlength(big, font=f_big) + 14
+            break
+
+    y = 118
+    d.text((104, y), big, font=f_big, fill=ACCENT)
+    if unit:
+        # 单位坐到大数字的底部：跟着同一水平线，缩到 1/4 号，不抢主角
+        d.text((104 + ux, y + size * 0.60), unit, font=fu, fill=ACCENT)
+
+    cy = y + int(size * 1.12) + 6
+    if sub:
+        # 箭头行是「从哪来→到哪去」的后半句，比标题重要，但不该跟数字抢位置
+        d.text((104, cy), sub, font=font(SANS_B, 44), fill=INK)
+        cy += 60
+
+    # 标题：副行，最多两行，压到底部但让出分隔线
+    f_t = font(SERIF, 30)
+    ty = max(cy + 26, 402)
+    for line in wrap(d, title, f_t, max_w, 2):
+        if ty > H - 150:
+            break
+        d.text((104, ty), line, font=f_t, fill=SOFT)
+        ty += 40
+
+
+def render(slug, title, category, date, host, stat=None):
     cat = CAT_NAME.get(category, category or '文章')
 
     img = Image.new('RGB', (W, H), BG)
@@ -131,20 +178,23 @@ def render(slug, title, category, date, host):
     d.text((x + lw + 18, 92), '·', font=f_meta, fill=MUTED)
     d.text((x + lw + 40, 92), date, font=font(SANS, 24), fill=MUTED)
 
-    # 标题：左侧一条铁锈橙竖线，跟站内 blockquote 的边框同一种结构信号。
-    max_w, max_lines = W - 208, 3
-    for size in (76, 70, 64, 58, 52, 46):
-        f = font(SERIF, size)
-        lines = wrap(d, title, f, max_w, max_lines)
-        if len(lines) <= max_lines and all(d.textlength(l, font=f) <= max_w for l in lines):
-            break
-    lh = int(size * 1.38)
-    total = lh * len(lines)
-    y = 330 - total // 2
-    d.rectangle([84, y + 4, 90, y + total - 8], fill=ACCENT)
-    for line in lines:
-        d.text((x, y), line, font=f, fill=INK)
-        y += lh
+    if stat:
+        draw_stat_body(d, stat, title)
+    else:
+        # 标题：左侧一条铁锈橙竖线，跟站内 blockquote 的边框同一种结构信号。
+        max_w, max_lines = W - 208, 3
+        for size in (76, 70, 64, 58, 52, 46):
+            f = font(SERIF, size)
+            lines = wrap(d, title, f, max_w, max_lines)
+            if len(lines) <= max_lines and all(d.textlength(l, font=f) <= max_w for l in lines):
+                break
+        lh = int(size * 1.38)
+        total = lh * len(lines)
+        y = 330 - total // 2
+        d.rectangle([84, y + 4, 90, y + total - 8], fill=ACCENT)
+        for line in lines:
+            d.text((x, y), line, font=f, fill=INK)
+            y += lh
 
     os.makedirs(OUT, exist_ok=True)
     png = os.path.join(OUT, f'{slug}.png')
@@ -178,10 +228,11 @@ def main():
     host = site_host()
     total = 0
     for p in posts:
-        png = render(p['slug'], p['title'], p.get('category') or '', p.get('date') or '', host)
+        png = render(p['slug'], p['title'], p.get('category') or '', p.get('date') or '', host, p.get('stat'))
         sz = os.path.getsize(png) / 1024
+        tag = ('  ' + p['stat']['text']) if p.get('stat') else ''
         total += sz
-        print(f'  {p["slug"]:34s} {sz:6.1f} KB')
+        print(f'  {p["slug"]:34s} {sz:6.1f} KB{tag}')
     og = render_og_default(host)
     print(f'\n{len(posts)} 张，PNG 合计 {total:.1f} KB')
     print(f'默认分享图 {os.path.basename(og)} {os.path.getsize(og) / 1024:.1f} KB · 域名 {host}')

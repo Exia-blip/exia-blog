@@ -11,6 +11,7 @@ import { execSync, execFileSync } from 'node:child_process';
 import { writeFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { pickStat } from '../src/stat.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
@@ -41,16 +42,33 @@ if (!rows.length) {
   process.exit(0);
 }
 
+/* 数字从标题里抽，抽取规则只有 src/stat.js 一份（运行时文章页也用同一份）。
+   这里只负责把结果拆成排版要用的三块：大字、单位、副行。
+   抽不到的卡不加字段，Python 走原来的纯标题版式。 */
+function statPayload(title) {
+  const st = pickStat(title);
+  if (!st) return null;
+  if (st.kind === 'pair') {
+    const { from, to } = st;
+    const sub = `→ ${to.num}${to.unit}`;
+    return { big: from.num, unit: from.unit, sub, text: `${from.num}${from.unit} ${sub}` };
+  }
+  const { value } = st;
+  return { big: value.num, unit: value.unit, sub: '', text: `${value.num}${value.unit}` };
+}
+
 const posts = rows.map((r) => ({
   slug: r.slug,
   title: r.title,
   category: r.category || '',
   date: String(r.date || '').slice(0, 10),
+  stat: statPayload(r.title),
 }));
+const withStat = posts.filter((p) => p.stat).length;
 
 const input = join(here, '.cards-input.json');
 writeFileSync(input, JSON.stringify(posts, null, 2), 'utf8');
-console.log(`渲染 ${posts.length} 张标题卡…`);
+console.log(`渲染 ${posts.length} 张标题卡（${withStat} 张带战果数字）…`);
 execFileSync('python', [join(here, 'gen-title-cards.py'), input], { cwd: root, stdio: 'inherit' });
 console.log('压缩索引色（gen-cards 产物必须过 assets 预算闸门，见 P-105）…');
 execFileSync(process.execPath, [join(here, 'optimize-assets.mjs')], { cwd: root, stdio: 'inherit' });

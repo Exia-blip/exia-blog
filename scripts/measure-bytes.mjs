@@ -14,9 +14,10 @@ import https from 'node:https';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 
+const SELFTEST = process.argv.includes('--selftest');
 const url = process.argv[2];
-if (!url || !/^https?:\/\//.test(url)) {
-  console.error('用法: node scripts/measure-bytes.mjs https://example.com/');
+if (!SELFTEST && (!url || !/^https?:\/\//.test(url))) {
+  console.error('用法: node scripts/measure-bytes.mjs https://example.com/ | --selftest');
   process.exit(2);
 }
 const cookie = (process.argv.find((a) => a.startsWith('--cookie=')) || '').slice(9);
@@ -92,6 +93,34 @@ const rounds = [
   ['identity（等于 curl 默认，不协商压缩）', 'identity'],
   ['gzip, br（等于浏览器 / fetch）', 'gzip, br'],
 ];
+
+/* 自检（P-129）：三个变量各自独立可验，不联网。
+ *   ① 字节 - 字符 === 2 × 汉字数（量纲关系是恒等式，不是经验值）
+ *   ② 归一 sha 对「只差 nonce / 只差 ?v= / 只差域名」必须相等，对真内容差异必须不等
+ *   ③ beacon 正则只认 static.cloudflareinsights.com，普通脚本不命中 */
+if (SELFTEST) {
+  const BEACON = /<script[^>]*static\.cloudflareinsights\.com[^>]*>/;
+  let bad = 0;
+  const t = (name, ok, extra = '') => {
+    if (!ok) bad++;
+    console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${ok ? '' : '  ' + extra}`);
+  };
+
+  const zh = '字节和字符不是一个量纲';
+  const diff = Buffer.byteLength(zh, 'utf8') - zh.length;
+  t('中文串：字节-字符 === 2×汉字数', diff === 2 * zh.length && zh.length === 11, `diff=${diff} len=${zh.length}`);
+
+  const a = '<meta nonce-0123456789abcdef0123456789abcdef><link href="/style.css?v=aa11bb">https://miu.sryze.cc/p/x';
+  const b = '<meta nonce-fedcba9876543210fedcba9876543210><link href="/style.css?v=zz99yy">https://exia.de5.net/p/x';
+  t('归一 sha：nonce/?v=/域名三样抹平后相等', normSha(a) === normSha(b), `${normSha(a)} vs ${normSha(b)}`);
+  t('归一 sha：真内容差异仍不等', normSha(a) !== normSha(a.replace('/p/x', '/p/y')));
+
+  t('beacon 正则命中边缘注入', BEACON.test('<script src="https://static.cloudflareinsights.com/beacon.min.js" integrity="sha512-x"></script>'));
+  t('beacon 正则不误伤本站脚本', !BEACON.test('<script src="/app.js?v=1"></script>'));
+
+  console.log(bad ? `\n✗ ${bad} 条自检失败` : '\n✓ 自检通过');
+  process.exit(bad ? 1 : 0);
+}
 
 console.log(`\n${url}\n${'-'.repeat(72)}`);
 let identitySha = null;

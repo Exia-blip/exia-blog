@@ -23,6 +23,7 @@ import { CATS, catBySlug, catName, normalizeCat, foldTags } from './taxonomy.js'
 import { normalizePagePath } from './routes.js';
 import { NUMBER_GROUPS, allNumbers, numberStats } from './numbers.js';
 import { catTotalText } from './count-consistency.js';
+import { pickStat } from './stat.js';
 
 /* 首屏顶栏色：SSR 就按系统偏好出两条，CSS/JS 到手前也不会亮瞎一下。
    值都从构建期的 --bg 派生，三个 head 出口共用这一处，不许各写一份常量。 */
@@ -1324,10 +1325,23 @@ async function servePostPage(env, request, slug) {
      空的 232px 占位列把正文拨回中间的，见 ≥1600 那段的注释）。 */
   const side = `${renderSeries(post, seriesPosts)}${renderRelated(post, related)}`;
 
+  /* 标题上方一档「读数」：只有标题带硬数字的文章才有。
+     抽取规则与标题卡共用 src/stat.js —— 卡片放大 549ms、文章页却显示 20 分钟
+     这种同源不同值，比不做这件事更糟。抽不到就不渲染，不占位。 */
+  const st = pickStat(post.title);
+  const statHtml = st
+    ? `<p class="post-stat">${
+        st.kind === 'pair'
+          ? `${esc(st.from.num)}${esc(st.from.unit)}<i>→</i>${esc(st.to.num)}${esc(st.to.unit)}`
+          : `${esc(st.value.num)}${esc(st.value.unit)}`
+      }</p>`
+    : '';
+
   const article = `<article class="post-article">
       ${toc}
       <div class="post-main">
       <header class="post-head">
+        ${statHtml}
         <h1>${esc(post.title)}${
           post.is_private ? ' <span class="tag" style="background:var(--accent-soft);color:var(--accent)">私密</span>' : ''
         }</h1>

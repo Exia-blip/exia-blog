@@ -1342,6 +1342,39 @@
 
 ---
 
+## P-127 标题里的数字有两种：「结论」和「专名的一部分」
+
+- **现象**：按最直觉的写法「抽标题里第一个数字序列」实现，`D1 报错 no such table` 会抽出 `1`、`R2 图片链路` 抽出 `2`、`Authorization Code：为什么要绕一个 302` 抽出 `302`，`103 Early Hints` 抽出 `103`，`越界页码 200` 抽出 `200`。这些数字一旦按设计放大到卡片近半高，出现的是「D1 的 1」占了版面主角 —— 把产品名和技术专名当成了战果。
+- **根因**：标题里的数字分两类，一类是结论（`549ms → 96ms`、`0.0176 → 0`、`182px`、`1100 次`、`20 分钟`），一类是专名（`D1`、`R2`、HTTP 状态码、`OAuth 2.0`、`v0.9`）。「第一个数字序列」这个规则本身分不出这两类，而且站内真实标题里专名数字出现得比战果数字更早（`D1、KV、R2 到底谁快：1100 次调用` 里前三个数字全不是战果）。
+- **复现**：`node --input-type=module -e "import {pickStat,statText} from './src/stat.js'; console.log(statText(pickStat('Authorization Code：为什么要绕一个 302 才把 token 给你')))"` → 期望空字符串。全量覆盖：`node scripts/test-stat.mjs`；对线上 40 篇公开标题跑一遍，命中 **8 / 40**（20 分钟 / 549ms→96ms / 4 小时 / 10 万 / 1100 次 / 0.0176→0 / 16 行 / 4 次），其余 32 篇抽不到，卡片保持原纯标题版式。
+- **断言**：`scripts/test-stat.mjs` 24 条挂 `[P-127]`。抽取侧只认「数字+单位 / 小于 1 的小数 / 对比对」，前边界排除字母紧贴（挡 `v0.9` 这类小版本号），版本号 `2.0` 跳过继续找（不是 `return null`，否则 `OAuth 2.0 … 20 分钟` 会漏掉真量）。八次注入全红：去前边界 / 版本号改 `return null` / 对比对去掉单位校验 / `splitQty` 不去空格 / `index.js` 抄一份正则 / `statHtml` 挪到 h1 之后 / 字号改 36px / 再加一条 `.post-stat` 规则。
+- **边界**：① 前边界挡的不是 `D1`（`D1` 的 1 后面没有单位，本来就抽不到），而是 `v0.9` —— 第一版注释把它写成「专挡 D1」，注入时才发现去掉它 D1 反例照样绿；判据与注释都按实测改正。② 抽取实现只有 `src/stat.js` 一份：构建期由 `gen-cards.mjs` 算好 `stat` 字段传给 Python，运行时由 `src/index.js` 直接调用；Python 只排版不解析。两份正则各写一遍，就会出现「卡片放大 549ms、文章页显示 20 分钟」的同源不同值。③ 覆盖率只有 20%：不做「没有数字也硬塞一个」，抽不到就不渲染，不占位。
+- **出处**：`src/stat.js`、`scripts/test-stat.mjs`、`scripts/gen-cards.mjs`（`statPayload`）、`scripts/gen-title-cards.py`（`draw_stat_body`）、`src/index.js`（`post-head` 的 `.post-stat`）、`public/style.css`（`.post-stat` 字号 30px 档）、`src/theme-contract.js`（TC-44 影响面 151 → 152）。
+
+---
+
+## P-128 委派层失联：SERVFAIL 既不是 DNSSEC，也不代表域名到期
+
+- **现象**：`miu.sryze.cc` 全设备打不开，手机 Chrome 报 `DNS_PROBE_FINISHED_NXDOMAIN`，本机 `fetch` 5ms 就 `fetch failed`；同一时刻 `exia.de5.net` 正常解析、`301` 到那个打不开的域；强制 `--resolve` 到 Cloudflare IP 拿到 `200 / 40184B`、证书 `CN=miu.sryze.cc` 有效期到 2027-01-29。NS、SOA、A 三样一起查不到，看起来像「域名没了」。
+- **根因**：注册局 RDAP 显示 `sryze.cc` 的委派在 `2026-11-29T10:36:13Z` 被改成 `ns1/2/3.stackryze.com`，三台的 A（`165.227.92.220` / `45.142.178.25` / `152.67.176.100`）53 端口全部不应答，既不吐 NS RRset 也不吐 SOA —— 标准 lame delegation。递归只能回 SERVFAIL，部分解析器把「权威不应答」翻成 NXDOMAIN，Chrome 再渲染成 `DNS_PROBE_FINISHED_NXDOMAIN`。域名本身完好：Porkbun 注册、到期 `2028-02-16`、status 只有 `client delete/transfer prohibited`、`secureDNS.delegationSigned: false` —— 「到期被暂停」「DNSSEC 验不过」「Cloudflare 挂了」三条假说全部落空。
+- **复现**：`node scripts/check-dns-delegation.mjs sryze.cc` → 事故形态 exit **1**，并逐台打印 NS 探针；健康对照 `node scripts/check-dns-delegation.mjs de5.net` → exit 0（`a/b.ns.dnshe.org` 两台都答 SOA）；未注册对照 `… .invalid` → exit 2。不联网判定：`--selftest`。
+- **断言**：`scripts/check-dns-delegation.mjs` 六种退出码（0 正常 / 1 lame delegation / 2 未注册 / 3 注册商挂起 / 4 DNSSEC / 5 无法判定），判据不落「SERVFAIL 就报警」，而是先 RDAP 排除未注册与挂起、再逐台探委派 NS 的 SOA、最后才用 `delegationSigned` 区分 DNSSEC。`--selftest` 六条快照（事故现场 / 未注册 / clientHold / DNSSEC / 未签名但递归全挂 / 健康）。两次注入全红：删 lame 分支 → 事故快照判 5；去掉 `delegationSigned` 条件 → 「未签名但递归全挂」被误判成 4（第二次注入才暴露自检缺这一条，已补）。
+- **边界**：① **SERVFAIL 是共用返回码**，权威不应答与 DNSSEC 验不过都吐它，单看分不出来；判据要么落 RDAP 的 `delegationSigned`，要么看 DoH 的 `extended_dns_errors`（Google 事故时返回 `info_code: 22, At delegation sryze.cc` = 无可用权威）。② **「能打开」可能只是缓存**：事故当天 Cloudflare 递归仍回 `NOERROR`（`104.21.32.212` / `172.67.187.124`，TTL 300），而 Google 已 EDE 22 —— 委派 NS 的 TTL 是 `172800`（48h），缓存陆续过期后会再次全断。20:55 复核：委派仍是那三台死 NS，站点靠缓存活着，**不是修好了**；验收只认权威探针，不认浏览器。③ **可解析性与可用性分开验**：`--resolve` 到 CF IP 拿 200 证明 Worker / 证书 / CDN 都在，只断 DNS 一条腿 —— 这个区分决定处置是「改 NS」还是「回滚部署」，别混。④ **切备用域顺手关掉了发版闸门**：`scripts/deploy.mjs:58` 与 `check-live.mjs:16` 都把目标写死 `https://miu.sryze.cc`，`SITE_ORIGIN` 切到 `exia.de5.net` 后体检打不到默认主域、报「域名不可达」；那是没跑成不是通过，得手工 `node scripts/check-live.mjs https://exia.de5.net` 补跑并单独记账。⑤ 兜底期间别重出标题卡：`scripts/gen-title-cards.py` 从 `SITE_ORIGIN` 取域名，会把临时域烤进 40 张 PNG。⑥ 回滚就是同一个动作反过来：`wrangler.jsonc` 的 `SITE_ORIGIN` 改回 + `npm run deploy` 一次。
+- **出处**：`scripts/check-dns-delegation.mjs`（新增）、`wrangler.jsonc`（`SITE_ORIGIN` 两次切换：`90fbbb0` → `63b500c`）、`DEPLOY.md`、`.workbuddy/memory/2026-11-29.md`、P-085（同域名两出口只差一行的邻条）。
+
+---
+
+## P-129 「少了 6KB」是三个变量叠出来的假象：字节、字符、边缘注入
+
+- **现象**：同一天同一页（`https://miu.sryze.cc/`）量到两组数：curl `40184` 字节、`(await r.text()).length` `34027`，差 6212，看起来像首页少吐了一块（hero 没注入 / picks 少一张 / 分类丢了）。换成浏览器式 `Accept` 再量又变成 `40592 / 34435`，两个「稳定」的数互相打架。
+- **根因**：两个数不同量纲 —— `size_download` 是 UTF-8 字节，`.length` 是 UTF-16 码元，中文 3 字节折 1 字符，差恒等于 2×汉字数（`6212 / 2 = 3106`，正是首页十张卡摘要的量级）。第二层变量叠在上面：`Accept` 含 `text/html` 时 Cloudflare 在 `</footer>` 后注入 Web Analytics beacon（`static.cloudflareinsights.com/beacon.min.js`，约 408B），不带这个头就不注入。
+- **复现**：`node scripts/measure-bytes.mjs https://miu.sryze.cc/`，两轮并排给 传输字节 / 解压后字节 / JS 字符数 / 差值 / beacon 有无 / 原始 sha / 归一 sha；判内容看归一 sha，判传输成本看 `gzip, br` 轮的 raw（实测 `15202B`）。
+- **断言**：`scripts/measure-bytes.mjs --selftest` 五条（P-129）：中文串 `字节 - 字符 === 2 × 汉字数`；归一 sha 对「只差 nonce / 只差 `?v=` / 只差域名」必须相等、对真内容差异必须不等；beacon 正则只认 `static.cloudflareinsights.com`，`<script src="/app.js">` 不命中。注入验证：删掉 `?v=` 归一 → 「三样抹平后相等」转红。
+- **边界**：① **原始 sha 不能当内容判据**：CSP nonce 每请求 32 位随机（实测连抓三次三个 sha），必须比归一 sha —— 归一要抹三样：nonce、静态资源 `?v=`、绝对域名（换主域时 canonical / og:url / sitemap 全变）。② **判「少没少内容」看字符数**：差几百是 beacon/nonce 噪声，差 3000+ 才是真少一块。③ **三个体积各有各的身份**：`40184` = 未压缩 + 无 beacon（curl 默认形态）、`40592` = 未压缩 + 有 beacon（真浏览器未压缩）、`15202` = br 后传输量；混着比就回到「少了 6KB」。④ 工具必须发浏览器 `Accept`，否则边缘注入不出现，「稳定复现」会变成「稳定量错」。⑤ 这类量具要带 `--selftest`：量纲恒等式与归一规则都能离线验，只有取数需要联网，否则后人只能靠「跑一次看着对」信它。
+- **出处**：`scripts/measure-bytes.mjs`（`18c7e63` 建、`2e71918` 补 Accept/beacon、本轮加归一 sha 与 selftest）、P-085。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：
