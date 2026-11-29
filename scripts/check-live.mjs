@@ -766,19 +766,36 @@ console.log(`\n${ORIGIN}\n`);
 {
   /* 一律打 ?cb= 绕缓存：caches.default 里的旧副本既没有清单也没有新脚本，
      部署后 300 秒内直接取会假红（这条体检就是要在部署当刻跑）。 */
+  /* 必须从清单 JSON **内部**取键，不能拿整页 HTML 做正则：默认主题换成独立皮肤后，
+     head 里合法的 <link href="/theme/tessera.css?v=…"> 也会被 `"/theme/x.css?v=`
+     命中，于是 2026-11-30 首次切玻璃时这条假红，而清单本身是干净的。 */
+  const manifestKeys = (html) => {
+    const at = html.indexOf('window.__ASSET_H__=');
+    if (at < 0) return [];
+    const open = html.indexOf('{', at + 'window.__ASSET_H__='.length);
+    if (open < 0) return [];
+    let depth = 0;
+    for (let i = open; i < html.length; i++) {
+      if (html[i] === '{') depth++;
+      else if (html[i] === '}' && --depth === 0) {
+        try { return Object.keys(JSON.parse(html.slice(open, i + 1))); } catch { return []; }
+      }
+    }
+    return [];
+  };
+  const dirtyKeys = (keys) => keys.filter((k) => /\?v=/.test(k));
+
   const pages = ['/login', '/archive', '/'];
   const rows = [];
   for (const p of pages) {
     const res = await fetch(`${ORIGIN}${p}?cb=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
     const body = await res.text();
+    const keys = manifestKeys(body);
     rows.push({
       p,
       status: res.status,
       leaked: body.includes('<!--THEMEBOOT-->'),
-      manifest: body.includes('window.__ASSET_H__={'),
-      // 键必须原样，后面紧跟冒号；带上 ?v= 就说明被改写了
-      keyClean: body.includes('"/theme/'),
-      keyDirty: /"\/theme\/[a-z]+\.css\?v=/.test(body),
+      keys,
       cssStamped: /href="\/style\.css\?v=[0-9a-f]{10}" integrity="sha384-/.test(body),
     });
   }
@@ -787,12 +804,13 @@ console.log(`\n${ORIGIN}\n`);
   ok('[P-051] 静态页的 <!--THEMEBOOT--> 都被替换了', leaked.length === 0,
     leaked.map((r) => `${r.p} 漏出占位符`).join(' | '));
 
-  const missing = rows.filter((r) => !r.manifest);
+  const missing = rows.filter((r) => !r.keys.length);
   ok('[P-051] 每页都下发了主题资源清单', missing.length === 0,
     missing.map((r) => r.p).join(' | '));
 
-  const dirty = rows.filter((r) => r.keyDirty);
-  ok('[P-051] 清单的键没被戳版本号', dirty.length === 0, dirty.map((r) => r.p).join(' | '));
+  const dirty = rows.filter((r) => dirtyKeys(r.keys).length);
+  ok('[P-051] 清单的键没被戳版本号', dirty.length === 0,
+    dirty.map((r) => `${r.p}: ${dirtyKeys(r.keys).join(', ')}`).join(' | '));
 
   const unstamped = rows.filter((r) => !r.cssStamped);
   ok('[P-051] style.css 仍带内容哈希 + integrity', unstamped.length === 0,
