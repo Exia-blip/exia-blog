@@ -44,7 +44,13 @@ assert.ok(flash.includes("ROOT.classList.add('theme-transition')"), '过渡 clas
 assert.match(flash, /transitionend/, '应监听 transitionend 自动摘 class');
 assert.match(flash, /setTimeout\(done/, 'transitionend 不保证触发，需定时兜底');
 assert.match(flash, /e\.target === ROOT/, '只认根元素自身的过渡，别被子元素冒泡误触发');
-assert.match(css, /html\.theme-transition\s*,?[\s\S]{0,90}transition:\s*color[^;]*background-color/, '过渡只应碰 color/background-color');
+/* 取整块的 transition 完整值、拆逗号逐段比属性名。原来写成
+   /color[^;]*background-color/ 的前缀窗口，对 "color, transform, background-color"
+   照样绿 —— 而多过渡一个 transform 就是布局过渡，正是这条要防的东西（P-133）。 */
+const ttBlock = css.match(/html\.theme-transition[^{]*\{[^}]*\}/)?.[0] || '';
+const ttVal = ttBlock.match(/transition:\s*([^;]+);/)?.[1] || '';
+const ttProps = ttVal.split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).sort();
+assert.deepEqual(ttProps, ['background-color', 'color'], `过渡只应碰 color/background-color，实际「${ttProps.join(' + ') || '空'}」`);
 assert.ok(!/\bbody\s*\{\s*transition:/.test(css), '不应再留常驻 body transition（首屏会闪）');
 ok('主题过渡走 html 临时 class + transitionend/定时兜底，只过渡颜色');
 
