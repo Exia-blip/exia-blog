@@ -3,10 +3,13 @@
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { resolveChrome } from './chrome.mjs';
+import { SITE_ORIGIN } from './site-origin.mjs';
 
 const CHROME = resolveChrome();
 
-const ORIGIN = 'https://miu.sryze.cc';
+/* 换主域那天这里没跟上，打的是旧域 301 后的页面 —— 组件错误照样能测到，
+   但「线上体检打的不是线上主域」本身就是隐患（P-139）。 */
+const ORIGIN = SITE_ORIGIN;
 const POST = '/p/comment-anti-spam';
 let pass = 0;
 let fail = 0;
@@ -25,11 +28,26 @@ console.log('\n[1] 文章页网络请求');
 {
   const page = await browser.newPage();
   const hits = [];
+  const turnstileErrors = [];
   page.on('request', (r) => {
     const u = r.url();
     if (u.includes('/api/')) hits.push(u.replace(ORIGIN, ''));
   });
+  /* Turnstile 域名未授权时组件抛 `Uncaught TurnstileError: ... 110200`，
+     页面上只剩「无法连接到网站 / 故障排除」——评论全被拒收。
+     2026-11-30 换主域漏加 widget hostname 就是这个形状（P-139）。 */
+  page.on('pageerror', (e) => {
+    if (/TurnstileError|110200|Domain not authorized/i.test(e.message)) {
+      turnstileErrors.push(e.message.slice(0, 160));
+    }
+  });
   await page.goto(ORIGIN + POST + '?cb=' + Math.random(), { waitUntil: 'networkidle0' });
+  await new Promise((r) => setTimeout(r, 1200)); // 等第三方脚本把错误抛出来
+  check(turnstileErrors.length === 0,
+    `Turnstile 组件无域名授权错误（${turnstileErrors[0] || '正常'}）`);
+  const tsVisible = await page.$eval('#ts-wrap', (el) => !el.hidden && el.getBoundingClientRect().height > 0)
+    .catch(() => false);
+  check(tsVisible, 'Turnstile 验证组件可见（未因脚本加载失败被隐藏）');
   const cmtApi = hits.filter((u) => u.startsWith('/api/comments'));
   check(cmtApi.length === 0, `首屏没有 /api/comments 请求（实际 ${cmtApi.length} 次）`);
 

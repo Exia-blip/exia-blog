@@ -1471,6 +1471,16 @@
 
 ---
 
+## P-139 换主域漏改 Turnstile widget 的 hostname，评论区全军覆没
+
+- **现象**：2026-11-30 老板截图：评论框里 Turnstile 显示「无法连接到网站 / 故障排除」，评论发不出去。真浏览器复现 `Uncaught TurnstileError: [Cloudflare Turnstile] Error: 110200.`；CSP（已放行 `challenges.cloudflare.com`）、sitekey、脚本加载全部正常。
+- **根因**：`110200` 按 Cloudflare 官方定义就是 **Domain not authorized**。widget `miu-blog-comments` 的 Hostname Management 里只有 `miu.sryze.cc`，11-29 换 `SITE_ORIGIN` 时只改了 Worker 侧，外部 Turnstile 配置没跟上。这是换域待办里早就列出的那一步，一直没做，直到有人真去发评论才暴露。边界：① `SITE_ORIGIN` 是 Worker 侧唯一真源，但**第三方平台上登记的同名 hostname 不在仓库里**：换域清单必须逐项列出 OAuth callback、Turnstile hostname、Webhook URL、统计站点 hostname。② CSP 放行第三方域名只解决「脚本能加载」，不解决「这个 sitekey 允许在此域名跑」——两类错误长得像（都是组件不出现），要分开设判据。③ 操作 CF API 的响应里可能回传 secret，凡是 `Put` 类调用一律 `-o /dev/null` 或看完立即删临时文件。
+- **复现**：真浏览器打开文章页 → `pageerror: Uncaught TurnstileError: [Cloudflare Turnstile] Error: 110200.`，组件只显示「无法连接到网站 / 故障排除」；`GET /accounts/<id>/challenges/widgets` 返回 `domains: ["miu.sryze.cc"]`。修复动作：用本机 `wrangler` OAuth token `PUT /accounts/<id>/challenges/widgets/<sitekey>`，`domains` 改成 `["miu.sryze.cc","exia.de5.net"]`（保留旧域，避免回头预览时又坏）。**响应体含 `secret` 字段，是敏感值**：读它只为确认，不落日志、不进仓库、不贴终端历史。改完组件变成「请验证您是真人」复选框。
+- **断言**：`verify-a11y-perf.mjs` 监听 `pageerror` 里的 `TurnstileError|110200|Domain not authorized`，并验 `#ts-wrap` 可见（脚本没下来时 `mountTurnstile` 会 hidden 掉它）。注入验证：把 widget domains 临时退回只有旧域 → 断言红；恢复 → 16/0 全绿。顺带把这个脚本写死的 `https://miu.sryze.cc` 改成走 `site-origin.mjs`。外部配置也要能注入验证：临时改坏 → 断言红 → 恢复 → 全绿，别只靠「看起来好了」。
+- **出处**：`scripts/verify-a11y-perf.mjs`、`scripts/site-origin.mjs`、`wrangler.jsonc`（`TURNSTILE_SITE_KEY`）、`public/post.html`（`mountTurnstile`）、Cloudflare Turnstile 客户端错误码 110200。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：
