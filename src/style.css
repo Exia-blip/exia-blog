@@ -10,7 +10,7 @@
   --bg-soft: #eef2fb;
   --card: #ffffff;
   --fg: #23262f;
-  --fg-soft: #4c4948;
+  --fg-soft: #3f4654;
   --muted: #5f6878;
   --line: #e2e7f2;
   /* 链接下划线专用。--line 是给卡片/分隔线用的，拿来画 1px 下划线在纸底上
@@ -27,8 +27,10 @@
   /* 全站只有一个过渡时长。悬停是「确认点到了」，120ms 以内才像即时反馈；
      超过 200ms 就开始像动画，读者会等它演完。 */
   --t: 120ms;
-  /* 单层、只在 hover 用：常驻阴影在浅底纸上是一层灰雾，不是层次 */
-  --shadow: 0 8px 16px -4px rgba(44, 45, 48, 0.08);
+  /* 单层、只在 hover 用：常驻阴影在浅底纸上是一层灰雾，不是层次。
+     色相跟着 --fg 走（偏冷），以前那组 (44,45,48) 是暖纸时代留下的褐灰，
+     在 #f7f9fe 冷底上会透出一点脏。 */
+  --shadow: 0 8px 16px -4px rgba(35, 38, 47, 0.09);
   --tok-k: #7c3aed;
   --tok-s: #15803d;
   --tok-n: #c2410c;
@@ -472,10 +474,13 @@ a.cat-chip:hover { filter: brightness(0.96); }
 .copy-link svg { width: 14px; height: 14px; }
 .copy-link:hover { color: var(--fg); border-color: var(--muted); background: var(--bg-soft); }
 .copy-link.done { color: var(--accent); border-color: var(--accent); }
-/* 阅读进度开关：和复制按钮一套皮肤，bottom/off 用图标朝向和颜色区分状态 */
+/* 阅读进度开关：和复制按钮一套皮肤，bottom/off 用图标朝向和颜色区分状态。
+   尺寸必须与 .copy-link 等高（27px）：它俩在 meta 行里并排，26×24 会矮 3px，
+   单看像个半成品按钮，并排看像没对齐 —— 这种「差几像素」不报错、也不影响点击，
+   只有截图能看出来（2026-11-29 实拍）。 */
 .readbar-toggle {
   display: inline-grid; place-items: center;
-  width: 26px; height: 24px; padding: 0;
+  width: 27px; height: 27px; padding: 0;
   border: 1px solid var(--line); border-radius: 6px;
   background: none; color: var(--muted); cursor: pointer;
   transition: color var(--t), border-color var(--t), background-color var(--t);
@@ -3022,8 +3027,18 @@ main.home .post-card:hover { border-color: color-mix(in srgb, var(--accent) 32%,
 main.home .card-cover { aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-soft); }
 main.home .card-cover picture { display: block; height: 100%; }
 main.home .post-card .thumb { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-main.home .card-body { padding: 13px 16px 15px; }
-main.home .card-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; font-size: 12px; }
+/* 11 张封面全来自同一族渐变 + 同一组符号，连着看像同一张图重复了十遍（2026-11-29 实拍）。
+   按卡序把色相拆成五束：只转色相、不动明度与饱和，图仍是原来那张，但「同族」的
+   重复感从「一眼十张」降到「五张一轮」。不碰 token：这是位图本身在偏移，
+   换主题时依旧跟着封面走，不会变成外来色。 */
+main.home .post-card:nth-child(5n + 2) .card-cover { filter: hue-rotate(30deg); }
+main.home .post-card:nth-child(5n + 3) .card-cover { filter: hue-rotate(-28deg); }
+main.home .post-card:nth-child(5n + 4) .card-cover { filter: hue-rotate(58deg); }
+main.home .post-card:nth-child(5n + 5) .card-cover { filter: hue-rotate(-42deg); }
+main.home .card-body { padding: 14px 16px; }
+/* kicker 用正文色会和标题抢第一眼（12px 全黑比 17px 粗体还先跳出来）。
+   降成 muted + 一点点字距，做成真正的眉标。 */
+main.home .card-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--muted); font-size: 12px; letter-spacing: .02em; }
 main.home .card-cat { padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 main.home .card-tag { color: var(--muted); }
 main.home .post-card h2 { margin: 0 0 7px; font-family: var(--sans); font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }

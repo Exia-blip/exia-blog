@@ -73,10 +73,10 @@ function noticePage(title, detail, hint = '', status = 400, extra = {}) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f9fe;color:#23262f;
 font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:24px}
 .card{max-width:560px;background:#fff;border:1px solid #e2e7f2;border-radius:14px;padding:30px 32px}
-h1{font-size:19px;margin:0 0 10px}p{color:#4c4948;margin:0 0 12px;font-size:14.5px}
+h1{font-size:19px;margin:0 0 10px}p{color:#3f4654;margin:0 0 12px;font-size:14.5px}
 code{background:#eef2fb;border-radius:5px;padding:2px 6px;font-size:13px;word-break:break-all;
 font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-a{display:inline-block;margin-top:6px;padding:9px 18px;border-radius:999px;background:#1c1b19;color:#fff;
+a{display:inline-block;margin-top:6px;padding:9px 18px;border-radius:999px;background:#23262f;color:#fff;
 text-decoration:none;font-size:14px}
 .hint{font-size:13px;color:#868079;margin-top:14px}
 @media print{body{background:#fff;color:#000;min-height:0;display:block;padding:0}

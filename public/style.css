@@ -4,7 +4,7 @@
   --bg-soft: #eef2fb;
   --card: #ffffff;
   --fg: #23262f;
-  --fg-soft: #4c4948;
+  --fg-soft: #3f4654;
   --muted: #5f6878;
   --line: #e2e7f2;
   --line-strong: color-mix(in srgb, var(--fg) 32%, var(--line));
@@ -15,7 +15,7 @@
   --radius: 10px;
   --frame: 1180px;
   --t: 120ms;
-  --shadow: 0 8px 16px -4px rgba(44, 45, 48, 0.08);
+  --shadow: 0 8px 16px -4px rgba(35, 38, 47, 0.09);
   --tok-k: #7c3aed;
   --tok-s: #15803d;
   --tok-n: #c2410c;
@@ -407,7 +407,7 @@ a.cat-chip:hover { filter: brightness(0.96); }
 .copy-link.done { color: var(--accent); border-color: var(--accent); }
 .readbar-toggle {
   display: inline-grid; place-items: center;
-  width: 26px; height: 24px; padding: 0;
+  width: 27px; height: 27px; padding: 0;
   border: 1px solid var(--line); border-radius: 6px;
   background: none; color: var(--muted); cursor: pointer;
   transition: color var(--t), border-color var(--t), background-color var(--t);
@@ -2543,8 +2543,12 @@ main.home .post-card:hover { border-color: color-mix(in srgb, var(--accent) 32%,
 main.home .card-cover { aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-soft); }
 main.home .card-cover picture { display: block; height: 100%; }
 main.home .post-card .thumb { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-main.home .card-body { padding: 13px 16px 15px; }
-main.home .card-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; font-size: 12px; }
+main.home .post-card:nth-child(5n + 2) .card-cover { filter: hue-rotate(30deg); }
+main.home .post-card:nth-child(5n + 3) .card-cover { filter: hue-rotate(-28deg); }
+main.home .post-card:nth-child(5n + 4) .card-cover { filter: hue-rotate(58deg); }
+main.home .post-card:nth-child(5n + 5) .card-cover { filter: hue-rotate(-42deg); }
+main.home .card-body { padding: 14px 16px; }
+main.home .card-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--muted); font-size: 12px; letter-spacing: .02em; }
 main.home .card-cat { padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 main.home .card-tag { color: var(--muted); }
 main.home .post-card h2 { margin: 0 0 7px; font-family: var(--sans); font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }
