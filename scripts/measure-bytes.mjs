@@ -30,7 +30,11 @@ function fetchRaw(target, acceptEncoding) {
       {
         method: 'GET',
         headers: {
-          'user-agent': 'measure-bytes/1.0',
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) measure-bytes/1.0',
+          // 必须装成浏览器：Cloudflare 只对 Accept 含 text/html 的请求注入 Web Analytics
+          // beacon（static.cloudflareinsights.com/beacon.min.js，约 408B）。不带这个头，
+          // 同一个 URL 会量到两个数，而且差的正好是这段注入（P-085 那类「两域只差一行」的升级版）。
+          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'accept-encoding': acceptEncoding,
           'cache-control': 'no-cache',
           ...(cookie ? { cookie } : {}),
@@ -71,6 +75,19 @@ function sha(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
 }
 
+/* 归一 sha：把「每请求必变」的东西抹平，剩下的才是内容本身。
+ *   ① CSP nonce —— 每请求 32 位随机，原始 sha 两次必然不同（拿它当判据会假红）
+ *   ② 静态资源 ?v=<asset version> —— 每次部署都变
+ *   ③ 绝对域名 —— 换主域时 canonical / og:url / sitemap 全体跟着变
+ * 抹平这三样之后，跨出口、跨部署、跨时间点比 sha 才有意义。 */
+function normSha(text) {
+  const norm = text
+    .replace(/nonce-[0-9a-f]{32}/g, 'nonce-X')
+    .replace(/([?&]v=)[a-z0-9]+/g, '$1X')
+    .replace(/\bhttps?:\/\/[a-z0-9.-]+\.(?:cc|net|dev|com)\b/gi, 'ORIGIN');
+  return sha(Buffer.from(norm, 'utf8'));
+}
+
 const rounds = [
   ['identity（等于 curl 默认，不协商压缩）', 'identity'],
   ['gzip, br（等于浏览器 / fetch）', 'gzip, br'],
@@ -80,9 +97,16 @@ console.log(`\n${url}\n${'-'.repeat(72)}`);
 let identitySha = null;
 
 for (const [label, ae] of rounds) {
-  const r = await fetchRaw(url, ae);
+  let r;
+  try {
+    r = await fetchRaw(url, ae);
+  } catch (e) {
+    console.log(`\n[${label}]\n  FAILED  ${e.code || e.message}`);
+    continue;
+  }
   const plain = decode(r.raw, r.headers['content-encoding']);
-  const chars = plain.toString('utf8').length;
+  const text = plain.toString('utf8');
+  const chars = text.length;
   const h = r.headers;
 
   console.log(`\n[${label}]`);
@@ -94,12 +118,15 @@ for (const [label, ae] of rounds) {
   console.log(`  content-encoding   ${h['content-encoding'] || '(none)'}`);
   console.log(`  content-length     ${h['content-length'] || '(none)'}`);
   console.log(`  cf-cache-status    ${h['cf-cache-status'] || '-'}`);
+  const beacon = text.match(/<script[^>]*static\.cloudflareinsights\.com[^>]*>/);
+  console.log(`  CF beacon 注入     ${beacon ? `有（${beacon[0].length}B，边缘加的，不属本站产物）` : '无'}`);
   console.log(`  etag               ${h.etag || '-'}`);
-  console.log(`  sha256[0:16]       ${sha(plain)}`);
+  console.log(`  sha256[0:16]       ${sha(plain)}   ← 原始，带 nonce，两次必不同`);
+  console.log(`  归一 sha           ${normSha(text)}   ← 去掉 nonce/?v=/域名，跨出口可比`);
 
-  if (ae === 'identity') identitySha = sha(plain);
-  else if (identitySha && identitySha !== sha(plain)) {
-    console.log(`  ⚠️ 与 identity 轮内容不一致（${identitySha} vs ${sha(plain)}）—— 两个出口/两个时间点的产物不同`);
+  if (ae === 'identity') identitySha = normSha(text);
+  else if (identitySha && identitySha !== normSha(text)) {
+    console.log(`  ⚠️ 与 identity 轮归一 sha 不一致（${identitySha} vs ${normSha(text)}）—— 同一次抓取里出现两种内容`);
   }
 }
 console.log();
