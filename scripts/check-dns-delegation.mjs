@@ -244,7 +244,7 @@ if (!domain) {
   domain = m ? new URL(m[1]).hostname : '';
 }
 if (!domain) {
-  console.error('用法: node scripts/check-dns-delegation.mjs <domain> | --selftest');
+  console.error('用法: node scripts/check-dns-delegation.mjs <domain> [--watch[=分钟]] | --selftest');
   process.exit(2);
 }
 
@@ -272,6 +272,34 @@ console.log(`  status            ${info.statuses.join(', ') || '-'}`);
 console.log(`  DNSSEC 已签名     ${info.delegationSigned ? '是' : '否'}`);
 console.log(`  委派 NS           ${info.ns.join(', ') || '-'}`);
 
+/* 改完注册局要等生效，人肉反复跑很笨：--watch 先记基线，注册局 NS 一变就接着跑全量。
+   判据是「与基线不同」，不写死任何具体 NS 名字 —— 换域/换服务商都不用改脚本。 */
+if (argv.includes('--watch')) {
+  const mins = Number((argv.find((a) => a.startsWith('--watch=')) || '').split('=')[1]) || 10;
+  const baseline = info.ns.slice().sort().join(',');
+  const deadline = Date.now() + mins * 60000;
+  console.log(`\n  盯委派：最多 ${mins} 分钟，注册局 NS 一变就继续全量体检（Ctrl-C 退出）`);
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 15000));
+    let ns = [];
+    try {
+      ns = (await rdapFor(domain)).ns || [];
+    } catch { /* 网络抖动不算变化 */ }
+    const now = ns.slice().sort().join(',');
+    const t = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    if (now && now !== baseline) {
+      console.log(`  ${t}  ✓ 委派已变 → ${ns.join(', ')}\n`);
+      info.ns = ns;
+      break;
+    }
+    console.log(`  ${t}  未变（${ns.join(', ') || '取不到'}）`);
+    if (Date.now() > deadline) {
+      console.log(`  ${t}  超时：注册局记录仍是 ${baseline}，改的地方可能不是权威那一层\n`);
+      break;
+    }
+  }
+}
+
 const recDoh = await doh(domain, 'SOA');
 const rec = recDoh.map((x) => x.status);
 console.log(`  递归 SOA 状态     ${recDoh.map((x) => `${x.label}=${x.status}`).join('  ')}（0=NOERROR 2=SERVFAIL 3=NXDOMAIN）`);
@@ -290,7 +318,8 @@ for (const ns of info.ns) {
 }
 
 const resolvers = await publicResolvers(domain);
-console.log(`  公共解析器 A      ${resolvers.map((r) => `${r.label}=${r.status === 0 ? `${r.count} 条` : r.status === 2 ? 'SERVFAIL' : r.status === -1 ? '超时' : r.status}`).join('  ')}`);
+const rsHave = resolvers.filter((r) => r.status === 0 && r.count > 0).length;
+console.log(`  公共解析器 A      ${rsHave}/${resolvers.length} 家有 A　${resolvers.map((r) => `${r.label}=${r.status === 0 ? `${r.count} 条` : r.status === 2 ? 'SERVFAIL' : r.status === -1 ? '超时' : r.status}`).join('  ')}`);
 
 const v = verdict({ rdapOk: true, statuses: info.statuses, delegationSigned: info.delegationSigned, recursive: rec, nsProbes, resolvers });
 if (v.code === 1) {
