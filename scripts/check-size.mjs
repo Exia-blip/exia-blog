@@ -83,7 +83,15 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BASELINE = join(ROOT, 'scripts/.size-baseline.json');
 const GROWTH = 1.1;
 const LIMITS = {
-  mainGzip: 50500,   // public/style.css，gzip -9；2026-11-28 审计 P2 实测 49890
+  /* 【第八次：2026-11-29 计量对象变了，不是又一次抬上限】
+     以前量的是 public/style.css —— 那份文件同时是源和产物，285 个注释块
+     （48,012 B，gzip 后 27.9 KB）全在用户下载的字节里。现在源拆到 src/style.css，
+     public/style.css 只是剥注释的产物（124,100 B / gzip 22,593 B）。
+     **上限从 50500 降到 26000**：这是紧缩，不是放宽。余量 3,407 B ≈ +15%，
+     和历史上每档的余量比例同量级。
+     注意：源文件的大小**不设闸**——注释多的代价是仓库体积，不是用户流量。
+     真要让产物变小，看 build-css.mjs 还能做什么，而不是删注释。 */
+  mainGzip: 26000,   // public/style.css（剥注释产物），gzip -9；2026-11-29 实测 22593
   themeRaw: 2000,    // public/theme/*.css，每个文件的原始字节
 };
 
@@ -93,6 +101,8 @@ function collect(dirs) {
   const out = [];
   for (const dir of dirs) {
     const abs = dir.startsWith('/') ? dir : join(ROOT, dir);
+    /* public/ 下现在只有 style.css 一个主表（源在 src/，不进这个目录）。
+       这里量的必须是**产物**：量源等于把注释算进用户流量，闸门就白守了。 */
     for (const name of readdirSync(abs).filter((n) => n.endsWith('.css')).sort()) {
       const path = join(abs, name);
       if (!statSync(path).isFile()) continue;

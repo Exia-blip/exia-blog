@@ -10,6 +10,18 @@ npm test
 覆盖 markdown / 清洗 / 静态资源 / 图片安全 / 反垃圾 / 路由 / SEO / 时区 / SVG CSP /
 srcset / alt 等全部管线。这是图片管线回归的最后一道闸——线上体检未必测得到这些。
 
+### 改了样式之后（2026-11-29 起）
+```bash
+npm run build:sri     # 内部先 build:css 生成产物，再重算哈希与 SRI
+# 然后重启 dev server —— 旧进程吐旧 ?v=，浏览器按 integrity 拦掉新 CSS
+```
+- **源是 `src/style.css`**（带注释，人读的），**产物是 `public/style.css`**（剥注释，
+  页面引用、SRI 取样、预算计量的都是它）。改了源不跑构建 = 浏览器里没变化。
+- 忘记这一步的症状：整站无样式 / `--bg` 还是纸韵的 `#faf9f7` / 30 条断言同时红。
+  不要当选择器写错查 —— `test-css-build` 会直接说「不同步，跑 npm run build:css」。
+- 预算 `mainGzip: 26000`（产物口径，实测 22593）。源文件不设闸：注释多花的是仓库体积，
+  不是用户流量。
+
 ## 2. 浏览器交互检查（独立 · CI 跑）
 ```bash
 npm run check:browser
