@@ -115,12 +115,22 @@ t('调用点在右栏的 side 拼接里，不在正文卡模板里', () => {
   assert.ok(!mainHtml.includes('renderAdjacent('), '正文卡里又冒出一份，会和右栏重复');
 });
 
-t('右栏三块的顺序：系列 → 相关 → 上下篇', () => {
+t('右栏两块的顺序：相关 → 上下篇，且系列目录不许再进右栏', () => {
   const sideLine = src.split('\n').find((l) => l.trimStart().startsWith('const side ='));
-  const iSeries = sideLine.indexOf('renderSeries(');
+  /* 以前这里写成 iSeries < iRelated && iRelated < iAdj，系列退出右栏后
+     indexOf 返回 -1，-1 < iRelated 恒真 —— 判据照样绿（P-133 的同类）。
+     系列是「必须不在」，用否定断言；顺序只比剩下两块。 */
+  assert.ok(!sideLine.includes('renderSeries('), '系列目录又进右栏了：同页会出现两个 id="series"');
   const iRelated = sideLine.indexOf('renderRelated(');
   const iAdj = sideLine.indexOf('renderAdjacent(');
-  assert.ok(iSeries < iRelated && iRelated < iAdj, `顺序错：${iSeries}/${iRelated}/${iAdj}`);
+  assert.ok(iRelated >= 0 && iAdj >= 0, `side 缺块：related=${iRelated} adjacent=${iAdj}`);
+  assert.ok(iRelated < iAdj, `顺序错：${iRelated}/${iAdj}`);
+});
+
+t('系列目录全页只渲染一次（正文那份，id 唯一）', () => {
+  const calls = src.split('\n').filter((l) => l.includes('renderSeries(') && !l.includes('function renderSeries'));
+  assert.equal(calls.length, 1, `renderSeries 调用点应只有一个，实际 ${calls.length} 处`);
+  assert.ok(calls[0].includes('${renderSeries(post, seriesPosts)}'), '正文里的调用点不见了');
 });
 
 t('卡头是可视 h2，且它就是这块导航的可访问名', () => {

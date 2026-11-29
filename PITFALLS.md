@@ -1411,8 +1411,19 @@
 - **根因**：`1fr 1fr` 以 `1fr` 开头，前缀匹配无法区分「一列」和「两列各一份」。判据只等价于「值以 1fr 起头」，比它声称要守的属性弱一档 —— 假绿形态②。CSS 简写属性尤其容易中招：`padding: 18px` 与 `padding: 18px 18px`、`grid-template-columns: 1fr` 与 `1fr 1fr`、`font: 15px/1.2` 与 `15px/1.2 serif` 全都前缀相同。
 - **复现**：`node -e` 把 `.post-side > .post-adjacent` 块里的 `grid-template-columns: 1fr` 换成 `1fr 1fr` → 旧断言全绿；换成「取值到分号、`assert.equal` 比完整字符串」→ 立刻红并打印实际值「1fr 1fr」。
 - **断言**：`const m = block.match(/grid-template-columns:\s*([^;]+);/); assert.equal(m[1].trim(), '1fr')`。判据是**值相等**而不是**值包含**，报错信息带上实际值，红的时候不用再手翻源码。
-- **边界**：① 不是所有属性都该比全值 —— 有 fallback 链（`font-family`、`background`）时比全值会把合法等价写法判红，那类要拆成「每段候选都必须存在」。② 单值属性（`display`、`color`）同样适用，但更常见的是简写与列表属性。③ 这条的前提是「你先做了一次注入」——不做注入，前缀匹配的假绿永远看不见，因为它在正常值上也是绿的。④ **全仓复查过一轮**（2026-11-29，31 个多值属性 × test/check/verify 三类脚本）：13 条候选里 12 条是**存在性**判据（「必须出现 `background: var(--card)`」），前缀不影响意图，不动；只有 1 条真中招 —— `test-ux-extras.mjs` 的 `transition: color[^;]*background-color`，对 `color, transform, background-color` 也绿，而多过渡一个 `transform` 就是布局过渡。改成按逗号拆段、逐段比属性名（`deepEqual(['background-color','color'])`）。**判断标准是「多出来的东西是否违反意图」，不是「匹配是否够长」** —— 存在性判据用 includes 没错，等值判据用 includes 才是坑。
-- **出处**：`scripts/test-side-nav.mjs` 的「右栏里的上下篇被覆盖成单列白卡」、`scripts/test-ux-extras.mjs` 的主题过渡白名单、`src/style.css` 的 `.post-side > .post-adjacent`、P-127（同源：只跑子集导致假绿）。
+- **边界**：① 不是所有属性都该比全值 —— 有 fallback 链（`font-family`、`background`）时比全值会把合法等价写法判红，那类要拆成「每段候选都必须存在」。② 单值属性（`display`、`color`）同样适用，但更常见的是简写与列表属性。③ 这条的前提是「你先做了一次注入」——不做注入，前缀匹配的假绿永远看不见，因为它在正常值上也是绿的。④ **全仓复查过一轮**（2026-11-29，31 个多值属性 × test/check/verify 三类脚本）：13 条候选里 12 条是**存在性**判据（「必须出现 `background: var(--card)`」），前缀不影响意图，不动；只有 1 条真中招 —— `test-ux-extras.mjs` 的 `transition: color[^;]*background-color`，对 `color, transform, background-color` 也绿，而多过渡一个 `transform` 就是布局过渡。改成按逗号拆段、逐段比属性名（`deepEqual(['background-color','color'])`）。**判断标准是「多出来的东西是否违反意图」，不是「匹配是否够长」** —— 存在性判据用 includes 没错，等值判据用 includes 才是坑。⑤ **`indexOf` 的 -1 让顺序判据恒真**：`assert.ok(iSeries < iRelated && iRelated < iAdj)` 在 `iSeries` 找不到（返回 -1）时永远成立。同一天右栏撤掉系列卡后，这条「三块顺序」照样绿 —— 它守的三块已经只剩两块。凡是用 `indexOf` 比大小的判据，先 `assert.ok(i >= 0)` 断言「存在」，或者对「应当不存在」的那项改用否定断言（`!line.includes(...)`）。
+- **出处**：`scripts/test-side-nav.mjs` 的「右栏里的上下篇被覆盖成单列白卡」与「右栏两块的顺序」、`scripts/test-ux-extras.mjs` 的主题过渡白名单、`src/style.css` 的 `.post-side > .post-adjacent`、P-127（同源：只跑子集导致假绿）。
+
+---
+
+## P-134 图片变体的宽度必须是三位数：写 `.w96` 会裂图，不是回退原图
+
+- **现象**：文章页 meta 行那张头像 CSS 只显示 20px，源图却是 256×256 PNG（14.2KB，占整页声明字节七成）。想把请求压到 `…png.w96.webp`，结果返回 **459B 的占位 SVG**（响应头 `x-img-missing: 1`、`content-type: image/svg+xml`），页面上是一个裂图框；同一张图的 `.w192.webp` / `.w800.webp` 则正常返回 14243B 原图。
+- **根因**：`imgVariantChain()` 的正则是 `/^(.*\.(?:png|jpe?g|webp))(?:\.w(\d{3,4}))?\.(avif|webp)$/i`，宽度写死 **3–4 位数字**。`.w96` 只有两位，整条正则不匹配 → 函数返回 `null` → `serveImage()` 里 `if (v)` 不成立，**直接跳到末尾的 `missingImage()`**。回退链（同档降格式 → 全尺寸同格式 → 原图）只对合法的 `v` 生效，格式写错时没有兜底。两种失败长得完全不一样：**变体缺**返回原图 200，**地址不合法**返回占位 SVG 200 —— 后者不会 404，只会在页面上留一个灰框。
+- **复现**：`curl -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n' <base>/img/u/202611/<name>.png.w96.webp` → `200 image/svg+xml 459`；把 `96` 换成 `192` 或 `800` → `200 image/png 14243`（本机 R2 只有原图，链正确回退）。
+- **断言**：页面里出现的变体宽度必须 ≥3 位、且落在实际转码过的档位上。轻量版可直接扫源码里的 `\.w(\d+)\.(avif|webp)`，对每个捕获组 `assert.ok(String(n).length >= 3)`；端到端版对每个变体地址发请求，`assert.notEqual(res.headers.get('x-img-missing'), '1')` —— 只比状态码抓不到，占位图也是 200。
+- **边界**：① 本地 R2 通常只有原图，`w192` 能验「不裂」，验不了「真的省了字节」；要验省字节得看线上或先跑转码。② 反向同样成立：`.w96` 这类两字节宽度一旦被写进模板，`check-images.mjs` 现有的「格式协商」判据只比 `Content-Type`，会把占位 SVG 记成「未知」而不报裂图，需要 `x-img-missing` 才算判据。③ 本站头像（`/img/u/...`）走的是原图直出，`avatarSrc(url, size)` 的 `size` 只对 GitHub 头像（`/avatar?u=…&s=`）生效 —— 想给本站头像缩图，服务端目前没有转码能力。
+- **出处**：`src/index.js` 的 `imgVariantChain()` / `serveImage()` / `avatarSrc()`（`public/avatar.js`）、`scripts/check-images.mjs`、文章页 `.avatar-xs`。
 
 ---
 

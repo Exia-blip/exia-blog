@@ -1329,13 +1329,16 @@ async function servePostPage(env, request, slug) {
       ? `<a class="series-chip" href="#series"><span class="sc-dot"></span>${esc(post.series)} · 第 ${seriesIdx + 1}/${seriesPosts.length} 篇</a>`
       : '';
 
-  /* 右栏：系列目录 + 相关文章 + 上下篇。三者空的时候 aside 仍然渲染 ——
+  /* 右栏：相关文章 + 上下篇。两者空的时候 aside 仍然渲染 ——
      它是 grid 的第三列，撤掉列会让正文在宽屏上整体左移（改版前正是靠一个
      空的 232px 占位列把正文拨回中间的，见 ≥1600 那段的注释）。
-     顺序即阅读动线：系列是纵向连载、相关是横向延伸、上下篇是时间序列收尾。
-     上下篇与系列卡互斥（有系列且不止一篇时 renderAdjacent 返回空），
+     顺序即阅读动线：相关是横向延伸、上下篇是时间序列收尾。
+     上下篇与系列目录互斥（有系列且不止一篇时 renderAdjacent 返回空），
+     而系列目录只在正文里渲染一份（即下面 article 模板里的 renderSeries 调用）——
+     以前右栏也有一份，同一页两个 id="series"：HTML 非法，锚点与
+     aria-labelledby 只能命中第一个，宽屏下还会看到两套一模一样的目录。
      所以这一列最多两块，1080–1399 的两格并排正好填满。 */
-  const side = `${renderSeries(post, seriesPosts)}${renderRelated(post, related)}${renderAdjacent(post, sameCat, seriesPosts)}`;
+  const side = `${renderRelated(post, related)}${renderAdjacent(post, sameCat, seriesPosts)}`;
 
   /* 标题上方一档「读数」：只有标题带硬数字的文章才有。
      抽取规则与标题卡共用 src/stat.js —— 卡片放大 549ms、文章页却显示 20 分钟
@@ -1359,7 +1362,7 @@ async function servePostPage(env, request, slug) {
         }</h1>
         ${seriesChip}
         <div class="meta">
-          ${post.avatar ? `<img class="avatar-xs" src="${esc(avatarSrc(post.avatar, 48))}" alt="" width="20" height="20" loading="lazy" decoding="async">` : ''}
+          ${post.avatar ? `<img class="avatar-xs" src="${esc(avatarSrc(post.avatar, 32))}" alt="" width="20" height="20" loading="lazy" decoding="async" fetchpriority="low">` : ''}
           <span>${esc(post.author_name || post.login || '')}</span>
           <span class="sep-dot">${esc(fmtDay(post.published_at || post.created_at))}</span>
           <span class="sep-dot">${reading} 分钟阅读</span>
@@ -2221,14 +2224,21 @@ function analyticsTag(cfg) {
 export const isAdminPath = (p) =>
   p === '/editor' || p.startsWith('/editor/') || p === '/admin' || p.startsWith('/admin/');
 
-/* 写作页服务端门禁：匿名访客不该拿到 55KB 的完整后台骨架（内含全部字段名和
-   视图结构）。这些页本来就不进边缘缓存（isPagePath 不含 /editor，且带 sid 绕过），
-   所以在 route() 入口用与 /api/settings 同一套 currentUser 判一次即可，
-   未登录直接 302 到登录页，登录后带着 next 原路返回。
+/* 后台页服务端门禁（写作页 + 各管理页）：匿名访客不该拿到 55KB 的完整后台骨架
+   （内含全部字段名和视图结构）。这些页本来就不进边缘缓存（isAdminPath 让
+   harden() 打 no-store），所以在 route() 入口用与 /api/settings 同一套
+   currentUser 判一次即可，未登录直接 302 到登录页，登录后带着 next 原路返回。
    next 取自本站请求的 path+search，是站内相对路径，无开放重定向面；
-   /auth/* 自己处理登录流程，不走这里，避免 loginRedirect 被二次拦截。 */
+   /auth/* 自己处理登录流程，不走这里，避免 loginRedirect 被二次拦截。
+
+   2026-11-29 之前这里只判 /editor，/admin/* 十二个页面落到各自的
+   requireAdmin()，未登录拿到的是一行 JSON 401 —— 手输地址或点旧书签
+   看到「{ok:false,error:"未登录"}」，没有任何返回入口。
+   判据统一成 isAdminPath：后台页是给人看的，导航请求就该见到登录页。
+   函数名保留 editorGate（test-editor-gate.mjs 与 admin-autologin.mjs
+   按名字定位），语义已扩到整个后台。 */
 export async function editorGate(env, request, path) {
-  if (path !== '/editor' && !path.startsWith('/editor/')) return null;
+  if (!isAdminPath(path)) return null;
   if (await currentUser(env, request)) return null;
   const url = new URL(request.url);
   const next = url.pathname + url.search;

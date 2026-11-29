@@ -398,7 +398,8 @@ a.cat-chip:hover { filter: brightness(0.96); }
 .post-head .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .copy-link {
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px;
+  min-height: 27px; padding: 3px 10px;
+  border: 1px solid var(--line); border-radius: 6px;
   background: none; color: var(--muted); font: inherit; font-size: 12.5px;
   cursor: pointer; transition: color var(--t), border-color var(--t), background-color var(--t);
 }
@@ -2609,16 +2610,6 @@ main.home .sk-card { overflow: hidden; border-radius: 10px; }
 
 .post-side { min-width: 0; }
 .post-side > * { min-width: 0; }
-.post-side > .series {
-  margin: 0; padding: 16px;
-  border: 1px solid var(--line); border-radius: 10px;
-  background: var(--card); box-shadow: var(--shadow);
-}
-.post-side > .series .series-list li > a:hover { background: var(--bg-soft); }
-.post-side .series-top { gap: 6px; }
-.post-side .series-count { flex: 1 0 100%; margin-left: 0; }
-.post-side .series-jump { flex-direction: column; gap: 6px; }
-.post-side .series-jump a { max-width: 100%; white-space: normal; }
 .post-side > .post-related {
   margin: 0; padding: 18px 18px 14px;
   border: 1px solid var(--line); border-radius: 10px;

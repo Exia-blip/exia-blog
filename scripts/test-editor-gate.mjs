@@ -70,17 +70,40 @@ t('DB 查不到用户（uid 被删）→ 拦截', async () => {
   assert.equal(res.status, 302);
 });
 
-t('非 editor 路径不受门禁影响', async () => {
-  for (const p of ['/', '/p/post-brfy5', '/api/posts', '/auth/github', '/admin/stats', '/login', '/editor.html']) {
+/* 2026-11-29：门禁从 /editor 扩到整个后台（isAdminPath）。
+   改之前 /admin/* 十二个页面落到各自的 requireAdmin()，匿名请求拿到的是
+   一行 JSON 401，手输地址或点旧书签没有任何返回入口。 */
+t('/admin 全族匿名同样 302，next 带回原路径', async () => {
+  for (const p of ['/admin', '/admin/', '/admin/stats', '/admin/review', '/admin/health', '/admin/tools']) {
+    const res = await editorGate(envFor(false), req(`https://exia.de5.net${p}`), p);
+    assert.ok(res, `${p} 匿名应被门禁拦截`);
+    assert.equal(res.status, 302, `${p} 应为 302`);
+    const to = new URL(res.headers.get('location'));
+    assert.equal(to.pathname, '/login');
+    assert.equal(to.searchParams.get('next'), p);
+  }
+});
+
+t('/admin 带合法 sid → 放行（权限判定留给页面的 requireAdmin）', async () => {
+  const token = await signToken(SECRET, { uid: 7, admin: 1 }, 60);
+  const res = await editorGate(envFor(true), req('https://exia.de5.net/admin/stats', token), '/admin/stats');
+  assert.equal(res, null);
+});
+
+t('非后台路径不受门禁影响', async () => {
+  for (const p of ['/', '/p/post-brfy5', '/api/posts', '/auth/github', '/login', '/editor.html', '/administrator']) {
     const res = await editorGate(envFor(false), req(`https://exia.de5.net${p}`), p);
     assert.equal(res, null, `${p} 不应被 editorGate 拦截`);
   }
 });
 
-t('isAdminPath 覆盖 editor 全族，语义与门禁一致', () => {
+t('isAdminPath 覆盖 editor 与 admin 全族，语义与门禁一致', () => {
   assert.ok(isAdminPath('/editor'));
   assert.ok(isAdminPath('/editor/anything'));
+  assert.ok(isAdminPath('/admin'));
+  assert.ok(isAdminPath('/admin/stats'));
   assert.ok(!isAdminPath('/editor.html'));
+  assert.ok(!isAdminPath('/administrator'));
   assert.ok(!isAdminPath('/'));
 });
 

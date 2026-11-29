@@ -467,7 +467,11 @@ a.cat-chip:hover { filter: brightness(0.96); }
 /* 复制本文链接：跟随 meta 行的轻量文字按钮，成功后染成强调色 */
 .copy-link {
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px;
+  /* min-height 27 = .readbar-toggle 的边长：WCAG 2.2 AA 要求目标 ≥24×24，
+     而 padding 3px 9px 只有 18px 高 —— 两者并排还差一截，看着像没对齐。
+     加高不改字号，文字里既有 svg 又有中文，靠 flex 垂直居中。 */
+  min-height: 27px; padding: 3px 10px;
+  border: 1px solid var(--line); border-radius: 6px;
   background: none; color: var(--muted); font: inherit; font-size: 12.5px;
   cursor: pointer; transition: color var(--t), border-color var(--t), background-color var(--t);
 }
@@ -3109,28 +3113,16 @@ main.home .sk-card { overflow: hidden; border-radius: 10px; }
 .post-lead { border: 0; border-left: 3px solid var(--accent); background: var(--bg-soft); box-shadow: none; }
 .post-related, .comments, .post-adjacent { border-radius: 10px; }
 
-/* ---- 文章页右栏：系列目录 + 相关文章 ----
+/* ---- 文章页右栏：相关文章 + 上下篇 ----
    两块共用首页右栏那套 widget 外观（白卡 + 12px 圆角 + 同一档阴影），
-   文章页和首页滚动时才对得上同一条视觉基线。 */
+   文章页和首页滚动时才对得上同一条视觉基线。
+   系列目录的侧栏变体（.post-side > .series 与 .series-jump 竖排）已删：
+   系列目录现在只在正文里渲染一份，右栏那份是同页第二份同 id 的 DOM。 */
 .post-side { min-width: 0; }
 /* 列方向 flex 的子项默认 min-width:auto = 不窄于自己的 min-content：
-   系列标题是长中文串，卡片会被顶得比 300px 还宽，右边直接切字。
+   长中文标题会把卡片顶得比 300px 还宽，右边直接切字。
    逐个压成 min-width:0，让文字在卡内折行。 */
 .post-side > * { min-width: 0; }
-.post-side > .series {
-  margin: 0; padding: 16px;
-  border: 1px solid var(--line); border-radius: 10px;
-  background: var(--card); box-shadow: var(--shadow);
-}
-/* 系列条目在侧栏里悬停要往「纸底」上落，不能再用 var(--card) —— 那正是它自己的底色 */
-.post-side > .series .series-list li > a:hover { background: var(--bg-soft); }
-/* 头部三件（胶囊 / 系列名 / 计数）在 300px 里排不下一行：计数换到第二行，
-   别让 margin-left:auto 把它挤成「共 4」这种半个词。 */
-.post-side .series-top { gap: 6px; }
-.post-side .series-count { flex: 1 0 100%; margin-left: 0; }
-/* 上下篇两条原本并排 + nowrap，300px 里只剩省略号；侧栏改成上下叠、允许折行 */
-.post-side .series-jump { flex-direction: column; gap: 6px; }
-.post-side .series-jump a { max-width: 100%; white-space: normal; }
 .post-side > .post-related {
   margin: 0; padding: 18px 18px 14px;
   border: 1px solid var(--line); border-radius: 10px;
