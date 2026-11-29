@@ -20,7 +20,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { THEME_IDS } from '../src/settings.js';
 import { ASSET_HASH, THEME_BG, THEME_BG_DARK } from '../src/assets.gen.js';
-import { CONTRACT_CORE, CONTRACT_VARS, CONTRACT_DECLS, INLINE_THEMES, INTERNAL_PREFIX, TOK_EXCEPTION, deriveThemeIds } from '../src/theme-contract.js';
+import { CONTRACT_CORE, CONTRACT_VARS, CONTRACT_DECLS, INLINE_THEMES, INTERNAL_PREFIX, TOK_EXCEPTION, GLASS_THEMES, deriveThemeIds } from '../src/theme-contract.js';
 import { THEME_BOOT, THEME_ASSETS, themeBootTag } from '../src/themeboot.js';
 /* 真渲染一次，验的是产物不是模板字符串（TC-35）。md.js 零依赖、纯字符串处理，
    node 里 import 没有 DOM 问题 —— 这条 import 本身就是「它可以被单测」的证明。 */
@@ -333,24 +333,34 @@ t('TC-18 ?theme= 预览生效，且脏值不会变成一次 404 请求', () => {
    [P-054] 对比度实算 —— 之前只有主表的体积预算，主题文件谁都能往里堆渐变，
    而没有任何一条断言算过对比度，全靠人眼。 */
 
-t('TC-19 主题文件不引渐变与玻璃拟态（纯色分区）', () => {
+t('TC-19 主题文件不引渐变；玻璃拟态只在登记过的主题部件块里放行', () => {
+  /* 2026-11-30 收窄：原来是「任何主题都不许 backdrop-filter」。「玻璃」主题的签名
+     就是描边卡叠一层轻微磨砂，一刀切等于断言替产品做决定。改成登记制后守护没松：
+     名单外仍红、名单内也只许在部件块（变量块里写模糊等于让 --bg 自己糊）。
+     渐变继续全禁 —— 纯色分区是全部主题的地基，不为一套主题开口子。 */
+  const bad = [];
   for (const id of themeIds) {
     const text = read(`public/theme/${id}.css`)
       .replace(/\/\*[\s\S]*?\*\//g, '')
-      /* 显式关闭不算引：`backdrop-filter: none` 是把主表继承来的模糊摘掉，
-         恰恰是这条规矩想要的。只有给了非 none 的模糊才算违规。 */
+      /* 显式关闭不算引：backdrop-filter: none 是把继承来的模糊摘掉，正是这条规矩想要的 */
       .replace(/backdrop-filter\s*:\s*none\s*;?/gi, '');
-    assert.doesNotMatch(
-      text,
-      /(?:linear|radial|conic)-gradient\s*\(/i,
-      `theme/${id}.css 用了渐变 —— 发丝线主题靠 --line 分区，渐变会把层级糊掉`
-    );
-    assert.doesNotMatch(
-      text,
-      /backdrop-filter|backdrop-blur/i,
-      `theme/${id}.css 用了玻璃拟态 —— 半透明模糊在低端机上掉帧，且和纯色底冲突`
-    );
+    if (/(?:linear|radial|conic)-gradient\s*\(/i.test(text)) {
+      bad.push(`${id} 用了渐变 —— 发丝线主题靠 --line 分区，渐变会把层级糊掉`);
+    }
+    if (!/backdrop-filter|backdrop-blur/i.test(text)) continue;
+    if (!GLASS_THEMES.includes(id)) {
+      bad.push(`${id} 用了玻璃拟态但没登记在 GLASS_THEMES —— 加玻璃是一次显式决定`);
+      continue;
+    }
+    for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sel = m[1].trim();
+      const bare = sel === `:root[data-theme="${id}"]` || sel === `:root[data-theme="${id}"][data-mode="dark"]`;
+      if (bare && /backdrop-filter|backdrop-blur/i.test(m[2])) {
+        bad.push(`${id} 变量块里写了模糊 —— 模糊只许落在部件块上`);
+      }
+    }
   }
+  assert.deepEqual(bad, [], `主题装饰越界：\n      ${bad.join('\n      ')}`);
 });
 
 t('TC-20 单个主题文件 ≤ 2000 B（与 check-size 同一口径）', () => {

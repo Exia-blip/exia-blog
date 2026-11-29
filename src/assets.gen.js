@@ -4,12 +4,13 @@
 export const ASSET_HASH = {
   'app.js': { v: '0b412ac5a9', i: 'sha384-zVVeqk8rrgBNO5kR9C3+gLH5dwP1BDMhQTjVdM74RsswxNsUtrwR9ZLDpTra2xnB' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
-  'boot.js': { v: '01956cba31', i: 'sha384-HBkR6v0RAqcZuzTEUq/AclQFoVoal510gO9NSk+rapSaAWZ+ZlxtycWK44pU8B7v' },
+  'boot.js': { v: 'ed87a29f80', i: 'sha384-DGDXLBIoIn1cBjRTvcL4hwlRcTQgN/LUqfh0xUJQb6wmWdY37UG/nJpm9XIvmLn2' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
+  'glass.js': { v: '3f360e7fd1', i: 'sha384-UFppUDvwzASL2ZTYgBcTO6GpJRcu+ZeRmZ6xT4QK3fI/ZB2ER0ccAtO3jVdYFQCS' },
   'md.js': { v: '092666ed13', i: 'sha384-SmrOod4zV8EQrLRzEbhQKez9axG19fmHK0uVCP7NaDbssUvRYGpYtKgEkRYxyvkv' },
   'style.css': { v: '61fd6e67f9', i: 'sha384-KlzWKxldE4WkWpcE7hRfszH4n7ysuWQcxq49Md0nIMt+RADmviqy05f9ldIqL3my' },
-  'theme.js': { v: '05d5468c5e', i: 'sha384-i7yKkhBDJCGmnI1H+tu6B/PnG3WlE3les9NOl8XF/lPK0VZoN5X5tyoAxmzYAu4E' },
+  'theme.js': { v: 'ab28b982ea', i: 'sha384-A0tjHT33p/HEj4L3FUjIaZJ6Q9+BO5ETv9s/XMwg2bUJ3wbnHaF1RfcZz+Lyb8xQ' },
   'theme/edge.css': { v: '0f04aad1e4', i: 'sha384-FeJ+OzTYSPGDZSGtWSlb+O2xkwdKgGwApw4/FRiICJ980b5XyOZyfnnvEzJipQ/b' },
   'theme/editorial.css': { v: 'c14c651c30', i: 'sha384-HKH+V55F+l+BTBPcWPDnjaXL5Qerae1S496ls3S4A5zAwkeZvWg6XEletesIxvVO' },
   'theme/forest.css': { v: '526a3a7cbd', i: 'sha384-3phRgsSP1Dyb0FiGTT7oYmJD7n2r7ByHjNXofZQ9PdkIbJuEx4kFskmEUnFg5dGw' },
@@ -17,6 +18,7 @@ export const ASSET_HASH = {
   'theme/mono.css': { v: 'af10472b68', i: 'sha384-pE1LjhpZyI8hkDl6MvhPxY0Kh6fSS5S9QviyDcdYOKdC4+TJtbjAl44zRoXsv2+y' },
   'theme/ocean.css': { v: '042c451e74', i: 'sha384-dvzQ1WeQKGBwhNJRlAMsImW5lSaW992wMcLQqiZMyW3uzAseXKcAVjJDHD4XFfpU' },
   'theme/plum.css': { v: '881233518b', i: 'sha384-lVrpcj8+mLLOLN3RNwMl75Vzi3AayjWbE5k0yIugZA9rnrLS4vegditQ1vA+frs8' },
+  'theme/tessera.css': { v: '56bbcd9ea0', i: 'sha384-LB1oTwPjvAk6wt6BwuCuvlTNKUOOz5RqGEgNH97U/ciJilmRzEKDk4yPA85uoSKc' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };
 
@@ -30,6 +32,7 @@ export const THEME_BG = {
   'mono': '#f4f4f5',
   'ocean': '#f4f7fb',
   'plum': '#faf7fc',
+  'tessera': '#f7f9fe',
   'paper': '#f7f9fe',
 };
 
@@ -43,5 +46,6 @@ export const THEME_BG_DARK = {
   'mono': '#0b0b0c',
   'ocean': '#0a1017',
   'plum': '#130f16',
+  'tessera': '#18171d',
   'paper': '#14161d',
 };

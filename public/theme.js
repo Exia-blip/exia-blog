@@ -10,6 +10,7 @@ export const THEMES = [
   { id: 'mono', name: '终端', desc: '灰阶 · 等宽字', sw: ['#f4f4f5', '#d9d9de', '#0a7d4b'] },
   { id: 'edge', name: '基建', desc: '纯白 · 锚橙发丝线', sw: ['#ffffff', '#e2e6ec', '#f6821f'] },
   { id: 'editorial', name: '编辑部', desc: '深蓝灰 · 暖金衬线', sw: ['#111820', '#202B35', '#C6A77A'] },
+  { id: 'tessera', name: '玻璃', desc: '雾蓝 · 描边卡与碎片', sw: ['#f7f9fe', '#e3e8f7', '#425aef'] },
 ];
 
 export const MODES = [

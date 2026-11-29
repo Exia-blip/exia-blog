@@ -130,6 +130,18 @@ export const TOK_EXCEPTION = Object.freeze({
     默认主题一换成纸韵，这些规则就成了每个读者都要下载、却没人命中的字节。 */
 export const INLINE_THEMES = ['paper'];
 
+/**
+ * 允许用磨砂玻璃（backdrop-filter）的主题白名单。
+ *
+ * 原来 TC-19 一刀切禁玻璃拟态，理由是「半透明模糊在低端机掉帧，且和纯色底冲突」。
+ * 但「玻璃」这套主题的视觉签名恰恰是描边卡叠一层轻微磨砂 —— 一刀切等于让断言替产品做决定。
+ * 改成登记制后守护强度没降，只是把判断点从「任何主题都不许」变成「要加玻璃先来这里签字」：
+ * ① 名单外的主题写了 backdrop-filter 仍然红；
+ * ② 名单内的也只许写在部件块，变量块里写模糊等于让 --bg 自己糊掉。
+ * 渐变依旧全禁 —— 纯色分区是全部主题的共同地基，不因一套主题开口子。
+ */
+export const GLASS_THEMES = ['tessera'];
+
 /** 主题 id 的合法形态。这个值会拼进 /theme/<id>.css 的 href，也是 ?theme= 的白名单。 */
 export const THEME_ID_RE = /^[a-z0-9]{2,16}$/;
 
