@@ -7,14 +7,17 @@
  * 自己按时间戳反推永远差一点。
  *
  * 用法：
- *   node scripts/perf-vitals.mjs https://miu.sryze.cc/            # 桌面
- *   node scripts/perf-vitals.mjs https://miu.sryze.cc/ --mobile   # 移动 4G + 4x CPU
- *   node scripts/perf-vitals.mjs https://miu.sryze.cc/ --json
+ *   node scripts/perf-vitals.mjs                     # 桌面（默认读 wrangler.jsonc 的 SITE_ORIGIN）
+ *   node scripts/perf-vitals.mjs --mobile            # 移动 4G + 4x CPU
+ *   node scripts/perf-vitals.mjs --json
  */
 import puppeteer from 'puppeteer-core';
 import { resolveChrome } from './chrome.mjs';
+import { SITE_ORIGIN } from './site-origin.mjs';
 
-const URL_ARG = process.argv[2] || 'https://miu.sryze.cc/';
+/* 不传地址就打主域。第一个位置参数才算地址，别把 --mobile 当成 URL 打出去。 */
+const FIRST = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
+const URL_ARG = FIRST || SITE_ORIGIN + '/';
 const MOBILE = process.argv.includes('--mobile');
 const AS_JSON = process.argv.includes('--json');
 const RUNS = Number((process.argv.find((a) => a.startsWith('--runs=')) || '').split('=')[1]) || 1;

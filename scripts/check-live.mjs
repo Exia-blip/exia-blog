@@ -8,12 +8,16 @@
  *   缩略图缓存策略、阻塞脚本。
  *
  * 用法：
- *   node scripts/check-live.mjs                       # 默认打 https://miu.sryze.cc
+ *   node scripts/check-live.mjs                       # 默认读 wrangler.jsonc 的 SITE_ORIGIN
  *   node scripts/check-live.mjs https://shturl.cc     # 换域名
  */
 import { createHash } from 'node:crypto';
+import { SITE_ORIGIN } from './site-origin.mjs';
 
-const ORIGIN = (process.argv[2] || 'https://miu.sryze.cc').replace(/\/$/, '');
+/* 目标地址只有一个真源：wrangler.jsonc 的 SITE_ORIGIN（见 scripts/site-origin.mjs）。
+   以前这里写死 miu.sryze.cc，2026-11-29 换主域那天就得回来改第二处 ——
+   而「换域名只改一行」这句承诺只有在脚本也跟着走时才成立。 */
+const ORIGIN = (process.argv[2] || process.env.LIVE_ORIGIN || SITE_ORIGIN).replace(/\/$/, '');
 
 let pass = 0;
 let fail = 0;
@@ -839,22 +843,40 @@ console.log(`\n${ORIGIN}\n`);
   ok('[RSS] 声明一律是主域的绝对地址', badHref.length === 0,
     badHref.map(([p]) => p).join(' | '));
 
-  if (ORIGIN === 'https://miu.sryze.cc') {
-    const legacy = 'https://exia.de5.net';
-    const res = await fetch(`${legacy}/p/${firstPost || ''}?utm_source=live-check`, {
-      redirect: 'manual',
-      headers: { 'cache-control': 'no-cache' },
-    });
+  /* 旧域 301 逐个测：主域之外仍然绑着同一个 Worker 的历史域名，必须整站跳回来，
+     否则同一份内容会被两个域名各抓一遍。以前这里写死「只有主域是 miu 时才测 exia」，
+     换主域那天这条断言就静默不跑了 —— 现在按列表遍历，把自己排除掉。
+     不可达的（DNS 委派坏了）不算失败：那时它本来就不该被访问，跳过并吱一声。 */
+  const legacyHosts = ['https://exia.de5.net', 'https://miu.sryze.cc', 'https://exia-blog.meitu.workers.dev']
+    .filter((u) => u !== ORIGIN);
+  let legacyTested = 0;
+  for (const legacy of legacyHosts) {
+    let res;
+    try {
+      res = await fetch(`${legacy}/p/${firstPost || ''}?utm_source=live-check`, {
+        redirect: 'manual',
+        headers: { 'cache-control': 'no-cache' },
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      console.log(`  --  [HOST] 跳过 ${legacy}（不可达；DNS 委派未修复时属预期）`);
+      continue;
+    }
+    legacyTested++;
     const loc = res.headers.get('location') || '';
-    ok('[HOST] 旧域整站 301 到主域', res.status === 301, `status ${res.status}`);
-    ok('[HOST] 旧域跳转保留 path 与 query',
+    ok(`[HOST] ${legacy} 整站 301 到主域`, res.status === 301, `status ${res.status}`);
+    ok(`[HOST] ${legacy} 跳转保留 path 与 query`,
       loc === `${ORIGIN}/p/${firstPost}?utm_source=live-check` || (!firstPost && loc === `${ORIGIN}/?utm_source=live-check`),
       loc || '(没有 Location)');
-    const api = await fetch(`${legacy}/api/posts?size=1`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json' } });
-    ok('[HOST] 旧域写请求用 308 保方法', api.status === 308, `status ${api.status}`);
-  } else {
-    console.log(`  --  [HOST] 跳过旧域 301（本机 ORIGIN=${ORIGIN}，不是主域）`);
+    const api = await fetch(`${legacy}/api/posts?size=1`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    ok(`[HOST] ${legacy} 写请求用 308 保方法`, api.status === 308, `status ${api.status}`);
   }
+  if (!legacyTested) console.log('  --  [HOST] 没有可达的旧域可测');
 }
 
 /* 体检有几十条，失败夹在中间的 ok 里很容易漏读。末尾把失败项单独列一遍。 */

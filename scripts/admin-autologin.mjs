@@ -27,11 +27,12 @@
  * 用法：
  *   node scripts/admin-autologin.mjs --check                     # 判据自检（离线，已挂进 npm test）
  *   npm run check:admin:dev                                      # dev 版：本地 wrangler dev + SESSION_SECRET
- *   npm run check:admin:live                                     # 线上版：miu.sryze.cc + LIVE_SESSION_SECRET
- *   node scripts/admin-autologin.mjs --origin=https://miu.sryze.cc [--uid=1] [--ttl=300]
+ *   npm run check:admin:live                                     # 线上版：主域（wrangler.jsonc 的 SITE_ORIGIN）+ LIVE_SESSION_SECRET
+ *   node scripts/admin-autologin.mjs [--origin=https://example.com] [--uid=1] [--ttl=300]
  */
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { SITE_ORIGIN } from './site-origin.mjs';
 import { DatabaseSync } from 'node:sqlite';
 /* dev/live 取密钥的规则只有一份，在 lib/session.mjs —— 补发脚本用的是同一个。 */
 import { isLocalHost, loadKv, pickSecret } from './lib/session.mjs';
@@ -164,7 +165,8 @@ async function selfCheck() {
    这里不再留第二份 —— 抄一份的下场是「一处认错版本」，症状 401 会被读成签名坏了。 */
 
 async function run() {
-  const ORIGIN = (arg('origin', 'https://miu.sryze.cc')).replace(/\/$/, '');
+  /* 没给 --origin 就打主域：主域只在 wrangler.jsonc 里写一次，脚本跟着走 */
+  const ORIGIN = (arg('origin', SITE_ORIGIN)).replace(/\/$/, '');
   const uid = Number(arg('uid', '1')) || 1;
   const ttl = Math.max(30, Math.min(Number(arg('ttl', '300')) || 300, 3600));
   const { signToken } = await import('../src/utils.js');

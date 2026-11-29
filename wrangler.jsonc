@@ -60,7 +60,11 @@
     // 站点主域（只写 scheme + host，不要带路径和斜杠）。
     // 换域名只改这一处：GitHub 回调会拼成 ${SITE_ORIGIN}/auth/callback，
     // 其它域名访问登录页会自动跳到这里，保证会话 cookie 落在同一个 host。
-    "SITE_ORIGIN": "https://miu.sryze.cc",
+    // 2026-11-29 切到 exia.de5.net：sryze.cc 的注册局 NS 指向 ns1/2/3.stackryze.com，
+    // 三台都不答 SOA，Google/阿里/腾讯全 SERVFAIL —— 主域对多数访客不可达。
+    // 备用域本来一直能 301 到主域，那把主域切成备用域即可整站立刻恢复；
+    // 等 Porkbun 把 NS 切回 Cloudflare 后要切回来，只需改这一行再部署。
+    "SITE_ORIGIN": "https://exia.de5.net",
     "GITHUB_CLIENT_ID": "Ov23liBYcJtW33DLooEd",
     // R2 公开访问域名，留空则走 /img/ 代理
     "R2_PUBLIC_BASE": "",

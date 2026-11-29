@@ -2433,11 +2433,16 @@ const rfc822 = (v) => {
   return isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
 };
 
+/* 条数上限 20：全文 feed 每条平均 17KB（22 条 = 375KB，TTFB 0.47s 全花在
+   D1 把这些正文读出来再拼 XML）。20 条是「读者三个月内没打开也不会错过」
+   与「一次冷拉不超过 350KB」的折中；再往下砍就要动全文这个特性了，
+   摘要 feed 对技术长文等于逼人跳站。ttl 与 max-age 仍然是 600s + swr 3600s，
+   阅读器每小时的重复拉取命中边缘缓存，不落 Worker。 */
 async function serveRss(env, request) {
   const { results } = await env.DB.prepare(
     `SELECT id, slug, title, content, html_content, summary, category, cover, cover_body, published_at, created_at, updated_at FROM posts
      WHERE is_private = 0 AND hidden = 0 AND ${liveSql('posts')}
-     ORDER BY COALESCE(NULLIF(published_at, ''), created_at) DESC LIMIT 30`
+     ORDER BY COALESCE(NULLIF(published_at, ''), created_at) DESC LIMIT 20`
   ).all();
 
   // <category> 让聚合器按主题归类；栏目用中文名，标签原样

@@ -78,9 +78,12 @@ t('富文本版转义尖括号，配置写进 HTML 也炸不了', () => {
 });
 
 t('富文本版把来源做成可点链接', () => {
+  /* 判据不写具体域名：这里要验的是「href 与链接文字都是同一个站点地址」，
+     把 miu.sryze.cc 写进正则的旧版本在 2026-11-29 换主域时红了一次 ——
+     换域与这条断言无关，它却先挂了，属于判据绑死了被测对象的某个取值。 */
   const html = noticeHtml();
-  assert.ok(/<a href="https:\/\/miu\.sryze\.cc\/"/.test(html), html);
-  assert.ok(html.includes('>https://miu.sryze.cc/<'), '链接文字要是地址本身');
+  assert.ok(html.includes(`<a href="${DEFAULTS.site}"`), html);
+  assert.ok(html.includes(`>${DEFAULTS.site}<`), '链接文字要是地址本身');
 });
 
 t('只有来源行变成链接，作者行保持纯文本', () => {
