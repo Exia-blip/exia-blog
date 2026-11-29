@@ -135,11 +135,21 @@ await t('文章页读数行在 h1 之前、post-head 之内', () => {
   assert.ok(h1 > stat, '读数行必须排在 h1 之前，否则就成了标签');
 });
 
-await t('读数行字号落在 28–32px 档', () => {
+await t('读数行比 h1 小一档（≥8px 落差）', () => {
+  /* 判据从「绝对 28–32 档」改成「与 h1 的落差」：绝对档锁的是某次取值的快照，
+     h1 一改（32 → 34）它就红，而真正要守的是「数字不当第二个标题」这个关系。
+     绝对带只留 20–26 兜底，防两边一起缩到看不出层级。 */
   const m = css.match(/^\.post-stat \{ font: 700 (\d+)px/m);
   assert.ok(m, '找不到 .post-stat 的字号声明');
-  const size = Number(m[1]);
-  assert.ok(size >= 28 && size <= 32, `字号 ${size}px 不在 28–32 档：这档是相对 13px meta 与 32px h1 定的`);
+  const stat = Number(m[1]);
+  const at = css.indexOf('.post-head h1 {');
+  assert.ok(at > 0, '找不到 .post-head h1 规则');
+  const block = css.slice(at, css.indexOf('}', at));
+  const h = block.match(/font-size: (\d+)px/);
+  assert.ok(h, '.post-head h1 里没有 font-size');
+  const h1 = Number(h[1]);
+  assert.ok(stat >= 20 && stat <= 26, `读数行 ${stat}px 不在 20–26 带内，太小就不成其为读数行`);
+  assert.ok(h1 - stat >= 8, `读数行 ${stat}px 与 h1 ${h1}px 只差 ${h1 - stat}px：两行会抢同一个位置`);
 });
 
 await t('读数行只在文章头出现一处规则', () => {

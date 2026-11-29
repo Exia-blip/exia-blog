@@ -219,7 +219,7 @@ function shapePost(p, full = false) {
     // 列表用缩略图：预设图走 416px WebP（1.5KB），自传封面照原样
     cover: thumbOf(p),
     // 有 AI 摘要就用摘要当导语，没有才截正文（归档查询只带 content_len，没有正文）
-    excerpt: p.summary || (p.content ? extractExcerpt(p.content, 140) : ''),
+    excerpt: p.summary || extractExcerpt(p.excerpt_src || p.content || '', 140),
     summary: p.summary || '',
     summary_src: p.summary_src || '',
     // tag_str 来自列表查询的内联子查询；文章详情走 attachTags 塞 p.tags，两路都认
@@ -473,7 +473,10 @@ export async function listPosts(db, { page = 1, size = 10, tag = '', cat = '', q
     'p.category', 'p.series', 'p.series_order', 'p.is_private', 'p.hidden', 'p.author_id',
     'p.published_at', 'p.created_at', 'p.updated_at',
     `${CONTENT_LEN} AS content_len`,
-    q ? 'p.content' : '',
+    /* 卡片摘要要一段正文开头的快照，但整篇正文不取（这就是下面那段注释的分量）。
+       400 字符 × 一页 10 篇 ≈ 4KB，对比原来 p.* 的一页几十 KB；
+       搜索时 p.content 已经整篇带上了，不再重复取片段。 */
+    q ? 'p.content' : 'substr(p.content, 1, 400) AS excerpt_src',
   ].filter(Boolean).join(', ');
 
   const [{ results }, totalRow] = await Promise.all([
