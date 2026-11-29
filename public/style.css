@@ -1958,6 +1958,13 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   }
   main.wrap, main.wrap-post { max-width: none; padding: 0; }
   .post-main::before, .post-tail::before { display: none !important; }
+  canvas.tessera-bg { display: none !important; }
+  :root[data-theme="tessera"] .post-card,
+  :root[data-theme="tessera"] .post-main::before,
+  :root[data-theme="tessera"] .post-tail::before {
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
   main.home .post-card { break-inside: avoid; }
   .post-article { display: block; }
   .post-head { border: 0; padding-top: 0; }

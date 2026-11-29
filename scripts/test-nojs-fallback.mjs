@@ -2,7 +2,7 @@
 // 所以断言只认 HTML 里的结构，不认脚本跑起来之后的样子。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { renderComments } from '../src/index.js';
+import { renderComments, applyList } from '../src/index.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const idx = read('public/index.html');
@@ -95,6 +95,52 @@ t('服务端把搜索词回填进输入框', () => {
 
 t('无结果时给出可操作的文案，不是空白', () => {
   assert.match(src, /没有找到与「\$\{esc\(res\.q\)\}」相关的文章/, '空态没有搜索词回显');
+});
+
+/* 首屏高亮与空态是端到端行为，光看源码里有 hl() 会假绿：
+   前端 public/index.html 一直有 hl()，但 SSR 不走它，线上照样一个 <mark> 都没有。
+   这里直接跑 applyList（纯字符串变换，不碰 D1），验它吐出来的 HTML。 */
+const ssrShell =
+  '<html><head></head><body><h1 id="hero-title">写字的地方</h1><p id="hero-sub">副标题</p>' +
+  '<!--LIST--><!--PAGER--><!--SIDERECENT--></body></html>';
+const ssrPost = {
+  slug: 'cache-post', title: '缓存命中笔记', excerpt: '缓存与 c++ 的边界',
+  tags: ['缓存', 'dns'], category: '缓存', cover: '/thumbs/a.webp',
+  published_at: '2026-11-20 00:00:00', reading: 3, words: 100, comments: 0,
+};
+const ssr = (q, posts) =>
+  applyList(ssrShell, {
+    q, base: '/', page: 1, extra: q ? `q=${encodeURIComponent(q)}&` : '',
+    data: { posts, page: 1, pages: 1, total: posts.length },
+  }).body;
+
+t('SSR 首屏把关键词包成 <mark>，标题/摘要/标签都覆盖', () => {
+  const out = ssr('缓存', [ssrPost]);
+  const marks = [...out.matchAll(/<mark>(.*?)<\/mark>/g)].map((m) => m[1]);
+  assert.ok(marks.length >= 3, `只高亮 ${marks.length} 处，标题/摘要/标签应各有一处`);
+  assert.ok(marks.every((x) => x === '缓存'), `mark 内容不是纯关键词：${marks.join('|')}`);
+  assert.match(out, /<h1 id="hero-title">搜索：缓存<\/h1>/, '搜索页 H1 没在服务端换掉');
+});
+
+t('SSR 高亮对正则元词与 HTML 注入安全', () => {
+  const plus = ssr('c++', [ssrPost]);
+  assert.match(plus, /<mark>c\+\+<\/mark>/, '带正则元词的查询没匹配到自己');
+  const evil = ssr('<img src=x onerror=alert(1)>', [ssrPost]);
+  assert.ok(!/<img\s+src=x\s+onerror/.test(evil), '查询词被当成真标签注入进页面');
+  assert.match(evil, /&lt;img/, '查询词没有按文本转义');
+});
+
+t('SSR 空结果给结构化提示与两条出口', () => {
+  const out = ssr('zzz不存在的词zzz', []);
+  assert.match(out, /<div class="empty empty-search">/, '空态不是结构化容器');
+  assert.match(out, /zzz不存在的词zzz/, '空态没回显关键词');
+  const box = out.slice(out.indexOf('empty-search'), out.indexOf('empty-search') + 600);
+  assert.equal((box.match(/<a /g) || []).length, 2, '空态应有两条出口');
+});
+
+t('没有 q 时不制造高亮，也不套搜索空态', () => {
+  assert.doesNotMatch(ssr('', [ssrPost]), /<mark>/, '普通列表被误高亮');
+  assert.doesNotMatch(ssr('', []), /empty-search/, '普通空列表套了搜索空态');
 });
 
 /* ---------- 评论分页 ---------- */

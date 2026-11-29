@@ -1481,6 +1481,16 @@
 
 ---
 
+## P-140 搜索 SSR 只搬了查询没搬呈现，加上换默认主题后的四类连锁误报
+
+- **现象**：2026-11-30 全站复扫，本地 `npm test` 与线上四件套全绿，但更深一层的脚本抓到 2 个真退化 + 4 类假红。真退化：① 搜索首屏（SSR）10 张卡片一张 `<mark>` 都没有，空结果只是一句裸文本；客户端 `public/index.html` 里明明有 `hl()` 和 `emptySearch()`，只在交互重绘时接手，首屏永远走不到。② 默认换玻璃后 `check-print` 16 个路由全红：fixed 的 `canvas.tessera-bg` 没被 CSS 打印段摘掉，磨砂卡 `color-mix(--card 88%, transparent)` 印成灰块。假红：`verify:umami` 的「CSP 无第三方源」被 Turnstile 合法域名判死、且脚本写死旧域导致 fetch failed；`smoke-live` 把 Turnstile iframe 打进 console.error 的调试串算成本站报错；`perf-vitals` 把 boot.js 动态插的 `/glass.js` 当成 HTML 阻塞脚本；`check-print` 拿到缓存里的旧 HTML（旧 integrity）导致新 CSS 被整张拒收，报出一堆「按钮没隐藏」。
+- **根因**：两条真 bug 都是「功能搬到新出口时只搬了一半」——搜索 SSR 改了数据获取没搬呈现层，打印规则在 paper 下写了没跟着玻璃主题补。四类假红是同一形状的另一端：`SITE_ORIGIN` 换了、默认主题换了、第三方脚本进了页面，而判据还按换之前的集合/来源/假设取输入。**边界**：① `page.content()` 里能看到动态插的 `<script>`，但那是浏览器默认 async 的，不等于 parser 阻塞；要么显式写 `s.async = true`，要么从原始 HTML 取。② 第三方 iframe 的 console.error 按来源过滤，别按文案过滤——文案跟着它版本变。③ 打印预览 / `emulateMediaType('print')` 不触发 `beforeprint`，JS 的 teardown 挡不住 fixed 画布，必须在 CSS 里兜底。④ 判据「没有第三方源」这类全称否定，在新增合法第三方后必然假红，要改成白名单制。⑤ 改完 CSS 必须 `build:sri` 且让测试绕过缓存，否则旧 HTML + 新字节 = SRI 拒收 = 全站无样式（P-131 的测试侧翻版）。
+- **复现**：线上 `?q=缓存` 的 DOM：`#list` 10 张卡、`mark` 0 个；`?q=zzz不存在的词zzz` 是 `<div class="empty">` 裸文本、0 个 `.empty-search`、只有 1 条链接。本地 `node scripts/check-ux.mjs http://127.0.0.1:8788` → 17 通过 / 5 失败（高亮 2 + 空态 3）。`AUDIT_ORIGIN=http://127.0.0.1:8788 node scripts/check-print.mjs` → 16 个路由不合格；`node scripts/verify-umami.mjs` → `打不开 https://miu.sryze.cc`；`node scripts/smoke-live.mjs` → 「控制台没有报错」FAIL，错误文本 `%c%d font-size:0;color:transparent NaN`，`location().url` 在 `challenges.cloudflare.com`。注入验证：把 `postCard(p, i, res.q)` 的 q 去掉 → 新增断言红；把 umami 假 CSP 喂给新判据 → 误开 umami 红、Turnstile 白名单绿；把 console 来源换成站内 → 仍红。
+- **断言**：① `src/index.js` 加服务端 `hl()`（先切段逐段转义，不用先 esc 再匹配），`postCard(p, i, q)` 对分类/标签/标题/摘要高亮；空结果改成与客户端同结构的 `.empty-search`（关键词回显 + 两条出口）。`test-nojs-fallback.mjs` 直接跑 `applyList` 做端到端 DOM 断言（4 条，含正则元词与 HTML 注入安全），不再只搜源码文本。② `src/style.css` 打印段加 `canvas.tessera-bg{display:none}` 与 `:root[data-theme="tessera"]` 磨砂卡洗白；`public/boot.js` 动态脚本显式 `s.async = true`。③ `verify-umami.mjs` 的 CSP 判据改白名单制（放行 `challenges.cloudflare.com`），BASE 走 `site-origin.mjs`。④ `smoke-live.mjs` 按 `location().url` 过滤 Turnstile/Insights 的 console.error。⑤ `check-print.mjs` 每页关缓存并戳 `__cb` 时间戳。修完：`check-ux` 22/0、`check:browser` 全绿、`check-print` 从 16 红降到 2 红（只剩既有的代码块浅灰背景取舍）、`verify:umami` 全绿、`smoke-live` 10/0。
+- **出处**：`src/index.js`（`hl` / `postCard` / `applyList`）、`scripts/test-nojs-fallback.mjs`、`public/index.html`（客户端 `hl` / `emptySearch`）、`src/style.css`（打印段）、`public/boot.js`（`initGlassBg`）、`scripts/verify-umami.mjs`、`scripts/smoke-live.mjs`、`scripts/check-print.mjs`、`scripts/perf-vitals.mjs`。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

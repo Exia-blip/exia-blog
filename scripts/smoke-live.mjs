@@ -50,7 +50,14 @@ try {
   const errors = [];
   const evCalls = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 160));
+    if (m.type() !== 'error') return;
+    /* Turnstile 自己的 iframe 会往 console.error 打
+       「%c%d font-size:0;color:transparent NaN」这类调试串，来源在
+       challenges.cloudflare.com，不是本站脚本出错。按来源过滤，不按文案过滤 ——
+       文案会跟着第三方版本变，来源固定；本站的 error 仍会照常记下来。 */
+    const src = m.location()?.url || '';
+    if (/^https:\/\/(challenges\.cloudflare\.com|static\.cloudflareinsights\.com)\//.test(src)) return;
+    errors.push(m.text().slice(0, 160));
   });
   page.on('pageerror', (e) => errors.push('pageerror: ' + String(e.message).slice(0, 160)));
   /* 不要开 request interception：sendBeacon 走的是独立通道，被拦截后

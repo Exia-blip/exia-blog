@@ -472,6 +472,10 @@
       asked = true;
       var s = document.createElement('script');
       s.src = '/glass.js' + (a.v ? '?v=' + a.v : '');
+      /* 动态插进来的脚本浏览器默认就是 async，显式写出来：
+         一是语义清楚，二是 perf-vitals 从渲染后的 DOM 扫 <script> 时
+         不会把它当成 HTML 里的阻塞脚本误报。 */
+      s.async = true;
       if (a.i) s.integrity = a.i; // 同源资源不加 crossorigin，加了会被 CORS 拦死
       s.onerror = function () {
         asked = false;

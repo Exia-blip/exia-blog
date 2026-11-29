@@ -165,7 +165,11 @@ const routes = [
 for (const [u, name, expect = 0, opts = {}] of routes) {
   const page = await b.newPage();
   await page.setViewport({ width: 1280, height: 900 });
-  const res = await page.goto(`${ORIGIN}${u}`, { waitUntil: 'networkidle2' });
+  /* 带 ?v= 的样式表换了内容之后，边缘/本地缓存里可能还留着旧 HTML（旧 integrity），
+     浏览器会把新 CSS 整张拒收 —— 打印段全部失效，报出来的却是一堆「按钮没隐藏」。
+     这里戳一下时间戳，保证 probe 看到的是这一版 HTML + 这一版 CSS。 */
+  await page.setCacheEnabled(false);
+  const res = await page.goto(`${ORIGIN}${u}${u.includes('?') ? '&' : '?'}__cb=${Date.now()}`, { waitUntil: 'networkidle2' });
   const st = res ? res.status() : 0;
   const allowed = st < 300 || (name === '404' && st === 404) || st === expect;
   if (st >= 400 && !allowed) {

@@ -7,14 +7,15 @@
 // 这里一次性比对：本地配置说什么，线上就应该是那个样子。两边不一致就 exit 1。
 //
 // 用法：
-//   npm run verify:umami                # 验 https://miu.sryze.cc
+//   npm run verify:umami                # 验站点主域（wrangler.jsonc 的 SITE_ORIGIN）
 //   npm run verify:umami -- http://127.0.0.1:8799
 import { readFileSync } from 'node:fs';
 import { umamiOn, collectOrigins } from '../src/utils.js';
+import { SITE_ORIGIN } from './site-origin.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const argUrl = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
-const BASE = (argUrl || 'https://miu.sryze.cc').replace(/\/$/, '');
+const BASE = (argUrl || SITE_ORIGIN).replace(/\/$/, '');
 
 /* wrangler.jsonc 是带注释的 JSON：按行删掉整行注释就能 parse。
    注意不能用「删 // 之后的部分」—— 值里全是 https://，会把 JSON 劈坏。 */
@@ -80,7 +81,12 @@ if (want) {
 } else {
   row('HTML 里没有 umami 脚本', !/umami/i.test(html), '未启用时不该有任何第三方统计');
   row('HTML 里没有 __PV_OFF__', !html.includes('__PV_OFF__'), '没关自建上报才正常');
-  row('CSP 里没有第三方源', !/https:\/\//.test(scriptSrc + ';' + connectSrc), `${scriptSrc} | ${connectSrc}`);
+  /* Turnstile 是本站合法的第三方源：评论验证码必须加载 challenges.cloudflare.com。
+     旧判据「CSP 里没有任何 https://」写于它引入之前，启用验证码后必然假红。
+     改为「除已知合法源外没有第三方」——umami 若被误开仍会在这里显形。 */
+  const thirdParty = [...new Set((scriptSrc + ';' + connectSrc).match(/https:\/\/[^;\s'"']+/g) || [])];
+  const unexpected = thirdParty.filter((u) => !/^https:\/\/challenges\.cloudflare\.com(?:\/|$)/i.test(u));
+  row('CSP 里没有多余的第三方源', unexpected.length === 0, unexpected.join(' ') || `${scriptSrc} | ${connectSrc}`);
   // 自建上报是否还活着：204 是正常回执。
   // 路径特意选 /admin/… —— 服务端对后台路径一律不记，所以这条探测不会污染报表。
   try {

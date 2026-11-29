@@ -2283,6 +2283,18 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   main.wrap, main.wrap-post { max-width: none; padding: 0; }
   /* 屏上向外扩 40px 的白卡，纸上就是 40px 横向溢出；纸本来就是白的，直接撤掉 */
   .post-main::before, .post-tail::before { display: none !important; }
+  /* 玻璃主题（tessera）的两处打印残留：
+     ① 碎片画布是 fixed 装饰，glass.js 只监听 beforeprint 事件，
+        「打印预览 / emulateMediaType('print')」不触发它，纸面上会留下整屏灰底；
+     ② 磨砂卡用 color-mix(--card 88%, transparent)，token 洗白只把 --card 换成 #fff，
+        88% 仍然算非白半透明，打印机会把它印成灰块。这里直接洗成纯白。 */
+  canvas.tessera-bg { display: none !important; }
+  :root[data-theme="tessera"] .post-card,
+  :root[data-theme="tessera"] .post-main::before,
+  :root[data-theme="tessera"] .post-tail::before {
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
   main.home .post-card { break-inside: avoid; }
   .post-article { display: block; }
   .post-head { border: 0; padding-top: 0; }

@@ -1668,21 +1668,46 @@ function thumbTag(url, first = false) {
   )}">${img}</picture>`;
 }
 
-function postCard(p, i = 0) {
+/* 搜索命中的关键词高亮。服务端与 public/index.html 里的 hl() 必须同口径：
+   先按原文切段、逐段转义，最后拼 <mark>。反过来（先 esc 再匹配）会让
+   `&`、`<` 这类查询永远匹配不到自己转义后的样子，带正则元词的查询还会抛错。
+   首屏由 SSR 出，客户端只在交互重绘时接手，两边缺一边就会「搜得到但没高亮」。 */
+function hl(text, q) {
+  const s = String(text ?? '');
+  const needle = String(q || '').trim();
+  if (!needle) return esc(s);
+  let re;
+  try {
+    re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  } catch {
+    return esc(s);
+  }
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    out += esc(s.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
+
+function postCard(p, i = 0, q = '') {
   // 卡片永远有图：shapePost 已经兜过一层，这里再兜一次是防「传进来的是原始行」。
   // 大封面用 coverOf（标题卡 1200×630），不再用 thumbOf 的小图。
   const cover = thumbTag(coverOf(p), i === 0);
   const kicker = [
-    p.category ? `<span class="card-cat">${esc(p.category_name || catName(p.category))}</span>` : '',
-    ...(p.tags || []).slice(0, 2).map((t) => `<span class="card-tag">#${esc(t)}</span>`),
+    p.category ? `<span class="card-cat">${hl(p.category_name || catName(p.category), q)}</span>` : '',
+    ...(p.tags || []).slice(0, 2).map((t) => `<span class="card-tag">#${hl(t, q)}</span>`),
   ].join('');
   return `<a class="post-card" href="/p/${encodeURIComponent(p.slug)}"><div class="card-cover">${cover}</div><div class="card-body">${
     kicker ? `<div class="card-kicker">${kicker}</div>` : ''
-  }<h2>${esc(p.title)}${p.is_private ? ' <span class="tiny muted">私密</span>' : ''}</h2>${
+  }<h2>${hl(p.title, q)}${p.is_private ? ' <span class="tiny muted">私密</span>' : ''}</h2>${
     /* 摘要节点恒出：以前只给有摘要的文章渲染，缺摘要的卡就短两行，
        grid 把那一行拉齐、封面被拉高 —— 一行里三种卡片高度。
        空串留在里面，占位交给 CSS（见 style.css 的 min-height 注释）。 */
-    `<p class="excerpt">${p.excerpt ? esc(p.excerpt) : ''}</p>`
+    `<p class="excerpt">${p.excerpt ? hl(p.excerpt, q) : ''}</p>`
   }<div class="card-meta"><span>${esc(fmtDay(p.published_at || p.created_at))}</span><span>${p.reading} 分钟</span>${
     p.words ? `<span>${p.words} 字</span>` : ''
   }${p.comments ? `<span>${p.comments} 条评论</span>` : ''}</div></div></a>`;
@@ -1806,7 +1831,7 @@ async function listQuery(env, url) {
   }
 }
 
-function applyList(body, res) {
+export function applyList(body, res) {
   /* 输入框预填放在两道 early return 之前：查询失败、或者模板里没有列表时，
      静态壳照样会把 <!--QVAL--> 原样吐给浏览器，value 里就带着一段注释文本。 */
   body = body.replace('<!--QVAL-->', esc((res && res.q) || ''));
@@ -1815,14 +1840,20 @@ function applyList(body, res) {
 
   const data = res.data;
   const cards = data.posts.length
-    ? data.posts.map(postCard).join('')
-    : `<div class="empty">${
-        res.q
-          ? `没有找到与「${esc(res.q)}」相关的文章。换个词，或者去 <a href="/archive">全部文章</a> 里翻。`
-          : res.tag || res.cat
-            ? '这个栏目下还没有文章'
-            : '还没有文章，去写第一篇吧'
-      }</div>`;
+    ? data.posts.map((p, i) => postCard(p, i, res.q || '')).join('')
+    : res.q
+      /* 与 public/index.html 的 emptySearch() 同结构：回显关键词 + 两条出口。
+         原来这里是一句裸文本，首屏（SSR）和交互重绘（客户端）长得不一样，
+         无 JS 读者只能看到一句话。 */
+      ? `<div class="empty empty-search">
+          <p class="es-t">没有找到与「${esc(res.q)}」相关的文章</p>
+          <p class="es-h">试着换个更短的关键词，或者从栏目、标签翻进去。</p>
+          <div class="es-acts">
+            <a class="btn sm" href="/">看全部文章</a>
+            <a class="btn sm" href="/archive">按时间归档</a>
+          </div>
+        </div>`
+      : `<div class="empty">${res.tag || res.cat ? '这个栏目下还没有文章' : '还没有文章，去写第一篇吧'}</div>`;
 
   /* 侧栏「最近」用同一批数据直出：首页右栏不该再发一次 /api/posts，
      也不能先空着等 JS —— 那一下会把右栏整体往下推。 */
