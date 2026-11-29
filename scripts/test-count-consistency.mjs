@@ -1,7 +1,7 @@
 // P-126 篇数口径对账的离线断言：七个出口必须报同一个数，任一出口漂移都要红。
 // 数据级注入在样本上做；源码级注入（把 uncategorized 丢回 /api/categories）由外部命令做。
 import assert from 'node:assert/strict';
-import { COUNT_SOURCES, extractPostCount, reconcileCounts, catTotalText } from '../src/count-consistency.js';
+import { COUNT_SOURCES, RSS_WINDOW, extractPostCount, reconcileCounts, catTotalText } from '../src/count-consistency.js';
 import { readFileSync } from 'node:fs';
 
 const cases = [];
@@ -20,7 +20,7 @@ const sample = () => ({
     uncategorized: 0,
   }),
   sitemap: sitemapDoc(21),
-  rss: rssDoc(21),
+  rss: rssDoc(RSS_WINDOW),          // feed 是窗口：21 篇公开时只出最近 20 条
   home: '共 21 篇',
   archive: '共 <b>21</b> 篇',
   categoriesPage: '4 个栏目 · 21 篇',
@@ -47,7 +47,7 @@ for (const source of COUNT_SOURCES) {
         });
         break;
       case 'sitemap': raw.sitemap = sitemapDoc(20); break;
-      case 'rss': raw.rss = rssDoc(20); break;
+      case 'rss': raw.rss = rssDoc(RSS_WINDOW - 1); break;
       case 'home': raw.home = '共 40 篇'; break;
       case 'archive': raw.archive = '共 <b>40</b> 篇'; break;
       case 'categoriesPage': raw.categoriesPage = '4 个栏目 · 40 篇'; break;

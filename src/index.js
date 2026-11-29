@@ -8,6 +8,9 @@ import { extractExcerpt, readingTime, renderBody, tocOf } from '../public/md.js'
 import { coverOf, autoThumb, isAutoCover, ogCoverOf, thumbOf } from './cover.js';
 import { avatarSrc, avatarTone, safeWebsite } from '../public/avatar.js';
 import { rankRelated } from './related.js';
+/* RSS 条数上限与篇数对账共用这一个常量：feed 是窗口、不是全量，
+   对账那边要按 min(窗口, 公开数) 判，写死两处迟早对不上。 */
+import { RSS_WINDOW } from './count-consistency.js';
 import { sanitizeHtml } from './clean.js';
 import { makeNonce, applyNonce, securityHeaders, obfuscateEmail } from './security.js';
 import { ldJson, siteLd, postLd, listLd, iso } from './seo.js';
@@ -2442,7 +2445,7 @@ async function serveRss(env, request) {
   const { results } = await env.DB.prepare(
     `SELECT id, slug, title, content, html_content, summary, category, cover, cover_body, published_at, created_at, updated_at FROM posts
      WHERE is_private = 0 AND hidden = 0 AND ${liveSql('posts')}
-     ORDER BY COALESCE(NULLIF(published_at, ''), created_at) DESC LIMIT 20`
+     ORDER BY COALESCE(NULLIF(published_at, ''), created_at) DESC LIMIT ${RSS_WINDOW}`
   ).all();
 
   // <category> 让聚合器按主题归类；栏目用中文名，标签原样

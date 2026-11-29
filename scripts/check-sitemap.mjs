@@ -8,7 +8,8 @@
  *
  *   node scripts/check-sitemap.mjs https://miu.sryze.cc
  */
-const base = (process.argv[2] || 'https://miu.sryze.cc').replace(/\/$/, '');
+import { SITE_ORIGIN } from './site-origin.mjs';
+const base = (process.argv[2] || SITE_ORIGIN).replace(/\/$/, '');
 let pass = 0;
 const fails = [];
 const t = (ok, name, extra = '') => {

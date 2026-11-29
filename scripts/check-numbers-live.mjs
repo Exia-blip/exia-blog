@@ -7,7 +7,8 @@
 import { allNumbers, PENDING_SLUGS } from '../src/numbers.js';
 import { report } from './pitfall-check.mjs';
 
-const origin = (process.argv[2] || 'https://miu.sryze.cc').replace(/\/$/, '');
+import { SITE_ORIGIN } from './site-origin.mjs';
+const origin = (process.argv[2] || SITE_ORIGIN).replace(/\/$/, '');
 const UA = { 'user-agent': 'numbers-live-check/1.0' };
 
 let bad = 0;

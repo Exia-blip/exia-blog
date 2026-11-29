@@ -1360,7 +1360,7 @@
 - **复现**：`node scripts/check-dns-delegation.mjs sryze.cc` → 事故形态 exit **1**，并逐台打印 NS 探针；健康对照 `node scripts/check-dns-delegation.mjs de5.net` → exit 0（`a/b.ns.dnshe.org` 两台都答 SOA）；未注册对照 `… .invalid` → exit 2。不联网判定：`--selftest`。
 - **断言**：`scripts/check-dns-delegation.mjs` **七种退出码**（0 正常 / 1 lame delegation / 2 未注册 / 3 注册商挂起 / 4 DNSSEC / 5 无法判定 / **6 分线路不可达**），判据不落「SERVFAIL 就报警」，而是先 RDAP 排除未注册与挂起、再逐台探委派 NS 的 SOA、再用 `delegationSigned` 区分 DNSSEC、最后查**四家公共解析器**能不能真取到 A。`--selftest` **九条快照**（事故现场 / 未注册 / clientHold / DNSSEC / 未签名但递归全挂 / 健康 / 分线路不可达 / NODATA / 四家挂一家）。**五次注入全红**：删 lame 分支 → 事故快照判 5；去掉 `delegationSigned` 条件 → 「未签名但递归全挂」被误判成 4；阈值改 0（永不触发）→ 分线路快照判 0；`rsOk` 只看 status 不看 count → NODATA 快照判 0。
 - **2026-11-29 补的 ⑥ 与它的由来**：旧版只有本机探针，而**本机探针只代表一条线路**。当天实测 ns1/2/3 三台对本机 SAO 全应答、ns2/ns3 还能答出 `A 104.21.32.212`，工具据此报 exit 0「委派正常」；同一时刻 Google / 阿里 / 腾讯三家 DoH 对 `miu.sryze.cc A` 全是 SERVFAIL，国内用户**全部打不开**。判据必须落在「四家公共解析器至少 3 家真取到 A」（<75% 判 6），并且 `count>0` 不能省 —— NODATA（status 0 但答案空）在用户那里和 SERVFAIL 没区别。
-- **边界**：① **SERVFAIL 是共用返回码**，权威不应答与 DNSSEC 验不过都吐它，单看分不出来；判据要么落 RDAP 的 `delegationSigned`，要么看 DoH 的 `extended_dns_errors`（Google 事故时返回 `info_code: 22, At delegation sryze.cc` = 无可用权威）。② **「能打开」可能只是缓存**：事故当天 Cloudflare 递归仍回 `NOERROR`（`104.21.32.212` / `172.67.187.124`，TTL 300），而 Google 已 EDE 22 —— 委派 NS 的 TTL 是 `172800`（48h），缓存陆续过期后会再次全断。20:55 复核：委派仍是那三台死 NS，站点靠缓存活着，**不是修好了**；验收只认权威探针，不认浏览器。③ **可解析性与可用性分开验**：`--resolve` 到 CF IP 拿 200 证明 Worker / 证书 / CDN 都在，只断 DNS 一条腿 —— 这个区分决定处置是「改 NS」还是「回滚部署」，别混。④ **切备用域顺手关掉了发版闸门**：`scripts/deploy.mjs:58` 与 `check-live.mjs:16` 都把目标写死 `https://miu.sryze.cc`，`SITE_ORIGIN` 切到 `exia.de5.net` 后体检打不到默认主域、报「域名不可达」；那是没跑成不是通过，得手工 `node scripts/check-live.mjs https://exia.de5.net` 补跑并单独记账。⑤ 兜底期间别重出标题卡：`scripts/gen-title-cards.py` 从 `SITE_ORIGIN` 取域名，会把临时域烤进 40 张 PNG。⑥ 回滚就是同一个动作反过来：`wrangler.jsonc` 的 `SITE_ORIGIN` 改回 + `npm run deploy` 一次。
+- **边界**：① **SERVFAIL 是共用返回码**，权威不应答与 DNSSEC 验不过都吐它，单看分不出来；判据要么落 RDAP 的 `delegationSigned`，要么看 DoH 的 `extended_dns_errors`（Google 事故时返回 `info_code: 22, At delegation sryze.cc` = 无可用权威）。② **「能打开」可能只是缓存**：事故当天 Cloudflare 递归仍回 `NOERROR`（`104.21.32.212` / `172.67.187.124`，TTL 300），而 Google 已 EDE 22 —— 委派 NS 的 TTL 是 `172800`（48h），缓存陆续过期后会再次全断。20:55 复核：委派仍是那三台死 NS，站点靠缓存活着，**不是修好了**；验收只认权威探针，不认浏览器。③ **可解析性与可用性分开验**：`--resolve` 到 CF IP 拿 200 证明 Worker / 证书 / CDN 都在，只断 DNS 一条腿 —— 这个区分决定处置是「改 NS」还是「回滚部署」，别混。④ **切备用域顺手关掉了发版闸门**：`scripts/deploy.mjs:58` 与 `check-live.mjs:16` 都把目标写死 `https://miu.sryze.cc`，`SITE_ORIGIN` 切到 `exia.de5.net` 后体检打不到默认主域、报「域名不可达」；那是没跑成不是通过，得手工 `node scripts/check-live.mjs https://exia.de5.net` 补跑并单独记账。**2026-11-29 已修**：新增 `scripts/site-origin.mjs`，`check-live` / `check-sitemap` / `check-numbers-live` / `check-counts-live` / `perf-vitals` / `admin-autologin` 全部从 `wrangler.jsonc` 读主域；两个 npm script 也不再带域名。同一天踩到的第二现场：`check-sitemap` 的 `base` 还是旧域、`locs` 已经是新域，那条「首页/归档/栏目总览都在列表里」假红了一轮 —— 判据的两个输入来自不同版本的域名，比「打不到」更难读。⑤ 兜底期间别重出标题卡：`scripts/gen-title-cards.py` 从 `SITE_ORIGIN` 取域名，会把临时域烤进 40 张 PNG。⑥ 回滚就是同一个动作反过来：`wrangler.jsonc` 的 `SITE_ORIGIN` 改回 + `npm run deploy` 一次。
 - **出处**：`scripts/check-dns-delegation.mjs`（新增）、`wrangler.jsonc`（`SITE_ORIGIN` 两次切换：`90fbbb0` → `63b500c`）、`DEPLOY.md`、`.workbuddy/memory/2026-11-29.md`、P-085（同域名两出口只差一行的邻条）。
 
 ---
@@ -1435,6 +1435,17 @@
 - **断言**：判据限定容器。`const i = html.indexOf('id="cmt-pager"'); const seg = html.slice(i, html.indexOf('</div>', i)); assert.ok(seg.includes('<nav'))`；更稳的是直接上 DOM（`page.$('#cmt-pager nav')`）。凡是要判「某个元素有没有被渲染」，先找它的容器，再看容器内部，不看全文。
 - **边界**：① 与 P-133 的「判据弱一档」同源，但诱因不同：那里是匹配写松了，这里是**样本里混进了源码**。② `grep -c` 数类名 / `id` / `aria` 引用本来就会虚高（见 65 篇那张关键词表），内联脚本让虚高多一个数量级。③ 反向也成立：脚本里有、页面没渲染 → 误判「已实现」；页面渲染了、脚本被 CSP 拦 → 误判「能用」。④ 唯一稳的判据是渲染后的 DOM，其次是「限定容器的字符串」。
 - **出处**：`public/post.html` 的 `cmtPagerHtml()`、`src/index.js` 的 `renderComments()`、`scripts/test-nojs-fallback.mjs`。
+
+---
+
+## P-136 七个出口报同一个数，前提是它们量的是同一件事
+
+- **现象**：RSS 从「全部已发布」改成「最近 20 条」（22 篇 → 20 条，375KB → 341KB），部署后 `check-counts-live` 立刻红：`api=22 categories=22 sitemap=22 rss=20 home=22 archive=22 categoriesPage=22`。代码四处都对，是判据认为「20 ≠ 22 = 漂移」。
+- **根因**：对账的原始目的抓的是「同一份数据被两套 SQL 各算一遍、算出了不同的数」——前提是七个出口都在量「已发布总数」。RSS 被我改成了量「最近 20 条」，两个口径本来就不该相等。**判据没有跟着被测对象的口径一起改，就从保护变成了噪音**，而且噪音的方向是假红（比假绿好抓，但一样会让人怀疑刚上线的改动）。
+- **复现**：`node scripts/check-counts-live.mjs` → `FAIL [P-126] 七出口篇数一致`，同时六个出口的值完全一致、RSS 恰好等于窗口上限。
+- **断言**：`reconcileCounts()` 拆成两条判据——六个全量出口必须全等（`distinct.length === 1`），RSS 必须等于 `min(RSS_WINDOW, 全量数)`；`RSS_WINDOW` 与 SQL 的 `LIMIT` 共用一个常量，写在 `src/count-consistency.js`，`src/index.js` 引入。单测里把样本的 RSS 改成 `rssDoc(RSS_WINDOW)`、「RSS 漂移」用例改成 `RSS_WINDOW - 1`（还留在窗口边界上，改大改小都必须红）。
+- **边界**：① 这类判据的通用形态：**多个出口必须相等，只有当它们同口径时才成立**。加窗口、加采样、加分页、加「只看最近 N 天」，任何一项都会让「相等」失效，改的时候必须同时改判据，否则下次改动的人会以为是自己弄坏的。② 反过来也不能放宽成「RSS ≤ 全量」——那连「feed 只出了 3 条」都放过去。等式右边必须是能算出来的期望值（`min(窗口, 全量)`），不是不等式。③ 窗口常量只能有一份：SQL 里写 `LIMIT 20`、断言里写 `20`，哪天有人改一处就是这次的复刻。
+- **出处**：`src/count-consistency.js`（`RSS_WINDOW` / `reconcileCounts`）、`src/index.js`（`serveRss` 的 `LIMIT ${RSS_WINDOW}`）、`scripts/check-counts-live.mjs`、`scripts/test-count-consistency.mjs`。
 
 ---
 

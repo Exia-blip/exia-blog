@@ -14,6 +14,12 @@ export const COUNT_SOURCES = [
   'api', 'categories', 'sitemap', 'rss', 'home', 'archive', 'categoriesPage',
 ];
 
+/* RSS 是七个出口里唯一一个「窗口」而不是「全量」：全文 feed 每条 ~17KB，
+   22 条就是 375KB / TTFB 0.47s，所以它只输出最近 N 条。对账时不能要求它等于
+   公开总数 —— 那会把一个刻意的产品取舍判成口径漂移。期望值 = min(N, 公开数)。
+   这个常量是 SQL 与断言共用的唯一一份，改它要同时看 check-counts-live 的输出。 */
+export const RSS_WINDOW = 20;
+
 /** 从单个出口的原始响应里抽出篇数；抽不到返回 NaN，不猜、不兜底。 */
 export function extractPostCount(source, raw) {
   const text = String(raw ?? '');
@@ -63,10 +69,16 @@ export function catTotalText(catCount, summed, uncategorized) {
 }
 
 /**
- * 对账结果：values 每个出口的数，bad 抽不到数的出口，consistent 是否全等。
+ * 对账结果：values 每个出口的数，bad 抽不到数的出口，consistent 是否自洽。
  * 空集恒真是假绿形态之一——这里先要求七处都抽到整数，再判相等。
+ *
+ * 两个口径，别混：
+ *   · 全量出口（除 RSS 外六处）必须报同一个数；
+ *   · RSS 必须等于 min(rssWindow, 全量数)。公开篇数不足窗口时它就该等于全量，
+ *     超过窗口时少几条是对的 —— 旧版要求七处全等，等于把「feed 只放最近 20 篇」
+ *     判成 bug，一改 feed 长度就得改断言。
  */
-export function reconcileCounts(rawBySource) {
+export function reconcileCounts(rawBySource, { rssWindow = RSS_WINDOW } = {}) {
   const values = {};
   const bad = [];
   for (const s of COUNT_SOURCES) {
@@ -74,11 +86,19 @@ export function reconcileCounts(rawBySource) {
     values[s] = n;
     if (!Number.isInteger(n) || n < 0) bad.push(s);
   }
-  const distinct = [...new Set(COUNT_SOURCES.map((s) => values[s]))];
+  const full = COUNT_SOURCES.filter((s) => s !== 'rss');
+  const distinct = [...new Set(full.map((s) => values[s]))];
+  const total = distinct.length === 1 ? distinct[0] : NaN;
+  const rssExpected = Number.isInteger(total) && total >= 0
+    ? Math.min(rssWindow, total)
+    : NaN;
   return {
     values,
     bad,
     distinct,
-    consistent: bad.length === 0 && distinct.length === 1,
+    total,
+    rssExpected,
+    rssWindow,
+    consistent: bad.length === 0 && distinct.length === 1 && values.rss === rssExpected,
   };
 }
