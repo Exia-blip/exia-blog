@@ -296,9 +296,16 @@ main:focus { outline: none; }
 .hero p { margin: 0; color: var(--muted); font-size: 16px; }
 
 .toolbar { display: flex; gap: 10px; align-items: center; margin: 22px 0 18px; flex-wrap: wrap; }
-.toolbar .search { flex: 1; min-width: 180px; position: relative; }
-.toolbar .search input { padding-left: 34px; padding-right: 34px; }
-.toolbar .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.toolbar .search { flex: 1; min-width: 180px; position: relative; display: flex; margin: 0; }
+.toolbar .search input { width: 100%; box-sizing: border-box; padding-left: 34px; padding-right: 34px; }
+.toolbar .search-go {
+  position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px;
+  display: grid; place-items: center; background: none; color: var(--muted);
+  cursor: pointer; transition: color var(--t);
+}
+.toolbar .search-go:hover { color: var(--fg); }
+.toolbar .search svg { position: static; transform: none; color: inherit; }
 .toolbar .btn { align-self: stretch; padding-block: 0; }
 .search-clear {
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
@@ -563,6 +570,9 @@ a.cat-chip:hover { filter: brightness(0.96); }
 
 .comments { margin: 46px 0 80px; }
 .comments h3 { font-size: 17px; margin: 0 0 20px; font-family: var(--serif); }
+.cmt-pager { display: flex; align-items: center; gap: 10px; margin: -8px 0 10px; flex-wrap: wrap; }
+.cmt-pager .page-info { font-size: 12.5px; color: var(--muted); }
+.cmt-pager .is-off { opacity: 0.4; pointer-events: none; }
 .cmt { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .cmt:first-of-type { border-top: 0; }
 .cmt .ava {

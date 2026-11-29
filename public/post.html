@@ -242,6 +242,23 @@ function cmtSkeleton(n = 3) {
     .join('');
 }
 
+/* 评论分页：每页条数必须与 src/index.js 的 CMT_PER 相等（test-comments-pager 锁着）。
+   服务端按根评论切片并把页码画进链接；客户端重拉之后要在本地做同一件事，
+   否则发完一条评论，整本评论会一次性铺开、分页控件消失。 */
+const CMT_PER = 8;
+let cmtPage = Math.max(1, parseInt(new URLSearchParams(location.search).get('cpage') || '1', 10) || 1);
+
+function cmtPagerHtml(cur, pages) {
+  if (pages <= 1) return '';
+  const href = (p) => `${location.pathname}?cpage=${p}#comments`;
+  const off = (t) => `<span class="btn sm is-off" aria-hidden="true">${t}</span>`;
+  return `<nav class="cmt-pager" aria-label="评论分页">${
+    cur > 1 ? `<a class="btn sm" href="${href(cur - 1)}" rel="prev">← 上一页</a>` : off('← 上一页')
+  }<span class="page-info" aria-live="polite">评论 ${cur} / ${pages} 页</span>${
+    cur < pages ? `<a class="btn sm" href="${href(cur + 1)}" rel="next">下一页 →</a>` : off('下一页 →')
+  }</nav>`;
+}
+
 async function loadComments() {
   const box = document.getElementById('cmt-list');
   if (!box) return;
@@ -252,11 +269,21 @@ async function loadComments() {
     document.getElementById('cmt-count').textContent = total ? `(${total})` : '';
     if (!comments.length) {
       box.innerHTML = '<div class="muted small" style="padding:14px 0">还没有评论，来抢沙发。</div>';
+      const pg = document.getElementById('cmt-pager');
+      if (pg) pg.innerHTML = '';
       return;
     }
-    box.innerHTML = comments.map(renderCmt).join('');
+    /* 接口返回的是「根评论 + replies」的树，所以这里切的是根的数量，
+       和 SSR 的 roots.length 同一口径。 */
+    const pages = Math.max(1, Math.ceil(comments.length / CMT_PER));
+    cmtPage = Math.min(Math.max(1, cmtPage), pages);
+    const slice = comments.slice((cmtPage - 1) * CMT_PER, cmtPage * CMT_PER);
+    box.innerHTML = slice.map(renderCmt).join('');
+    const pager = document.getElementById('cmt-pager');
+    if (pager) pager.innerHTML = cmtPagerHtml(cmtPage, pages);
     refreshRelTimes(box);
     enhanceComments(box);
+    return pages;
   } catch (e) {
     box.innerHTML = `<div class="muted small">评论加载失败</div>`;
   }
@@ -448,7 +475,11 @@ function bindForm() {
       document.getElementById('reply-hint').style.display = 'none';
       toast('评论已发布');
       if (window.turnstile) window.turnstile.reset();
-      loadComments();
+      /* 新评论永远落在最后一页。停在原来的页面上，作者会以为发丢了 ——
+         这不是假想：分页按时间正序，第一页看到的是最早的几条。 */
+      cmtPage = Infinity;
+      const pages = await loadComments();
+      if (pages > 1) history.replaceState(null, '', `${location.pathname}?cpage=${pages}#comments`);
     } catch (err) {
       toast(err.message);
     } finally {

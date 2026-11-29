@@ -339,9 +339,18 @@ main:focus { outline: none; }
 .hero p { margin: 0; color: var(--muted); font-size: 16px; }
 
 .toolbar { display: flex; gap: 10px; align-items: center; margin: 22px 0 18px; flex-wrap: wrap; }
-.toolbar .search { flex: 1; min-width: 180px; position: relative; }
-.toolbar .search input { padding-left: 34px; padding-right: 34px; }
-.toolbar .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.toolbar .search { flex: 1; min-width: 180px; position: relative; display: flex; margin: 0; }
+.toolbar .search input { width: 100%; box-sizing: border-box; padding-left: 34px; padding-right: 34px; }
+/* 放大镜本身是提交按钮：无 JS 时点它等于回车（GET ?q=），有 JS 时 submit 被拦下走接口。
+   按钮透明、30×30 铺在输入框左缘，视觉上与原来那个纯装饰的 svg 一致。 */
+.toolbar .search-go {
+  position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px;
+  display: grid; place-items: center; background: none; color: var(--muted);
+  cursor: pointer; transition: color var(--t);
+}
+.toolbar .search-go:hover { color: var(--fg); }
+.toolbar .search svg { position: static; transform: none; color: inherit; }
 /* 输入框 40px、旁边的按钮只有 33px —— 一行里两个高度，基线看着就歪。
    按钮自己撑到与输入框同高，不写死数值，换主题改了输入框高度也不会脱节。 */
 .toolbar .btn { align-self: stretch; padding-block: 0; }
@@ -681,6 +690,12 @@ a.cat-chip:hover { filter: brightness(0.96); }
 /* ============ 评论 ============ */
 .comments { margin: 46px 0 80px; }
 .comments h3 { font-size: 17px; margin: 0 0 20px; font-family: var(--serif); }
+/* 评论分页：与列表页 pagination 同一套按钮，只是紧贴列表上方。
+   禁用态用 span + is-off 而不是 disabled 的 <a>：<a> 没有 disabled，
+   加 aria-disabled 也挡不住键盘回车，不如干脆不给链接。 */
+.cmt-pager { display: flex; align-items: center; gap: 10px; margin: -8px 0 10px; flex-wrap: wrap; }
+.cmt-pager .page-info { font-size: 12.5px; color: var(--muted); }
+.cmt-pager .is-off { opacity: 0.4; pointer-events: none; }
 .cmt { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .cmt:first-of-type { border-top: 0; }
 .cmt .ava {

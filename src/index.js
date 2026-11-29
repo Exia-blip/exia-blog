@@ -432,17 +432,40 @@ export function renderComment(c, isChild = false, viewer = null) {
   }</div></div>`;
 }
 
+/* 评论分页。每页多少条根评论 —— 客户端 public/post.html 里有一份同样的常量
+   （CMT_PER），两边必须相等，test-nojs-fallback 里锁着这对数字。
+   按「根评论」分页而不是按总条数：一条评论带十条回复，按总条数分会把它拦腰截断，
+   读者看到的第一页最后一条是「回复」，父评论在上一页。 */
+const CMT_PER = 8;
+
+/** 分页导航：链接是真 <a>，无 JS 时点一下就是整页导航到 ?cpage=N#comments。 */
+function cmtPager(cur, pages, base) {
+  if (pages <= 1) return '';
+  const href = (p) => `${base}?cpage=${p}#comments`;
+  const off = (t) => `<span class="btn sm is-off" aria-hidden="true">${t}</span>`;
+  return `<nav class="cmt-pager" aria-label="评论分页">${
+    cur > 1 ? `<a class="btn sm" href="${esc(href(cur - 1))}" rel="prev">← 上一页</a>` : off('← 上一页')
+  }<span class="page-info" aria-live="polite">评论 ${cur} / ${pages} 页</span>${
+    cur < pages ? `<a class="btn sm" href="${esc(href(cur + 1))}" rel="next">下一页 →</a>` : off('下一页 →')
+  }</nav>`;
+}
+
 /* 表单字段挂真 <label>：占位符在输入后消失，读屏也读不到它当字段名。
    用 sr-only 而不是可见标签，是为了不动现有三列排布。 */
-export function renderComments(rows, total, viewer = null) {
+export function renderComments(rows, total, viewer = null, opts = {}) {
   const roots = rows.filter((c) => !c.parent_id);
   const kids = rows.filter((c) => c.parent_id);
-  const tree = roots.map((r) => ({ ...r, replies: kids.filter((c) => c.parent_id === r.id) }));
+  /* 分页只切根评论，回复跟着父走：一条根评论的十个回复不会跨页。 */
+  const pages = Math.max(1, Math.ceil(roots.length / CMT_PER));
+  const cur = Math.min(Math.max(1, parseInt(opts.cpage, 10) || 1), pages);
+  const pageRoots = roots.slice((cur - 1) * CMT_PER, cur * CMT_PER);
+  const tree = pageRoots.map((r) => ({ ...r, replies: kids.filter((c) => c.parent_id === r.id) }));
   const list = tree.length
     ? tree.map((c) => renderComment(c, false, viewer)).join('')
     : '<div class="muted small" style="padding:14px 0">还没有评论，来抢沙发。</div>';
-  return `<section class="comments" id="comments" data-ssr="1">
+  return `<section class="comments" id="comments" data-ssr="1" data-per="${CMT_PER}">
       <h3>评论 <span class="muted" id="cmt-count">${total ? `(${total})` : ''}</span></h3>
+      <div id="cmt-pager">${cmtPager(cur, pages, opts.base || '')}</div>
       <div id="cmt-list">${list}</div>
       <form class="cmt-form" id="cmt-form" novalidate>
         <div id="reply-hint" class="tiny muted" style="display:none"></div>
@@ -1381,7 +1404,11 @@ async function servePostPage(env, request, slug) {
       <footer class="post-foot"><div class="tagbar" style="margin:0">${tagbar}</div></footer>
       </div>
       <aside class="post-side"${side ? ' aria-label="文章导览"' : ' aria-hidden="true"'}>${side}</aside>
-      <div class="post-tail">${renderComments(cmtRows, cmtRows.length, user)}</div>
+      <div class="post-tail">${renderComments(cmtRows, cmtRows.length, user, {
+        /* 只取 query，不碰 host —— 这里的 URL 来自请求头，host 可被伪造 */
+        cpage: new URL(request.url).searchParams.get('cpage'),
+        base: `/p/${encodeURIComponent(post.slug)}`,
+      })}</div>
     </article>`;
 
   const meta = [
@@ -1657,9 +1684,12 @@ function postCard(p, i = 0) {
   }${p.comments ? `<span>${p.comments} 条评论</span>` : ''}</div></div></a>`;
 }
 
-function pagerHtml(page, pages, total, base) {
+function pagerHtml(page, pages, total, base, extra = '') {
   if (pages <= 1) return '';
-  const href = (p) => `${base}?page=${p}`;
+  /* extra 是已编码好的前置参数（目前只有搜索结果页的 q）：
+     `/?q=dns&page=2` 不能写成 `/?q=dns?page=2`，拼接点必须在这一个函数里，
+     否则 SSR 分页链会在第二页把搜索词丢掉，翻页后变成全站列表。 */
+  const href = (p) => `${base}?${extra}page=${p}`;
   return [
     page > 1 ? `<a class="btn sm" href="${href(page - 1)}" rel="prev" aria-label="上一页（第 ${page - 1} 页）">← 上一页</a>` : '',
     `<span class="page-info" aria-live="polite">${page} / ${pages}　共 ${total} 篇</span>`,
@@ -1679,8 +1709,11 @@ function listParams(url) {
   else if (path.startsWith('/cat/')) cat = decodeURIComponent(path.slice(5).split('/')[0] || '');
   else if (path !== '/') return null;
 
-  // 搜索结果分页靠前端接管，这里只兜首屏
-  if (url.searchParams.get('q')) return null;
+  /* 搜索页曾经在这里直接 return null —— 结果整块交给客户端那只 320ms 防抖的
+     输入框，于是关掉 JS 或脚本被拦时，`/?q=` 只剩下骨架屏和一句「找到…相关的文章」，
+     一条真链接都没有。现在 q 走与服务端列表同一条查询：无 JS 也能出结果、能翻页，
+     爬虫拿到的是一份有内容的 noindex 页。 */
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
 
   /* 分页只在这里解析一次，且必须走 pageParams —— SSR 和 /api/posts 用同一个
      上界。原先这里自己写了一遍 Math.max(1, parseInt(...))，只夹下界不夹上界：
@@ -1689,7 +1722,7 @@ function listParams(url) {
      两处各自实现 = 修一处漏一处，正是这一路反复踩的形态。 */
   const page = pageParams(url).page;
   const base = tag ? `/tag/${encodeURIComponent(tag)}` : cat ? `/cat/${encodeURIComponent(cat)}` : '/';
-  return { tag, cat, page, base };
+  return { tag, cat, q, page, base, extra: q ? `q=${encodeURIComponent(q)}&` : '' };
 }
 
 /* 首页导语位：固定三篇代表作。新访客第一眼看到的不是"最新"，而是"该从哪读起"。
@@ -1757,8 +1790,10 @@ async function listQuery(env, url) {
   if (!p) return null;
   try {
     const [data, picks] = await Promise.all([
-      listPosts(env.DB, { page: p.page, size: 10, tag: p.tag, cat: p.cat }),
-      p.base === '/' && p.page === 1 ? pickPosts(env.DB) : null,
+      listPosts(env.DB, { page: p.page, size: 10, tag: p.tag, cat: p.cat, q: p.q }),
+      /* 搜索页不放「精选」：那一行会把 2 条不相关的文章塞在结果最前面，
+         读者会以为它们命中了关键词。 */
+      p.base === '/' && p.page === 1 && !p.q ? pickPosts(env.DB) : null,
     ]);
     return { ...p, data, picks };
   } catch (e) {
@@ -1768,13 +1803,22 @@ async function listQuery(env, url) {
 }
 
 function applyList(body, res) {
+  /* 输入框预填放在两道 early return 之前：查询失败、或者模板里没有列表时，
+     静态壳照样会把 <!--QVAL--> 原样吐给浏览器，value 里就带着一段注释文本。 */
+  body = body.replace('<!--QVAL-->', esc((res && res.q) || ''));
   if (!body.includes('<!--LIST-->') || !res) return { body, list: null };
   if (!res.data) return { body: body.replace('<!--LIST-->', SKELETON), list: null };
 
   const data = res.data;
   const cards = data.posts.length
     ? data.posts.map(postCard).join('')
-    : `<div class="empty">${res.tag || res.cat ? '这个栏目下还没有文章' : '还没有文章，去写第一篇吧'}</div>`;
+    : `<div class="empty">${
+        res.q
+          ? `没有找到与「${esc(res.q)}」相关的文章。换个词，或者去 <a href="/archive">全部文章</a> 里翻。`
+          : res.tag || res.cat
+            ? '这个栏目下还没有文章'
+            : '还没有文章，去写第一篇吧'
+      }</div>`;
 
   /* 侧栏「最近」用同一批数据直出：首页右栏不该再发一次 /api/posts，
      也不能先空着等 JS —— 那一下会把右栏整体往下推。 */
@@ -1791,9 +1835,20 @@ function applyList(body, res) {
   const boot = JSON.stringify({ page: data.page, pages: data.pages, total: data.total }).replace(/</g, '\\u003c');
   let out = body
     .replace('<!--LIST-->', (res.picks ? picksHtml(res.picks) : '') + cards)
-    .replace('<!--PAGER-->', pagerHtml(res.page, data.pages, data.total, res.base))
+    .replace('<!--PAGER-->', pagerHtml(res.page, data.pages, data.total, res.base, res.extra || ''))
+    /* <!--QVAL--> 已经在函数开头替换掉了（那里是唯一的转义点，覆盖查询失败的路径），
+       这里不要再补一次 —— 两处替换等于两处都要维护，注入验证也只测得出一处。 */
     .replace('<!--SIDERECENT-->', recent)
     .replace('</head>', `<script>window.__LIST__=${boot};</script></head>`);
+
+  /* 搜索页的 H1 / 副标题也在服务端换掉：客户端那句 document.title =
+     只在脚本跑起来时生效，无 JS 时页面标题还写着「写字的地方」，
+     读者看不出这一页为什么只列了几篇文章。 */
+  if (res.q) {
+    out = out
+      .replace(/(<h1 id="hero-title"[^>]*>)[\s\S]*?(<\/h1>)/, `$1搜索：${esc(res.q)}$2`)
+      .replace(/(<p id="hero-sub"[^>]*>)[\s\S]*?(<\/p>)/, '$1标题、正文与标签关键词匹配$2');
+  }
 
   /* 首屏横幅右侧：用本页第一篇文章，不再等客户端 —— 有 SSR 列表时
      index.html 的 load() 不会跑，等它填就是永远停在静态壳里的那张 og-default。
@@ -1926,6 +1981,10 @@ function fillSeo(body, site, url) {
   const m = body.match(/<title>([\s\S]*?)<\/title>/i);
   let label = (m?.[1] || '').replace(/\s+/g, ' ').trim();
   let cat = null;
+  /* 搜索词在算标题之前就要拿到：这一页的 title 以前沿用首页的，
+     无 JS 时读者看到的是一列不知道为什么被筛过的文章配一个站名。 */
+  const qRaw = (url && (url.searchParams.get('q') || '').trim()) || '';
+  const isSearch = !!qRaw;
   // 标签页/栏目页复用首页骨架，标题得按路径算，不能沿用「首页」
   if (url) {
     const p = url.pathname;
@@ -1937,13 +1996,17 @@ function fillSeo(body, site, url) {
       if (cat) label = cat.name;
     }
   }
+  if (isSearch) label = `搜索：${qRaw.slice(0, 40)}`;
   const home = !label || label === '首页';
   const title = home ? site.name : `${label} · ${site.name}`;
   /* 描述按页面类型分三种，都比全站一句通用话贴主题：
      栏目页用栏目自己的说明，标签页说明「这一页是什么」，其它退回站点描述。
      统一过 metaDesc：换行压平、超长截断、空值兜底。 */
   const isTag = !!(url && url.pathname.startsWith('/tag/'));
-  const desc = metaDesc(cat ? cat.desc : isTag ? `${label} 标签下的全部文章` : '', site.desc || `${site.name} · 记录思考、代码与生活`);
+  const desc = metaDesc(
+    cat ? cat.desc : isSearch ? `与「${qRaw}」相关的文章` : isTag ? `${label} 标签下的全部文章` : '',
+    site.desc || `${site.name} · 记录思考、代码与生活`
+  );
   /* canonical 保留页码：第 2 页的规范地址是 /?page=2 而不是首页，
      否则搜索引擎把分页当首页的重复内容。其余 query（搜索词、utm、缓存穿透参数）
      一律丢掉 —— 规则在 canonicalOf() 里，JSON-LD 用的是同一个函数。 */
@@ -1952,9 +2015,9 @@ function fillSeo(body, site, url) {
   // 分享图固定用本站那张 1200×630：尺寸、域名、可用性都在自己手里
   const ogImage = `${origin}/og-default.jpg`;
 
-  // 搜索结果页是客户端渲染的，爬虫拿不到结果列表；加 noindex 省抓取配额，
-  // 但保留 follow —— 结果里的文章链接仍值得被发现
-  const isSearch = !!(url && (url.searchParams.get('q') || '').trim());
+  /* 搜索结果页现在有服务端结果了，但仍然是 noindex：`?q=` 是任意字符串，
+     放进索引等于给爬虫开一个无限页面生成器。保留 follow ——
+     结果里的文章链接值得被发现。 */
 
   const block = [
     `<title>${esc(title)}</title>`,

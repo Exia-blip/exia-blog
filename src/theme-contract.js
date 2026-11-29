@@ -117,8 +117,10 @@ export const TOK_EXCEPTION = Object.freeze({
        同日降到 151：首页精选卡的 `.pick-m` 规则随元素一起删除，那处 --muted
        跟着消失 —— 是规则清理，不是拿辅助文字色改做别的语义。
        11-29 深夜回到 153：首页卡片眉标 `.card-kicker` 显式染 --muted
-       （原来吃继承的 --fg，12px 全黑比 17px 标题还先跳出来），仍是文字色。 */
-    sites: 153,
+       （原来吃继承的 --fg，12px 全黑比 17px 标题还先跳出来），仍是文字色。
+       同夜再 +1 到 154：评论区翻页的 `.cmt-pager .page-info`（「评论 2 / 3 页」），
+       也是文字色，与列表页 `.pagination .page-info` 同一个角色。 */
+    sites: 154,
   },
 });
 

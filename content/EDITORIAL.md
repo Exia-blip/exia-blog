@@ -446,13 +446,13 @@ OAuth 系列四篇共用系列名「OAuth 授权流程拆解」，`series_order`
 | 03-03 | `theme-token-fallback` | `var(--brand)` 在六套主题里整条声明作废 | **协议拆解** | C 机制 | 两套定义 / 八处用法、`#fff` 对 `#f6821f` = 2.58、`#1f2733` = 6.05、16 组对比度 |
 | 03-06 | `placeholder-svg-200` | 返回 200 的坏图片：正则少写一位 | 工程实录 | B 报错 | `/img/nonexistent` → 200 / 459B / `x-img-missing: 1`、`\.w(\d{3,4})` 与 `.w96`、14.2KB 原图欠账 |
 | 03-10 | `mobile-card-judgment` | 「横排」的判据不是图占卡宽多少 | 工程实录 | A 判据 | 三段断点实测、704 窄带两侧各 160、gzip 47696 / 上限 48000、三次假绿复盘 |
-| 03-13 | `d1-batch-atomicity` | `batch` 是事务，逐条写不是 | **协议拆解** | C 机制 | 单文件探针跑 `--local` 与 `--remote`：batch 回滚 0 条 / 循环留 2 条、七组对照全一致、绑定上限 100、batch 500 条 |
+| 03-13 | `d1-batch-atomicity` | `batch` 是事务，逐条写不是 | **协议拆解** | C 机制 | 单文件探针跑 `--local` 与 `--remote`：batch 回滚 0 条 / 循环留 2 条、十二项对照全一致、绑定上限 100；隧道 49ms / 一次 D1 往返 52ms / batch 5 行 239ms vs 逐条 446ms |
 | 03-17 | `css-budget-history` | 119 次提交的 CSS：4.4KB → 50KB → 22.6KB | 站务 | A 回放 | `git log` 逐版 gzip：4414 / 50466 / 22593、按路由拆 13.5% 后回滚、源产物分离 −55% |
-| 03-20 | `nojs-degradation` | 关掉 JS 之后：12 个页面掉了 0 个字 | 站务 | A 判据 | `setJavaScriptEnabled(false)` 双跑：1440 差 0~85px、390 差 651px（折叠降级）、SSR 关键词计数 |
+| 03-20 | `nojs-degradation` | 关掉 JS 之后：12 个页面掉了 0 个字 | 站务 | A 判据 | `setJavaScriptEnabled(false)` 双跑：1440 差 0~85px、390 差 651px（折叠降级）；评论 `?cpage=N` 真链接（8 条/页，回复不跨页）、搜索 `GET /?q=` 服务端出结果 |
 
 三篇 teardown 的共同点：**不等事故、选定机制就能开工**，这是补配额唯一可持续的路。两篇站务（`css-budget-history` / `nojs-degradation`）是「自己站的数据本身就是素材」的类型，别处抄不走。
 
-`nojs-degradation` 里三处「明说没做到」（评论翻页、搜索无降级、无 JS 主题切换）按本站规矩保留，不粉饰。
+`nojs-degradation` 初版有三处「明说没做到」，其中评论翻页与搜索降级已于当晚补齐（代码 + 断言 + 实测数据进正文），只剩「无 JS 主题切换」是刻意取舍。这条改动也顺带证明了文中的方法：**先写清没做到什么，才有得补。**
 
 ## 小工具栏目：首篇已发，后面还有存货
 

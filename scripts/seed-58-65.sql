@@ -2857,15 +2857,52 @@ SQLite 的默认 `SQLITE_MAX_VARIABLE_NUMBER` 在新版本是 32766，很多文�
 
 **遇到「本地能跑线上报错」，先看作息时间、绑定顺序、账户权限，别先怀疑 SQL。** 十二项对照全部一致这件事，本身就是一个可以省下几小时的结论。
 
-## 六、没测的部分
+## 六、238ms 里，隧道只占 49ms
 
-三件事我明说没测：
+上一版这里写着「远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分」。补上了。
 
-- **`batch` 里混 DDL 的原子性**。`CREATE TABLE` 和 `INSERT` 放在同一个 batch 里会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。
+做法是同一份探针加四个端点：`/ping` 完全不碰 D1，`/one` 只做一次 `SELECT 1`，`/b5` 和 `/s5` 做同样的「建表 → 清表 → 写 5 行 → 计数」，唯一差别是一次 `batch` 还是五次 `run`。本机用 keep-alive 单连接串行打 40 次，预热 5 次后取 p50。
+
+| 端点 | 一次请求里的 D1 调用 | 本地 p50 | 远程 p50 | 差 |
+|---|---|---|---|---|
+| `/ping` | 0 | 4.5 ms | 48.8 ms | 44.3 ms |
+| `/one` | 1 | 5.6 ms | 91.0 ms | 85.4 ms |
+| `/b5` | 4 | 11.1 ms | 239.0 ms | 227.9 ms |
+| `/s5` | 8 | 17.5 ms | 445.7 ms | 428.2 ms |
+| `/tx3`（上一版那条） | 4 | 11.7 ms | 234.5 ms | 222.8 ms |
+
+三件事可以直接读出来。
+
+**隧道本身不慢。** `/ping` 全链路上什么都不做，远程 48.8ms、本地 4.5ms，差 44.3ms —— 这一跳包含本机到 wrangler 进程、隧道到 Cloudflare 边缘、Worker 执行、回程。上一版那个 238ms 里，它只占 21%。
+
+**一次 D1 往返约 52ms。** `/s5` 比 `/b5` 多 4 次调用（5 次 `INSERT` 换成 1 次 `batch`），多花 206.7ms，除以 4 是 51.7ms。本地同样多 4 次调用只多 6.4ms，即 1.6ms 一次。差 32 倍 —— 这个倍数才是「远程调试为什么慢」的答案。
+
+**238ms 是往返次数乘出来的。** `/tx3` 一次请求里有 4 次 D1 调用（建表、清表、batch、计数），4 × 46ms ≈ 184ms，加隧道 49ms = 233ms，与实测 234.5ms 对得上。SQL 本身在两条路径上都是毫秒级（本地 `/tx3` 11.7ms）。
+
+这条把上一节的结论推到延迟上：`batch` 不只是「要么全成要么全败」，它还把 N 次网络往返压成 1 次。同样写 5 行，`/b5` 239.0ms、`/s5` 445.7ms —— 慢 87%，一行 SQL 都没变。
+
+远程调试时该数的不是「这条 SQL 快不快」，是「这次请求打了几次库」。
+
+### 这组数不是单次波动
+
+同一端点连跑 40 次，p50 与 p90 的间距都在 6% 以内：
+
+| 端点 | p50 | p90 | 间距 |
+|---|---|---|---|
+| `/b5` 远程 | 239.0 ms | 250.1 ms | 4.6% |
+| `/s5` 远程 | 445.7 ms | 463.8 ms | 4.1% |
+| `/ping` 远程 | 48.8 ms | 50.7 ms | 3.9% |
+
+`/s5` 与 `/b5` 相差 206.7ms，比任何一端的抖动都大一个数量级 —— 不是噪声。
+
+一个复现条件要写清楚：我这台机器开着代理环境变量，wrangler 走代理。别人的绝对数字会不同，但「一次往返几十毫秒、请求里的调用次数是主导项」这个量级不会变。
+
+## 七、还没测的两条
+
+- **`batch` 里混 DDL 的原子性**。`CREATE TABLE` 和 `INSERT` 放进同一个 batch 会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。
 - **并发请求下的事务隔离**。两个请求同时 `batch` 写同一行，谁赢、会不会 `SQLITE_BUSY`，没测。D1 是单写者模型，但重试策略没验证。
-- **`--remote` 探针本身的网络开销**。远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分。
 
-这三条不影响本文的结论（它们是「同一层里的另外三个问题」），但会决定你把这套方法用到什么场景。
+两条都不影响本文的结论，但会决定你把这套方法用到什么场景。
 
 ## 怎么自己验一遍
 
@@ -2900,6 +2937,8 @@ export default {
 | 外键 | 建父子表，插一条指向不存在父行的子行 | `FOREIGN KEY constraint failed` |
 | 时间口径 | `SELECT datetime(''now'')` | 与本地时区差 8 小时（UTC） |
 | 本地线上是否一致 | 同样的探针跑 `wrangler dev --remote` | 上述五项结果相同 |
+| 一次 D1 往返多少钱 | 不碰库的 `/ping` 与 `SELECT 1` 各打 40 次，取 p50 | 远程差约 42ms，本地差约 1ms |
+| batch 省的是延迟还是 CPU | 同样写 5 行，一次 `batch` vs 五次 `run` | 远程 239ms vs 446ms，差的全是 4 次往返 |
 ', '<h2 id="结论"><a class="h-anchor" href="#结论">#</a>结论</h2>
 <p>一次导入把 3 条记录写进 D1，第 2 条撞了唯一约束，结果库里剩 1 条。看到这个现象，第一反应通常是「D1 事务有问题」或者「本地和线上不一致」。</p>
 <p>两者都不是。真正的原因在调用方式：</p>
@@ -2972,10 +3011,24 @@ CREATE TABLE probe_batch (
 <p><strong>写多条必须一起成功的语句，用 <code>batch()</code>。</strong> 不要用循环加 try/catch——那是最容易造出「部分写入」的形状，而且失败不会传播。<code>batch()</code> 的反面是「一条失败全批失败」，你需要确认业务上要的正是这个。</p>
 <p><strong>导入大批量数据时，按 100 个占位符切块，再放进 <code>batch()</code>。</strong> 500 条语句一批是安全的（实测通过），所以切块只需考虑绑定变量数，不用考虑语句数。</p>
 <p><strong>遇到「本地能跑线上报错」，先看作息时间、绑定顺序、账户权限，别先怀疑 SQL。</strong> 十二项对照全部一致这件事，本身就是一个可以省下几小时的结论。</p>
-<h2 id="六-没测的部分"><a class="h-anchor" href="#六-没测的部分">#</a>六、没测的部分</h2>
-<p>三件事我明说没测：</p>
-<ul><li><strong><code>batch</code> 里混 DDL 的原子性</strong>。<code>CREATE TABLE</code> 和 <code>INSERT</code> 放在同一个 batch 里会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。</li><li><strong>并发请求下的事务隔离</strong>。两个请求同时 <code>batch</code> 写同一行，谁赢、会不会 <code>SQLITE_BUSY</code>，没测。D1 是单写者模型，但重试策略没验证。</li><li><strong><code>--remote</code> 探针本身的网络开销</strong>。远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分。</li></ul>
-<p>这三条不影响本文的结论（它们是「同一层里的另外三个问题」），但会决定你把这套方法用到什么场景。</p>
+<h2 id="六-238ms-里-隧道只占-49ms"><a class="h-anchor" href="#六-238ms-里-隧道只占-49ms">#</a>六、238ms 里，隧道只占 49ms</h2>
+<p>上一版这里写着「远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分」。补上了。</p>
+<p>做法是同一份探针加四个端点：<code>/ping</code> 完全不碰 D1，<code>/one</code> 只做一次 <code>SELECT 1</code>，<code>/b5</code> 和 <code>/s5</code> 做同样的「建表 → 清表 → 写 5 行 → 计数」，唯一差别是一次 <code>batch</code> 还是五次 <code>run</code>。本机用 keep-alive 单连接串行打 40 次，预热 5 次后取 p50。</p>
+<div class="table-wrap"><table><thead><tr><th>端点</th><th>一次请求里的 D1 调用</th><th>本地 p50</th><th>远程 p50</th><th>差</th></tr></thead><tbody><tr><td><code>/ping</code></td><td>0</td><td>4.5 ms</td><td>48.8 ms</td><td>44.3 ms</td></tr><tr><td><code>/one</code></td><td>1</td><td>5.6 ms</td><td>91.0 ms</td><td>85.4 ms</td></tr><tr><td><code>/b5</code></td><td>4</td><td>11.1 ms</td><td>239.0 ms</td><td>227.9 ms</td></tr><tr><td><code>/s5</code></td><td>8</td><td>17.5 ms</td><td>445.7 ms</td><td>428.2 ms</td></tr><tr><td><code>/tx3</code>（上一版那条）</td><td>4</td><td>11.7 ms</td><td>234.5 ms</td><td>222.8 ms</td></tr></tbody></table></div>
+<p>三件事可以直接读出来。</p>
+<p><strong>隧道本身不慢。</strong> <code>/ping</code> 全链路上什么都不做，远程 48.8ms、本地 4.5ms，差 44.3ms —— 这一跳包含本机到 wrangler 进程、隧道到 Cloudflare 边缘、Worker 执行、回程。上一版那个 238ms 里，它只占 21%。</p>
+<p><strong>一次 D1 往返约 52ms。</strong> <code>/s5</code> 比 <code>/b5</code> 多 4 次调用（5 次 <code>INSERT</code> 换成 1 次 <code>batch</code>），多花 206.7ms，除以 4 是 51.7ms。本地同样多 4 次调用只多 6.4ms，即 1.6ms 一次。差 32 倍 —— 这个倍数才是「远程调试为什么慢」的答案。</p>
+<p><strong>238ms 是往返次数乘出来的。</strong> <code>/tx3</code> 一次请求里有 4 次 D1 调用（建表、清表、batch、计数），4 × 46ms ≈ 184ms，加隧道 49ms = 233ms，与实测 234.5ms 对得上。SQL 本身在两条路径上都是毫秒级（本地 <code>/tx3</code> 11.7ms）。</p>
+<p>这条把上一节的结论推到延迟上：<code>batch</code> 不只是「要么全成要么全败」，它还把 N 次网络往返压成 1 次。同样写 5 行，<code>/b5</code> 239.0ms、<code>/s5</code> 445.7ms —— 慢 87%，一行 SQL 都没变。</p>
+<p>远程调试时该数的不是「这条 SQL 快不快」，是「这次请求打了几次库」。</p>
+<h3 id="这组数不是单次波动"><a class="h-anchor" href="#这组数不是单次波动">#</a>这组数不是单次波动</h3>
+<p>同一端点连跑 40 次，p50 与 p90 的间距都在 6% 以内：</p>
+<div class="table-wrap"><table><thead><tr><th>端点</th><th>p50</th><th>p90</th><th>间距</th></tr></thead><tbody><tr><td><code>/b5</code> 远程</td><td>239.0 ms</td><td>250.1 ms</td><td>4.6%</td></tr><tr><td><code>/s5</code> 远程</td><td>445.7 ms</td><td>463.8 ms</td><td>4.1%</td></tr><tr><td><code>/ping</code> 远程</td><td>48.8 ms</td><td>50.7 ms</td><td>3.9%</td></tr></tbody></table></div>
+<p><code>/s5</code> 与 <code>/b5</code> 相差 206.7ms，比任何一端的抖动都大一个数量级 —— 不是噪声。</p>
+<p>一个复现条件要写清楚：我这台机器开着代理环境变量，wrangler 走代理。别人的绝对数字会不同，但「一次往返几十毫秒、请求里的调用次数是主导项」这个量级不会变。</p>
+<h2 id="七-还没测的两条"><a class="h-anchor" href="#七-还没测的两条">#</a>七、还没测的两条</h2>
+<ul><li><strong><code>batch</code> 里混 DDL 的原子性</strong>。<code>CREATE TABLE</code> 和 <code>INSERT</code> 放进同一个 batch 会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。</li><li><strong>并发请求下的事务隔离</strong>。两个请求同时 <code>batch</code> 写同一行，谁赢、会不会 <code>SQLITE_BUSY</code>，没测。D1 是单写者模型，但重试策略没验证。</li></ul>
+<p>两条都不影响本文的结论，但会决定你把这套方法用到什么场景。</p>
 <h2 id="怎么自己验一遍"><a class="h-anchor" href="#怎么自己验一遍">#</a>怎么自己验一遍</h2>
 <p>建一个单文件 Worker，绑定你自己的 D1：</p>
 <div class="code-wrap"><div class="code-head"><span class="code-meta"><span class="code-lang">js</span></span><button class="copy-btn">复制</button></div><pre class="code-block"><code class="language-js"><span class="tok-k">export</span> <span class="tok-k">default</span> {
@@ -2996,7 +3049,7 @@ CREATE TABLE probe_batch (
     <span class="tok-k">return</span> <span class="tok-k">new</span> <span class="tok-f">Response</span>(<span class="tok-s">&#39;count=&#39;</span> + n);   <span class="tok-c">// 期望 0</span>
   },
 };</code></pre></div>
-<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>命令</th><th>期望</th></tr></thead><tbody><tr><td><code>batch</code> 是否原子</td><td>上面那段，<code>wrangler dev --local</code> 后 <code>curl localhost:8787</code></td><td><code>count=0</code></td></tr><tr><td>逐条是否不原子</td><td>把 <code>batch</code> 换成三次 <code>run()</code>，循环里 <code>catch</code> 后继续</td><td><code>count=2</code></td></tr><tr><td>绑定上限</td><td>一条语句拼 100 / 101 个 <code>?</code></td><td>100 过，101 报 <code>too many SQL variables</code></td></tr><tr><td>外键</td><td>建父子表，插一条指向不存在父行的子行</td><td><code>FOREIGN KEY constraint failed</code></td></tr><tr><td>时间口径</td><td><code>SELECT datetime(&#39;now&#39;)</code></td><td>与本地时区差 8 小时（UTC）</td></tr><tr><td>本地线上是否一致</td><td>同样的探针跑 <code>wrangler dev --remote</code></td><td>上述五项结果相同</td></tr></tbody></table></div>', '', 'teardown', '三条记录第 2 条撞 CHECK 失败，`db.batch()` 之后库里 0 条，循环 `run()` 之后 2 条 —— 错误信息一模一样，只有行数不同，所以吞异常的循环会造出「少了 13 条不知道少在哪」。同一份单文件探针跑 `--local` 与 `--remote`，七组行为（LIKE 折叠、整数除法、json、外键、函数白名单、绑定上限 100、batch 500 条）全部一致：本地过线上不过，问题不在这层。',
+<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>命令</th><th>期望</th></tr></thead><tbody><tr><td><code>batch</code> 是否原子</td><td>上面那段，<code>wrangler dev --local</code> 后 <code>curl localhost:8787</code></td><td><code>count=0</code></td></tr><tr><td>逐条是否不原子</td><td>把 <code>batch</code> 换成三次 <code>run()</code>，循环里 <code>catch</code> 后继续</td><td><code>count=2</code></td></tr><tr><td>绑定上限</td><td>一条语句拼 100 / 101 个 <code>?</code></td><td>100 过，101 报 <code>too many SQL variables</code></td></tr><tr><td>外键</td><td>建父子表，插一条指向不存在父行的子行</td><td><code>FOREIGN KEY constraint failed</code></td></tr><tr><td>时间口径</td><td><code>SELECT datetime(&#39;now&#39;)</code></td><td>与本地时区差 8 小时（UTC）</td></tr><tr><td>本地线上是否一致</td><td>同样的探针跑 <code>wrangler dev --remote</code></td><td>上述五项结果相同</td></tr><tr><td>一次 D1 往返多少钱</td><td>不碰库的 <code>/ping</code> 与 <code>SELECT 1</code> 各打 40 次，取 p50</td><td>远程差约 42ms，本地差约 1ms</td></tr><tr><td>batch 省的是延迟还是 CPU</td><td>同样写 5 行，一次 <code>batch</code> vs 五次 <code>run</code></td><td>远程 239ms vs 446ms，差的全是 4 次往返</td></tr></tbody></table></div>', '', 'teardown', '三条记录第 2 条撞 CHECK 失败，`db.batch()` 之后库里 0 条，循环 `run()` 之后 2 条 —— 错误信息一模一样，只有行数不同，所以吞异常的循环会造出「少了 13 条不知道少在哪」。同一份单文件探针跑 `--local` 与 `--remote`：十二项 SQL 行为全部一致；238ms 里 49ms 是隧道、184ms 是 4 次 D1 往返（一次约 52ms，本地只要 1.6ms）。同样写 5 行，一次 batch 239ms、逐条 446ms —— 慢的是往返次数，不是 SQL。',
         '', 0, 0, 0, 1, '2027-03-13 01:00:00', datetime('now'), datetime('now'))
 ON CONFLICT(slug) DO NOTHING;
 
@@ -3156,15 +3209,52 @@ SQLite 的默认 `SQLITE_MAX_VARIABLE_NUMBER` 在新版本是 32766，很多文�
 
 **遇到「本地能跑线上报错」，先看作息时间、绑定顺序、账户权限，别先怀疑 SQL。** 十二项对照全部一致这件事，本身就是一个可以省下几小时的结论。
 
-## 六、没测的部分
+## 六、238ms 里，隧道只占 49ms
 
-三件事我明说没测：
+上一版这里写着「远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分」。补上了。
 
-- **`batch` 里混 DDL 的原子性**。`CREATE TABLE` 和 `INSERT` 放在同一个 batch 里会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。
+做法是同一份探针加四个端点：`/ping` 完全不碰 D1，`/one` 只做一次 `SELECT 1`，`/b5` 和 `/s5` 做同样的「建表 → 清表 → 写 5 行 → 计数」，唯一差别是一次 `batch` 还是五次 `run`。本机用 keep-alive 单连接串行打 40 次，预热 5 次后取 p50。
+
+| 端点 | 一次请求里的 D1 调用 | 本地 p50 | 远程 p50 | 差 |
+|---|---|---|---|---|
+| `/ping` | 0 | 4.5 ms | 48.8 ms | 44.3 ms |
+| `/one` | 1 | 5.6 ms | 91.0 ms | 85.4 ms |
+| `/b5` | 4 | 11.1 ms | 239.0 ms | 227.9 ms |
+| `/s5` | 8 | 17.5 ms | 445.7 ms | 428.2 ms |
+| `/tx3`（上一版那条） | 4 | 11.7 ms | 234.5 ms | 222.8 ms |
+
+三件事可以直接读出来。
+
+**隧道本身不慢。** `/ping` 全链路上什么都不做，远程 48.8ms、本地 4.5ms，差 44.3ms —— 这一跳包含本机到 wrangler 进程、隧道到 Cloudflare 边缘、Worker 执行、回程。上一版那个 238ms 里，它只占 21%。
+
+**一次 D1 往返约 52ms。** `/s5` 比 `/b5` 多 4 次调用（5 次 `INSERT` 换成 1 次 `batch`），多花 206.7ms，除以 4 是 51.7ms。本地同样多 4 次调用只多 6.4ms，即 1.6ms 一次。差 32 倍 —— 这个倍数才是「远程调试为什么慢」的答案。
+
+**238ms 是往返次数乘出来的。** `/tx3` 一次请求里有 4 次 D1 调用（建表、清表、batch、计数），4 × 46ms ≈ 184ms，加隧道 49ms = 233ms，与实测 234.5ms 对得上。SQL 本身在两条路径上都是毫秒级（本地 `/tx3` 11.7ms）。
+
+这条把上一节的结论推到延迟上：`batch` 不只是「要么全成要么全败」，它还把 N 次网络往返压成 1 次。同样写 5 行，`/b5` 239.0ms、`/s5` 445.7ms —— 慢 87%，一行 SQL 都没变。
+
+远程调试时该数的不是「这条 SQL 快不快」，是「这次请求打了几次库」。
+
+### 这组数不是单次波动
+
+同一端点连跑 40 次，p50 与 p90 的间距都在 6% 以内：
+
+| 端点 | p50 | p90 | 间距 |
+|---|---|---|---|
+| `/b5` 远程 | 239.0 ms | 250.1 ms | 4.6% |
+| `/s5` 远程 | 445.7 ms | 463.8 ms | 4.1% |
+| `/ping` 远程 | 48.8 ms | 50.7 ms | 3.9% |
+
+`/s5` 与 `/b5` 相差 206.7ms，比任何一端的抖动都大一个数量级 —— 不是噪声。
+
+一个复现条件要写清楚：我这台机器开着代理环境变量，wrangler 走代理。别人的绝对数字会不同，但「一次往返几十毫秒、请求里的调用次数是主导项」这个量级不会变。
+
+## 七、还没测的两条
+
+- **`batch` 里混 DDL 的原子性**。`CREATE TABLE` 和 `INSERT` 放进同一个 batch 会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。
 - **并发请求下的事务隔离**。两个请求同时 `batch` 写同一行，谁赢、会不会 `SQLITE_BUSY`，没测。D1 是单写者模型，但重试策略没验证。
-- **`--remote` 探针本身的网络开销**。远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分。
 
-这三条不影响本文的结论（它们是「同一层里的另外三个问题」），但会决定你把这套方法用到什么场景。
+两条都不影响本文的结论，但会决定你把这套方法用到什么场景。
 
 ## 怎么自己验一遍
 
@@ -3199,6 +3289,8 @@ export default {
 | 外键 | 建父子表，插一条指向不存在父行的子行 | `FOREIGN KEY constraint failed` |
 | 时间口径 | `SELECT datetime(''now'')` | 与本地时区差 8 小时（UTC） |
 | 本地线上是否一致 | 同样的探针跑 `wrangler dev --remote` | 上述五项结果相同 |
+| 一次 D1 往返多少钱 | 不碰库的 `/ping` 与 `SELECT 1` 各打 40 次，取 p50 | 远程差约 42ms，本地差约 1ms |
+| batch 省的是延迟还是 CPU | 同样写 5 行，一次 `batch` vs 五次 `run` | 远程 239ms vs 446ms，差的全是 4 次往返 |
 ', html_content = '<h2 id="结论"><a class="h-anchor" href="#结论">#</a>结论</h2>
 <p>一次导入把 3 条记录写进 D1，第 2 条撞了唯一约束，结果库里剩 1 条。看到这个现象，第一反应通常是「D1 事务有问题」或者「本地和线上不一致」。</p>
 <p>两者都不是。真正的原因在调用方式：</p>
@@ -3271,10 +3363,24 @@ CREATE TABLE probe_batch (
 <p><strong>写多条必须一起成功的语句，用 <code>batch()</code>。</strong> 不要用循环加 try/catch——那是最容易造出「部分写入」的形状，而且失败不会传播。<code>batch()</code> 的反面是「一条失败全批失败」，你需要确认业务上要的正是这个。</p>
 <p><strong>导入大批量数据时，按 100 个占位符切块，再放进 <code>batch()</code>。</strong> 500 条语句一批是安全的（实测通过），所以切块只需考虑绑定变量数，不用考虑语句数。</p>
 <p><strong>遇到「本地能跑线上报错」，先看作息时间、绑定顺序、账户权限，别先怀疑 SQL。</strong> 十二项对照全部一致这件事，本身就是一个可以省下几小时的结论。</p>
-<h2 id="六-没测的部分"><a class="h-anchor" href="#六-没测的部分">#</a>六、没测的部分</h2>
-<p>三件事我明说没测：</p>
-<ul><li><strong><code>batch</code> 里混 DDL 的原子性</strong>。<code>CREATE TABLE</code> 和 <code>INSERT</code> 放在同一个 batch 里会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。</li><li><strong>并发请求下的事务隔离</strong>。两个请求同时 <code>batch</code> 写同一行，谁赢、会不会 <code>SQLITE_BUSY</code>，没测。D1 是单写者模型，但重试策略没验证。</li><li><strong><code>--remote</code> 探针本身的网络开销</strong>。远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分。</li></ul>
-<p>这三条不影响本文的结论（它们是「同一层里的另外三个问题」），但会决定你把这套方法用到什么场景。</p>
+<h2 id="六-238ms-里-隧道只占-49ms"><a class="h-anchor" href="#六-238ms-里-隧道只占-49ms">#</a>六、238ms 里，隧道只占 49ms</h2>
+<p>上一版这里写着「远程模式的 238ms / 366ms 里有多少是隧道、多少是真 D1，没有拆分」。补上了。</p>
+<p>做法是同一份探针加四个端点：<code>/ping</code> 完全不碰 D1，<code>/one</code> 只做一次 <code>SELECT 1</code>，<code>/b5</code> 和 <code>/s5</code> 做同样的「建表 → 清表 → 写 5 行 → 计数」，唯一差别是一次 <code>batch</code> 还是五次 <code>run</code>。本机用 keep-alive 单连接串行打 40 次，预热 5 次后取 p50。</p>
+<div class="table-wrap"><table><thead><tr><th>端点</th><th>一次请求里的 D1 调用</th><th>本地 p50</th><th>远程 p50</th><th>差</th></tr></thead><tbody><tr><td><code>/ping</code></td><td>0</td><td>4.5 ms</td><td>48.8 ms</td><td>44.3 ms</td></tr><tr><td><code>/one</code></td><td>1</td><td>5.6 ms</td><td>91.0 ms</td><td>85.4 ms</td></tr><tr><td><code>/b5</code></td><td>4</td><td>11.1 ms</td><td>239.0 ms</td><td>227.9 ms</td></tr><tr><td><code>/s5</code></td><td>8</td><td>17.5 ms</td><td>445.7 ms</td><td>428.2 ms</td></tr><tr><td><code>/tx3</code>（上一版那条）</td><td>4</td><td>11.7 ms</td><td>234.5 ms</td><td>222.8 ms</td></tr></tbody></table></div>
+<p>三件事可以直接读出来。</p>
+<p><strong>隧道本身不慢。</strong> <code>/ping</code> 全链路上什么都不做，远程 48.8ms、本地 4.5ms，差 44.3ms —— 这一跳包含本机到 wrangler 进程、隧道到 Cloudflare 边缘、Worker 执行、回程。上一版那个 238ms 里，它只占 21%。</p>
+<p><strong>一次 D1 往返约 52ms。</strong> <code>/s5</code> 比 <code>/b5</code> 多 4 次调用（5 次 <code>INSERT</code> 换成 1 次 <code>batch</code>），多花 206.7ms，除以 4 是 51.7ms。本地同样多 4 次调用只多 6.4ms，即 1.6ms 一次。差 32 倍 —— 这个倍数才是「远程调试为什么慢」的答案。</p>
+<p><strong>238ms 是往返次数乘出来的。</strong> <code>/tx3</code> 一次请求里有 4 次 D1 调用（建表、清表、batch、计数），4 × 46ms ≈ 184ms，加隧道 49ms = 233ms，与实测 234.5ms 对得上。SQL 本身在两条路径上都是毫秒级（本地 <code>/tx3</code> 11.7ms）。</p>
+<p>这条把上一节的结论推到延迟上：<code>batch</code> 不只是「要么全成要么全败」，它还把 N 次网络往返压成 1 次。同样写 5 行，<code>/b5</code> 239.0ms、<code>/s5</code> 445.7ms —— 慢 87%，一行 SQL 都没变。</p>
+<p>远程调试时该数的不是「这条 SQL 快不快」，是「这次请求打了几次库」。</p>
+<h3 id="这组数不是单次波动"><a class="h-anchor" href="#这组数不是单次波动">#</a>这组数不是单次波动</h3>
+<p>同一端点连跑 40 次，p50 与 p90 的间距都在 6% 以内：</p>
+<div class="table-wrap"><table><thead><tr><th>端点</th><th>p50</th><th>p90</th><th>间距</th></tr></thead><tbody><tr><td><code>/b5</code> 远程</td><td>239.0 ms</td><td>250.1 ms</td><td>4.6%</td></tr><tr><td><code>/s5</code> 远程</td><td>445.7 ms</td><td>463.8 ms</td><td>4.1%</td></tr><tr><td><code>/ping</code> 远程</td><td>48.8 ms</td><td>50.7 ms</td><td>3.9%</td></tr></tbody></table></div>
+<p><code>/s5</code> 与 <code>/b5</code> 相差 206.7ms，比任何一端的抖动都大一个数量级 —— 不是噪声。</p>
+<p>一个复现条件要写清楚：我这台机器开着代理环境变量，wrangler 走代理。别人的绝对数字会不同，但「一次往返几十毫秒、请求里的调用次数是主导项」这个量级不会变。</p>
+<h2 id="七-还没测的两条"><a class="h-anchor" href="#七-还没测的两条">#</a>七、还没测的两条</h2>
+<ul><li><strong><code>batch</code> 里混 DDL 的原子性</strong>。<code>CREATE TABLE</code> 和 <code>INSERT</code> 放进同一个 batch 会不会一起回滚，没试。DDL 在 SQLite 里能进事务，但 D1 的 batch 是否允许 DDL 混入，需要单独验。</li><li><strong>并发请求下的事务隔离</strong>。两个请求同时 <code>batch</code> 写同一行，谁赢、会不会 <code>SQLITE_BUSY</code>，没测。D1 是单写者模型，但重试策略没验证。</li></ul>
+<p>两条都不影响本文的结论，但会决定你把这套方法用到什么场景。</p>
 <h2 id="怎么自己验一遍"><a class="h-anchor" href="#怎么自己验一遍">#</a>怎么自己验一遍</h2>
 <p>建一个单文件 Worker，绑定你自己的 D1：</p>
 <div class="code-wrap"><div class="code-head"><span class="code-meta"><span class="code-lang">js</span></span><button class="copy-btn">复制</button></div><pre class="code-block"><code class="language-js"><span class="tok-k">export</span> <span class="tok-k">default</span> {
@@ -3295,8 +3401,8 @@ CREATE TABLE probe_batch (
     <span class="tok-k">return</span> <span class="tok-k">new</span> <span class="tok-f">Response</span>(<span class="tok-s">&#39;count=&#39;</span> + n);   <span class="tok-c">// 期望 0</span>
   },
 };</code></pre></div>
-<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>命令</th><th>期望</th></tr></thead><tbody><tr><td><code>batch</code> 是否原子</td><td>上面那段，<code>wrangler dev --local</code> 后 <code>curl localhost:8787</code></td><td><code>count=0</code></td></tr><tr><td>逐条是否不原子</td><td>把 <code>batch</code> 换成三次 <code>run()</code>，循环里 <code>catch</code> 后继续</td><td><code>count=2</code></td></tr><tr><td>绑定上限</td><td>一条语句拼 100 / 101 个 <code>?</code></td><td>100 过，101 报 <code>too many SQL variables</code></td></tr><tr><td>外键</td><td>建父子表，插一条指向不存在父行的子行</td><td><code>FOREIGN KEY constraint failed</code></td></tr><tr><td>时间口径</td><td><code>SELECT datetime(&#39;now&#39;)</code></td><td>与本地时区差 8 小时（UTC）</td></tr><tr><td>本地线上是否一致</td><td>同样的探针跑 <code>wrangler dev --remote</code></td><td>上述五项结果相同</td></tr></tbody></table></div>', cover_body = '',
-                 summary = '三条记录第 2 条撞 CHECK 失败，`db.batch()` 之后库里 0 条，循环 `run()` 之后 2 条 —— 错误信息一模一样，只有行数不同，所以吞异常的循环会造出「少了 13 条不知道少在哪」。同一份单文件探针跑 `--local` 与 `--remote`，七组行为（LIKE 折叠、整数除法、json、外键、函数白名单、绑定上限 100、batch 500 条）全部一致：本地过线上不过，问题不在这层。', category = 'teardown',
+<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>命令</th><th>期望</th></tr></thead><tbody><tr><td><code>batch</code> 是否原子</td><td>上面那段，<code>wrangler dev --local</code> 后 <code>curl localhost:8787</code></td><td><code>count=0</code></td></tr><tr><td>逐条是否不原子</td><td>把 <code>batch</code> 换成三次 <code>run()</code>，循环里 <code>catch</code> 后继续</td><td><code>count=2</code></td></tr><tr><td>绑定上限</td><td>一条语句拼 100 / 101 个 <code>?</code></td><td>100 过，101 报 <code>too many SQL variables</code></td></tr><tr><td>外键</td><td>建父子表，插一条指向不存在父行的子行</td><td><code>FOREIGN KEY constraint failed</code></td></tr><tr><td>时间口径</td><td><code>SELECT datetime(&#39;now&#39;)</code></td><td>与本地时区差 8 小时（UTC）</td></tr><tr><td>本地线上是否一致</td><td>同样的探针跑 <code>wrangler dev --remote</code></td><td>上述五项结果相同</td></tr><tr><td>一次 D1 往返多少钱</td><td>不碰库的 <code>/ping</code> 与 <code>SELECT 1</code> 各打 40 次，取 p50</td><td>远程差约 42ms，本地差约 1ms</td></tr><tr><td>batch 省的是延迟还是 CPU</td><td>同样写 5 行，一次 <code>batch</code> vs 五次 <code>run</code></td><td>远程 239ms vs 446ms，差的全是 4 次往返</td></tr></tbody></table></div>', cover_body = '',
+                 summary = '三条记录第 2 条撞 CHECK 失败，`db.batch()` 之后库里 0 条，循环 `run()` 之后 2 条 —— 错误信息一模一样，只有行数不同，所以吞异常的循环会造出「少了 13 条不知道少在哪」。同一份单文件探针跑 `--local` 与 `--remote`：十二项 SQL 行为全部一致；238ms 里 49ms 是隧道、184ms 是 4 次 D1 往返（一次约 52ms，本地只要 1.6ms）。同样写 5 行，一次 batch 239ms、逐条 446ms —— 慢的是往返次数，不是 SQL。', category = 'teardown',
                  published_at = '2027-03-13 01:00:00', updated_at = datetime('now')
   WHERE slug = 'd1-batch-atomicity';
 
@@ -3754,7 +3860,7 @@ INSERT OR IGNORE INTO post_tags (post_id, tag_id)
   SELECT p.id, t.id FROM posts p, tags t WHERE p.slug = 'css-budget-history' AND t.name = 'testing';
 INSERT INTO posts (slug, title, content, html_content, cover_body, category, summary, series, series_order,
                    is_private, hidden, author_id, published_at, created_at, updated_at)
-VALUES ('nojs-degradation', '关掉 JS 之后：12 个页面掉了 0 个字，只掉了三种交互', '## 结论
+VALUES ('nojs-degradation', '关掉 JS 之后：12 个页面一个字没少，交互退成了链接', '## 结论
 
 我把浏览器 JS 关掉，跑了首页、文章页、归档页三个模板，量了页面高度和关键元素：
 
@@ -3767,9 +3873,9 @@ VALUES ('nojs-degradation', '关掉 JS 之后：12 个页面掉了 0 个字，�
 
 前两行几乎没差，第三行差 651px——但那 651px 不是内容丢了，是**侧栏折叠在 JS 关掉时退回了展开态**。内容一个字不少，只是展开着。
 
-也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、搜索。关掉之后页面仍然可读、可导航、可被爬虫索引。
+也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、即时搜索。其中搜索另有服务端路径（见第七节），评论翻页则从头到尾都是真链接——关掉脚本，这两件照样能用。
 
-这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些部分确实是 JS 独有（说清楚，不粉饰）。
+这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些交互确实离不开 JS（说清楚，不粉饰）。
 
 ## 一、怎么量：开关 JS 各跑一遍
 
@@ -3860,18 +3966,23 @@ for (const jsEnabled of [false, true]) {
 
 数「出现次数」这件事本身有陷阱：`toc` 52 次不代表 52 个目录条目，它连类名、`id`、`aria` 引用一起算进去了。所以这张表只能用来判断「在不在」，不能用来判断「有几个」。真要数条目，得用 DOM 查询。
 
+还有一个更隐蔽的：**内联脚本里的模板字符串也会被数进去。** 做完评论分页那天，我 `curl` 线上文章页 `grep ''<nav class="cmt-pager"''`，有结果，于是以为分页控件渲染出来了——实际那篇文章只有 3 条评论，`#cmt-pager` 是空的。命中的是 `<script>` 里 `cmtPagerHtml()` 函数返回的那个模板字符串。同一份 HTML 里，真输出和「将来可能输出的源码」长得一模一样，`grep -c` 分不出来。判据必须限定在容器里（`#cmt-pager` 的内部），或者直接上 DOM。
+
+`comment` 那一行尤其不能当判据：它随评论条数线性变化。评论分页做出来之后，服务端还多吐了 `id="cmt-pager"` 与 `data-per="8"`（每页条数），而 `<nav class="cmt-pager">` 只在超过一页时才出现——所以「有没有分页容器」查得到，「有没有分页控件」得看条数。
+
 `lightbox` 是 0，这点很重要：灯箱的遮罩、按钮、关闭逻辑全部由 JS 生成，服务端一点都不吐。这样做的理由是**不用灯箱的人不该付这份字节**（约 3 KB 的 HTML + 1 KB 的 CSS）。代价是关掉 JS 之后点图片没有任何反应——图片还是那张图，只是不放大。
 
-## 五、JS 到底负责哪四件
+## 五、JS 到底负责哪几件
 
 | 功能 | 关掉 JS 之后 | 为什么放在客户端 |
 |---|---|---|
 | 侧栏折叠 | 一直展开 | 需要响应视口变化；CSS 关不掉 `<details>` |
 | 图片灯箱 | 点图无反应 | 只有一部分人要；不给所有人付字节 |
 | 主题切换 | 停在服务端给的默认主题 | 偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存） |
-| 搜索 | 输入框在，回车无效 | 结果要实时打接口 |
+| 即时搜索 | 输入时不筛，回车走 `GET /?q=` | 边打边筛必须实时打接口；表单只是兜底路径 |
+| 评论翻页 | `?cpage=N` 整页导航 | 首屏之外本来就要多一页数据，链接比脚本便宜 |
 
-四件事的共同点：**它们都是「交互」，不是「内容」。** 交互失效时，内容仍然完整。
+共同点：**它们都是「交互」，不是「内容」。** 交互失效时，内容仍然完整——搜索失效你还能翻归档，评论翻页失效你还能看第一页。
 
 反过来说，有一条线必须守住：**任何「内容」都不许只在 JS 里生成。** 首页横幅是这条线上最典型的案例——列表非空时，`index.html` 的 `load()` 不会执行（服务端已经把列表塞进去了），所以横幅必须在服务端注入。这一点踩过：一度以为客户端填充会跑，结果首页横幅在部分入口下是空的。
 
@@ -3895,21 +4006,69 @@ for (const jsEnabled of [false, true]) {
 | 首页列表在 SSR 里就有（不被客户端覆盖） | 横幅/卡片不依赖 `load()` |
 | 文章页目录条目数 = 正文 h2/h3 数 | 目录不是 JS 生的 |
 | 评论 SSR 首屏有条目 | 评论区不是空壳 |
+| 评论每页条数（服务端 / 客户端） | 两处切片口径一致，重绘不会把整本铺开 |
 | `@media print` 段数量 | 打印样式没被折叠逻辑污染 |
 
 第三条最容易腐化：目录如果是 JS 扫标题生成的，h2 改了目录不会跟着变；SSR 生成的话，两者天然同源。断言的做法是数两份——正文里的标题数、目录里的链接数——必须相等。
 
 还有一条隐含约束：**服务端吐的 HTML 里不许有「等 JS 来填」的空容器。** 一旦有了，它就会在某次改动里变成永久空容器，而你的浏览器开着 JS 永远看不到。
 
-## 七、没做到的
+## 七、后来补上的两件
 
-三件事说清楚：
+上一版这一节写着三件「没做到」。其中两件现在做完了，第三件是刻意的取舍。
 
-**评论首屏之后的翻页仍然要 JS。** 第一条 20 条是 SSR 的，点「加载更多」走接口。
+### 评论翻页
 
-**搜索没有无 JS 的降级。** 表单 `action` 没指向服务端搜索页，关掉 JS 之后回车没反应。补法是加一个 `GET /search?q=` 的服务端结果页——做了 SSR 成本很低，我还没做，因为它会多一个需要维护的页面。
+原来首屏把全部评论一次吐出来，一条都不留。评论少的时候看不出问题，评论多了就是「第 9 条以后要滚很久」，而「加载更多」这个按钮其实从来没有实现过——客户端只有一个「展开全文」（长评论折叠），两者名字很像，功能完全不同。
 
-**主题切换在无 JS 时只能拿到默认主题。** 这是刻意的取舍（见第五节），不是遗漏。
+现在服务端按**根评论**分页，每页 8 条：
+
+| 请求 | 顶层评论 | 页码 | 上一页 | 下一页 |
+|---|---|---|---|---|
+| `/p/xxx` | 8 | 第 1 / 2 页 | 禁用态 | `?cpage=2#comments` |
+| `?cpage=2` | 5 | 第 2 / 2 页 | `?cpage=1#comments` | 禁用态 |
+| `?cpage=99` | 5 | 第 2 / 2 页 | 同上 | 禁用态 |
+
+四个设计点，每个都有代价考虑：
+
+**只切根评论，回复跟着父走。** 一条根评论带十个回复，按总条数切会把它拦腰截断——第一页最后一条是「回复」，父评论在上一页。按根分页时，8 条根评论加它们的全部回复算一页。
+
+**链接是真 `<a href>`。** 无 JS 点「下一页」就是整页导航到 `?cpage=2#comments`，落在评论区顶部。不需要 `onclick`，也不需要 history API。
+
+**页码越界夹到末页，不 404。** `?cpage=99` 渲染第 2 页（200），而不是错误页——分页参数是用户能随手改的东西，把它当攻击面去 404 只会让爬虫和读者都撞墙。
+
+**客户端重拉之后按同一页切。** 发完评论会重新请求 `/api/comments`，如果那一处不切片，整本评论会一次性铺开、分页控件消失。两边各有一个 `CMT_PER = 8`，一条等值断言锁着（客户端 5 条、服务端 8 条会被判红）。
+
+发完评论还有一个细节：**跳到末页**。新评论永远在最后，停在原来的页面上，作者会以为发丢了。
+
+### 搜索
+
+原来那个搜索框根本不是表单——一个裸 `<input>`，回车没有任何默认行为。唯一能出结果的是客户端那只 320ms 防抖的接口，所以脚本被拦时，读者敲完字，唯一的变化是光标闪了两下。
+
+现在它是 `<form action="/" method="get" role="search">`，服务端 `/?q=` 直接出结果：
+
+| 项 | 改前 | 改后 |
+|---|---|---|
+| 无 JS 回车 | 无反应 | `GET /?q=dns` |
+| 结果列表 | 骨架屏 | 3 张卡片（本机库实测） |
+| 页面标题 | 「写字的地方」 | 「搜索：dns · Exia Blog」 |
+| H1 | 「写字的地方」 | 「搜索：dns」 |
+| 输入框 | 空 | 回填 `dns` |
+| 有 JS 回车 | 走接口，地址栏不变 | 走接口，地址栏也换成 `?q=dns` |
+
+真正的障碍不是模板，是 `listParams()` 里一句 `if (url.searchParams.get(''q'')) return null`：搜索页被整个踢给客户端，服务端连列表都不渲染。删掉这一句，搜索页和标签页、栏目页走同一条 `listPosts()`，结果、分页、空态全都免费拿到。
+
+翻页链接也带住了搜索词：`/?q=dns&page=2`，不是 `/?q=dns?page=2`——拼接点只有 `pagerHtml()` 一处。
+
+两个 SEO 约束没动：`?q=` 仍然 `noindex,follow`，canonical 指向 `/`。搜索词是任意字符串，进索引等于给爬虫开一个无限页面生成器；但结果里的文章链接值得被发现，所以保留 follow。
+
+`?cpage=` 与 `?q=` 都带 query，按站里既有规则不进边缘缓存（`no-store`）。翻页和搜索每次回源——访问量本来就低，换「发布后列表还是旧的」这种 bug 不值。
+
+### 剩下的取舍
+
+主题切换在无 JS 时只能拿到默认主题。这一条不改，理由见第五节：为了一个视觉偏好牺牲整站缓存资格不值得。
+
+灯箱也没做降级。图片还是那张图，只是点不开——把 `<a href>` 指向原图会让所有人多一次点击跳转，而放大这件事本来就是增强。
 
 ## 怎么自己验一遍
 
@@ -3922,12 +4081,14 @@ for (const jsEnabled of [false, true]) {
 | 目录不是 JS 生的 | `curl` 页面后数 `class="toc"` 里的 `<a>`，与正文标题数对比 | 相等 |
 | 首页横幅在 SSR 里 | `curl` 首页后 `grep -c ''class="hero"''` | ≥ 1 |
 | 主题注入没漏页 | `curl` 任意页后 `grep -c ''<!--THEMEBOOT-->''` | 0（占位都被替换了） |
+| 无 JS 能用搜索 | 禁用 JS，在首页输入框敲词回车 | 地址栏变 `/?q=词`，列表被筛过 |
+| 无 JS 能翻评论 | 禁用 JS，文章页点「下一页」 | 整页导航到 `?cpage=2#comments`，页码变 2 页 |
 ', '<h2 id="结论"><a class="h-anchor" href="#结论">#</a>结论</h2>
 <p>我把浏览器 JS 关掉，跑了首页、文章页、归档页三个模板，量了页面高度和关键元素：</p>
 <div class="table-wrap"><table><thead><tr><th>页面</th><th>JS 关</th><th>JS 开</th><th>差</th></tr></thead><tbody><tr><td>首页（1440）</td><td>3,550px</td><td>3,550px</td><td><strong>0</strong></td></tr><tr><td>文章页（1440）</td><td>10,689px</td><td>10,774px</td><td>+85px（0.8%）</td></tr><tr><td>归档页（1440）</td><td>1,527px</td><td>1,527px</td><td><strong>0</strong></td></tr><tr><td>首页（390）</td><td>3,162px</td><td>2,511px</td><td>−651px</td></tr></tbody></table></div>
 <p>前两行几乎没差，第三行差 651px——但那 651px 不是内容丢了，是<strong>侧栏折叠在 JS 关掉时退回了展开态</strong>。内容一个字不少，只是展开着。</p>
-<p>也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、搜索。关掉之后页面仍然可读、可导航、可被爬虫索引。</p>
-<p>这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些部分确实是 JS 独有（说清楚，不粉饰）。</p>
+<p>也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、即时搜索。其中搜索另有服务端路径（见第七节），评论翻页则从头到尾都是真链接——关掉脚本，这两件照样能用。</p>
+<p>这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些交互确实离不开 JS（说清楚，不粉饰）。</p>
 <h2 id="一-怎么量-开关-js-各跑一遍"><a class="h-anchor" href="#一-怎么量-开关-js-各跑一遍">#</a>一、怎么量：开关 JS 各跑一遍</h2>
 <p><code>curl</code> 只能看到服务端吐的 HTML，看不出「少了 JS 之后布局还成不成立」。要量布局，得让浏览器真的不执行脚本。</p>
 <div class="code-wrap"><div class="code-head"><span class="code-meta"><span class="code-lang">js</span></span><button class="copy-btn">复制</button></div><pre class="code-block"><code class="language-js"><span class="tok-k">const</span> browser = <span class="tok-k">await</span> puppeteer.<span class="tok-f">launch</span>({ executablePath: chromePath, headless: <span class="tok-s">&#39;new&#39;</span> });
@@ -3969,10 +4130,12 @@ for (const jsEnabled of [false, true]) {
 <div class="table-wrap"><table><thead><tr><th>结构</th><th>次数</th><th>说明</th></tr></thead><tbody><tr><td><code>toc</code></td><td>52</td><td>目录的容器、每个条目、锚点全在</td></tr><tr><td><code>post-side</code></td><td>1</td><td>右侧栏容器（系列 / 相关 / 上下篇）</td></tr><tr><td><code>post-tail</code></td><td>1</td><td>评论区所在的独立白卡</td></tr><tr><td><code>comment</code></td><td>20</td><td>评论列表 + 表单</td></tr><tr><td><code>readbar</code></td><td>3</td><td>阅读进度条的容器与按钮</td></tr><tr><td><code>lightbox</code></td><td><strong>0</strong></td><td>灯箱是 JS 建的</td></tr></tbody></table></div>
 <p>首页 HTML 里：<code>hero</code> 23 处、<code>card-cover</code> 11 处、<code>side-fold</code> 5 处、<code>&lt;details&gt;</code> 2 个。</p>
 <p>数「出现次数」这件事本身有陷阱：<code>toc</code> 52 次不代表 52 个目录条目，它连类名、<code>id</code>、<code>aria</code> 引用一起算进去了。所以这张表只能用来判断「在不在」，不能用来判断「有几个」。真要数条目，得用 DOM 查询。</p>
+<p>还有一个更隐蔽的：<strong>内联脚本里的模板字符串也会被数进去。</strong> 做完评论分页那天，我 <code>curl</code> 线上文章页 <code>grep &#39;&lt;nav class=&quot;cmt-pager&quot;&#39;</code>，有结果，于是以为分页控件渲染出来了——实际那篇文章只有 3 条评论，<code>#cmt-pager</code> 是空的。命中的是 <code>&lt;script&gt;</code> 里 <code>cmtPagerHtml()</code> 函数返回的那个模板字符串。同一份 HTML 里，真输出和「将来可能输出的源码」长得一模一样，<code>grep -c</code> 分不出来。判据必须限定在容器里（<code>#cmt-pager</code> 的内部），或者直接上 DOM。</p>
+<p><code>comment</code> 那一行尤其不能当判据：它随评论条数线性变化。评论分页做出来之后，服务端还多吐了 <code>id=&quot;cmt-pager&quot;</code> 与 <code>data-per=&quot;8&quot;</code>（每页条数），而 <code>&lt;nav class=&quot;cmt-pager&quot;&gt;</code> 只在超过一页时才出现——所以「有没有分页容器」查得到，「有没有分页控件」得看条数。</p>
 <p><code>lightbox</code> 是 0，这点很重要：灯箱的遮罩、按钮、关闭逻辑全部由 JS 生成，服务端一点都不吐。这样做的理由是<strong>不用灯箱的人不该付这份字节</strong>（约 3 KB 的 HTML + 1 KB 的 CSS）。代价是关掉 JS 之后点图片没有任何反应——图片还是那张图，只是不放大。</p>
-<h2 id="五-js-到底负责哪四件"><a class="h-anchor" href="#五-js-到底负责哪四件">#</a>五、JS 到底负责哪四件</h2>
-<div class="table-wrap"><table><thead><tr><th>功能</th><th>关掉 JS 之后</th><th>为什么放在客户端</th></tr></thead><tbody><tr><td>侧栏折叠</td><td>一直展开</td><td>需要响应视口变化；CSS 关不掉 <code>&lt;details&gt;</code></td></tr><tr><td>图片灯箱</td><td>点图无反应</td><td>只有一部分人要；不给所有人付字节</td></tr><tr><td>主题切换</td><td>停在服务端给的默认主题</td><td>偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存）</td></tr><tr><td>搜索</td><td>输入框在，回车无效</td><td>结果要实时打接口</td></tr></tbody></table></div>
-<p>四件事的共同点：<strong>它们都是「交互」，不是「内容」。</strong> 交互失效时，内容仍然完整。</p>
+<h2 id="五-js-到底负责哪几件"><a class="h-anchor" href="#五-js-到底负责哪几件">#</a>五、JS 到底负责哪几件</h2>
+<div class="table-wrap"><table><thead><tr><th>功能</th><th>关掉 JS 之后</th><th>为什么放在客户端</th></tr></thead><tbody><tr><td>侧栏折叠</td><td>一直展开</td><td>需要响应视口变化；CSS 关不掉 <code>&lt;details&gt;</code></td></tr><tr><td>图片灯箱</td><td>点图无反应</td><td>只有一部分人要；不给所有人付字节</td></tr><tr><td>主题切换</td><td>停在服务端给的默认主题</td><td>偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存）</td></tr><tr><td>即时搜索</td><td>输入时不筛，回车走 <code>GET /?q=</code></td><td>边打边筛必须实时打接口；表单只是兜底路径</td></tr><tr><td>评论翻页</td><td><code>?cpage=N</code> 整页导航</td><td>首屏之外本来就要多一页数据，链接比脚本便宜</td></tr></tbody></table></div>
+<p>共同点：<strong>它们都是「交互」，不是「内容」。</strong> 交互失效时，内容仍然完整——搜索失效你还能翻归档，评论翻页失效你还能看第一页。</p>
 <p>反过来说，有一条线必须守住：<strong>任何「内容」都不许只在 JS 里生成。</strong> 首页横幅是这条线上最典型的案例——列表非空时，<code>index.html</code> 的 <code>load()</code> 不会执行（服务端已经把列表塞进去了），所以横幅必须在服务端注入。这一点踩过：一度以为客户端填充会跑，结果首页横幅在部分入口下是空的。</p>
 <p>判断方法很简单：<strong>对每个「看起来像组件」的块，问一句「关掉 JS 它还在不在」。</strong> 不在，就得决定它算内容还是交互。</p>
 <h3 id="主题为什么不能进-cookie"><a class="h-anchor" href="#主题为什么不能进-cookie">#</a>主题为什么不能进 cookie</h3>
@@ -3981,20 +4144,38 @@ for (const jsEnabled of [false, true]) {
 <p>这是「为了一个视觉偏好，牺牲整站缓存资格」的典型取舍，答案是不换。</p>
 <h2 id="六-这套结构是怎么保证不腐化的"><a class="h-anchor" href="#六-这套结构是怎么保证不腐化的">#</a>六、这套结构是怎么保证不腐化的</h2>
 <p>「SSR 全量」不是一次性决定，是一次次改动里守住的。守的方式是断言，而不是自觉。</p>
-<div class="table-wrap"><table><thead><tr><th>断言</th><th>守什么</th></tr></thead><tbody><tr><td>静态页的 <code>&lt;!--THEMEBOOT--&gt;</code> 都被替换</td><td>主题注入没漏页</td></tr><tr><td>首页列表在 SSR 里就有（不被客户端覆盖）</td><td>横幅/卡片不依赖 <code>load()</code></td></tr><tr><td>文章页目录条目数 = 正文 h2/h3 数</td><td>目录不是 JS 生的</td></tr><tr><td>评论 SSR 首屏有条目</td><td>评论区不是空壳</td></tr><tr><td><code>@media print</code> 段数量</td><td>打印样式没被折叠逻辑污染</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>断言</th><th>守什么</th></tr></thead><tbody><tr><td>静态页的 <code>&lt;!--THEMEBOOT--&gt;</code> 都被替换</td><td>主题注入没漏页</td></tr><tr><td>首页列表在 SSR 里就有（不被客户端覆盖）</td><td>横幅/卡片不依赖 <code>load()</code></td></tr><tr><td>文章页目录条目数 = 正文 h2/h3 数</td><td>目录不是 JS 生的</td></tr><tr><td>评论 SSR 首屏有条目</td><td>评论区不是空壳</td></tr><tr><td>评论每页条数（服务端 / 客户端）</td><td>两处切片口径一致，重绘不会把整本铺开</td></tr><tr><td><code>@media print</code> 段数量</td><td>打印样式没被折叠逻辑污染</td></tr></tbody></table></div>
 <p>第三条最容易腐化：目录如果是 JS 扫标题生成的，h2 改了目录不会跟着变；SSR 生成的话，两者天然同源。断言的做法是数两份——正文里的标题数、目录里的链接数——必须相等。</p>
 <p>还有一条隐含约束：<strong>服务端吐的 HTML 里不许有「等 JS 来填」的空容器。</strong> 一旦有了，它就会在某次改动里变成永久空容器，而你的浏览器开着 JS 永远看不到。</p>
-<h2 id="七-没做到的"><a class="h-anchor" href="#七-没做到的">#</a>七、没做到的</h2>
-<p>三件事说清楚：</p>
-<p><strong>评论首屏之后的翻页仍然要 JS。</strong> 第一条 20 条是 SSR 的，点「加载更多」走接口。</p>
-<p><strong>搜索没有无 JS 的降级。</strong> 表单 <code>action</code> 没指向服务端搜索页，关掉 JS 之后回车没反应。补法是加一个 <code>GET /search?q=</code> 的服务端结果页——做了 SSR 成本很低，我还没做，因为它会多一个需要维护的页面。</p>
-<p><strong>主题切换在无 JS 时只能拿到默认主题。</strong> 这是刻意的取舍（见第五节），不是遗漏。</p>
+<h2 id="七-后来补上的两件"><a class="h-anchor" href="#七-后来补上的两件">#</a>七、后来补上的两件</h2>
+<p>上一版这一节写着三件「没做到」。其中两件现在做完了，第三件是刻意的取舍。</p>
+<h3 id="评论翻页"><a class="h-anchor" href="#评论翻页">#</a>评论翻页</h3>
+<p>原来首屏把全部评论一次吐出来，一条都不留。评论少的时候看不出问题，评论多了就是「第 9 条以后要滚很久」，而「加载更多」这个按钮其实从来没有实现过——客户端只有一个「展开全文」（长评论折叠），两者名字很像，功能完全不同。</p>
+<p>现在服务端按<strong>根评论</strong>分页，每页 8 条：</p>
+<div class="table-wrap"><table><thead><tr><th>请求</th><th>顶层评论</th><th>页码</th><th>上一页</th><th>下一页</th></tr></thead><tbody><tr><td><code>/p/xxx</code></td><td>8</td><td>第 1 / 2 页</td><td>禁用态</td><td><code>?cpage=2#comments</code></td></tr><tr><td><code>?cpage=2</code></td><td>5</td><td>第 2 / 2 页</td><td><code>?cpage=1#comments</code></td><td>禁用态</td></tr><tr><td><code>?cpage=99</code></td><td>5</td><td>第 2 / 2 页</td><td>同上</td><td>禁用态</td></tr></tbody></table></div>
+<p>四个设计点，每个都有代价考虑：</p>
+<p><strong>只切根评论，回复跟着父走。</strong> 一条根评论带十个回复，按总条数切会把它拦腰截断——第一页最后一条是「回复」，父评论在上一页。按根分页时，8 条根评论加它们的全部回复算一页。</p>
+<p><strong>链接是真 <code>&lt;a href&gt;</code>。</strong> 无 JS 点「下一页」就是整页导航到 <code>?cpage=2#comments</code>，落在评论区顶部。不需要 <code>onclick</code>，也不需要 history API。</p>
+<p><strong>页码越界夹到末页，不 404。</strong> <code>?cpage=99</code> 渲染第 2 页（200），而不是错误页——分页参数是用户能随手改的东西，把它当攻击面去 404 只会让爬虫和读者都撞墙。</p>
+<p><strong>客户端重拉之后按同一页切。</strong> 发完评论会重新请求 <code>/api/comments</code>，如果那一处不切片，整本评论会一次性铺开、分页控件消失。两边各有一个 <code>CMT_PER = 8</code>，一条等值断言锁着（客户端 5 条、服务端 8 条会被判红）。</p>
+<p>发完评论还有一个细节：<strong>跳到末页</strong>。新评论永远在最后，停在原来的页面上，作者会以为发丢了。</p>
+<h3 id="搜索"><a class="h-anchor" href="#搜索">#</a>搜索</h3>
+<p>原来那个搜索框根本不是表单——一个裸 <code>&lt;input&gt;</code>，回车没有任何默认行为。唯一能出结果的是客户端那只 320ms 防抖的接口，所以脚本被拦时，读者敲完字，唯一的变化是光标闪了两下。</p>
+<p>现在它是 <code>&lt;form action=&quot;/&quot; method=&quot;get&quot; role=&quot;search&quot;&gt;</code>，服务端 <code>/?q=</code> 直接出结果：</p>
+<div class="table-wrap"><table><thead><tr><th>项</th><th>改前</th><th>改后</th></tr></thead><tbody><tr><td>无 JS 回车</td><td>无反应</td><td><code>GET /?q=dns</code></td></tr><tr><td>结果列表</td><td>骨架屏</td><td>3 张卡片（本机库实测）</td></tr><tr><td>页面标题</td><td>「写字的地方」</td><td>「搜索：dns · Exia Blog」</td></tr><tr><td>H1</td><td>「写字的地方」</td><td>「搜索：dns」</td></tr><tr><td>输入框</td><td>空</td><td>回填 <code>dns</code></td></tr><tr><td>有 JS 回车</td><td>走接口，地址栏不变</td><td>走接口，地址栏也换成 <code>?q=dns</code></td></tr></tbody></table></div>
+<p>真正的障碍不是模板，是 <code>listParams()</code> 里一句 <code>if (url.searchParams.get(&#39;q&#39;)) return null</code>：搜索页被整个踢给客户端，服务端连列表都不渲染。删掉这一句，搜索页和标签页、栏目页走同一条 <code>listPosts()</code>，结果、分页、空态全都免费拿到。</p>
+<p>翻页链接也带住了搜索词：<code>/?q=dns&amp;page=2</code>，不是 <code>/?q=dns?page=2</code>——拼接点只有 <code>pagerHtml()</code> 一处。</p>
+<p>两个 SEO 约束没动：<code>?q=</code> 仍然 <code>noindex,follow</code>，canonical 指向 <code>/</code>。搜索词是任意字符串，进索引等于给爬虫开一个无限页面生成器；但结果里的文章链接值得被发现，所以保留 follow。</p>
+<p><code>?cpage=</code> 与 <code>?q=</code> 都带 query，按站里既有规则不进边缘缓存（<code>no-store</code>）。翻页和搜索每次回源——访问量本来就低，换「发布后列表还是旧的」这种 bug 不值。</p>
+<h3 id="剩下的取舍"><a class="h-anchor" href="#剩下的取舍">#</a>剩下的取舍</h3>
+<p>主题切换在无 JS 时只能拿到默认主题。这一条不改，理由见第五节：为了一个视觉偏好牺牲整站缓存资格不值得。</p>
+<p>灯箱也没做降级。图片还是那张图，只是点不开——把 <code>&lt;a href&gt;</code> 指向原图会让所有人多一次点击跳转，而放大这件事本来就是增强。</p>
 <h2 id="怎么自己验一遍"><a class="h-anchor" href="#怎么自己验一遍">#</a>怎么自己验一遍</h2>
-<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>怎么做</th><th>期望</th></tr></thead><tbody><tr><td>关 JS 后内容还在</td><td>DevTools → Settings → Debugger → Disable JavaScript，刷新</td><td>正文 / 目录 / 评论都在</td></tr><tr><td>页面高度差</td><td>用第一节那段脚本，1440 视口跑两遍</td><td>首页与归档差 0，文章页差 &lt; 100px</td></tr><tr><td>折叠的降级方向</td><td>390 视口 + 禁用 JS，读 <code>details</code> 的 <code>open</code></td><td><code>true</code>（展开），不是 <code>false</code></td></tr><tr><td>灯箱确实是 JS 建的</td><td><code>curl</code> 页面后 <code>grep -c lightbox</code></td><td>0</td></tr><tr><td>目录不是 JS 生的</td><td><code>curl</code> 页面后数 <code>class=&quot;toc&quot;</code> 里的 <code>&lt;a&gt;</code>，与正文标题数对比</td><td>相等</td></tr><tr><td>首页横幅在 SSR 里</td><td><code>curl</code> 首页后 <code>grep -c &#39;class=&quot;hero&quot;&#39;</code></td><td>≥ 1</td></tr><tr><td>主题注入没漏页</td><td><code>curl</code> 任意页后 <code>grep -c &#39;&lt;!--THEMEBOOT--&gt;&#39;</code></td><td>0（占位都被替换了）</td></tr></tbody></table></div>', '', 'site', '用 `setJavaScriptEnabled(false)` 各跑一遍：1440 下首页与归档页面高度差 0，文章页差 85px（评论区多一条提示）。390 下差 651px，但那是侧栏折叠退回展开态——内容一个字不少，降级方向选对了。文章页 SSR HTML 里目录 52 处、右栏、评论 20 处全在，灯箱 0 处（JS 建）。附「任何内容都不许只在 JS 里生成」的五条断言，以及三处明说没做到的。',
+<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>怎么做</th><th>期望</th></tr></thead><tbody><tr><td>关 JS 后内容还在</td><td>DevTools → Settings → Debugger → Disable JavaScript，刷新</td><td>正文 / 目录 / 评论都在</td></tr><tr><td>页面高度差</td><td>用第一节那段脚本，1440 视口跑两遍</td><td>首页与归档差 0，文章页差 &lt; 100px</td></tr><tr><td>折叠的降级方向</td><td>390 视口 + 禁用 JS，读 <code>details</code> 的 <code>open</code></td><td><code>true</code>（展开），不是 <code>false</code></td></tr><tr><td>灯箱确实是 JS 建的</td><td><code>curl</code> 页面后 <code>grep -c lightbox</code></td><td>0</td></tr><tr><td>目录不是 JS 生的</td><td><code>curl</code> 页面后数 <code>class=&quot;toc&quot;</code> 里的 <code>&lt;a&gt;</code>，与正文标题数对比</td><td>相等</td></tr><tr><td>首页横幅在 SSR 里</td><td><code>curl</code> 首页后 <code>grep -c &#39;class=&quot;hero&quot;&#39;</code></td><td>≥ 1</td></tr><tr><td>主题注入没漏页</td><td><code>curl</code> 任意页后 <code>grep -c &#39;&lt;!--THEMEBOOT--&gt;&#39;</code></td><td>0（占位都被替换了）</td></tr><tr><td>无 JS 能用搜索</td><td>禁用 JS，在首页输入框敲词回车</td><td>地址栏变 <code>/?q=词</code>，列表被筛过</td></tr><tr><td>无 JS 能翻评论</td><td>禁用 JS，文章页点「下一页」</td><td>整页导航到 <code>?cpage=2#comments</code>，页码变 2 页</td></tr></tbody></table></div>', '', 'site', '用 `setJavaScriptEnabled(false)` 各跑一遍：1440 下首页与归档页面高度差 0，文章页差 85px。390 下差 651px，但那是侧栏折叠退回展开态 —— 内容一个字不少，降级方向选对了。文章页 SSR 里目录 52 处、右栏、评论全在，灯箱 0 处。补上的两件：评论按根评论分页（`?cpage=N` 真链接，回复不跨页），搜索走 `GET /?q=` 服务端结果页（`listParams` 里那句 `return null` 才是真正的拦路虎）。',
         '', 0, 0, 0, 1, '2027-03-20 01:00:00', datetime('now'), datetime('now'))
 ON CONFLICT(slug) DO NOTHING;
 
-UPDATE posts SET title = '关掉 JS 之后：12 个页面掉了 0 个字，只掉了三种交互', content = '## 结论
+UPDATE posts SET title = '关掉 JS 之后：12 个页面一个字没少，交互退成了链接', content = '## 结论
 
 我把浏览器 JS 关掉，跑了首页、文章页、归档页三个模板，量了页面高度和关键元素：
 
@@ -4007,9 +4188,9 @@ UPDATE posts SET title = '关掉 JS 之后：12 个页面掉了 0 个字，只�
 
 前两行几乎没差，第三行差 651px——但那 651px 不是内容丢了，是**侧栏折叠在 JS 关掉时退回了展开态**。内容一个字不少，只是展开着。
 
-也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、搜索。关掉之后页面仍然可读、可导航、可被爬虫索引。
+也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、即时搜索。其中搜索另有服务端路径（见第七节），评论翻页则从头到尾都是真链接——关掉脚本，这两件照样能用。
 
-这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些部分确实是 JS 独有（说清楚，不粉饰）。
+这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些交互确实离不开 JS（说清楚，不粉饰）。
 
 ## 一、怎么量：开关 JS 各跑一遍
 
@@ -4100,18 +4281,23 @@ for (const jsEnabled of [false, true]) {
 
 数「出现次数」这件事本身有陷阱：`toc` 52 次不代表 52 个目录条目，它连类名、`id`、`aria` 引用一起算进去了。所以这张表只能用来判断「在不在」，不能用来判断「有几个」。真要数条目，得用 DOM 查询。
 
+还有一个更隐蔽的：**内联脚本里的模板字符串也会被数进去。** 做完评论分页那天，我 `curl` 线上文章页 `grep ''<nav class="cmt-pager"''`，有结果，于是以为分页控件渲染出来了——实际那篇文章只有 3 条评论，`#cmt-pager` 是空的。命中的是 `<script>` 里 `cmtPagerHtml()` 函数返回的那个模板字符串。同一份 HTML 里，真输出和「将来可能输出的源码」长得一模一样，`grep -c` 分不出来。判据必须限定在容器里（`#cmt-pager` 的内部），或者直接上 DOM。
+
+`comment` 那一行尤其不能当判据：它随评论条数线性变化。评论分页做出来之后，服务端还多吐了 `id="cmt-pager"` 与 `data-per="8"`（每页条数），而 `<nav class="cmt-pager">` 只在超过一页时才出现——所以「有没有分页容器」查得到，「有没有分页控件」得看条数。
+
 `lightbox` 是 0，这点很重要：灯箱的遮罩、按钮、关闭逻辑全部由 JS 生成，服务端一点都不吐。这样做的理由是**不用灯箱的人不该付这份字节**（约 3 KB 的 HTML + 1 KB 的 CSS）。代价是关掉 JS 之后点图片没有任何反应——图片还是那张图，只是不放大。
 
-## 五、JS 到底负责哪四件
+## 五、JS 到底负责哪几件
 
 | 功能 | 关掉 JS 之后 | 为什么放在客户端 |
 |---|---|---|
 | 侧栏折叠 | 一直展开 | 需要响应视口变化；CSS 关不掉 `<details>` |
 | 图片灯箱 | 点图无反应 | 只有一部分人要；不给所有人付字节 |
 | 主题切换 | 停在服务端给的默认主题 | 偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存） |
-| 搜索 | 输入框在，回车无效 | 结果要实时打接口 |
+| 即时搜索 | 输入时不筛，回车走 `GET /?q=` | 边打边筛必须实时打接口；表单只是兜底路径 |
+| 评论翻页 | `?cpage=N` 整页导航 | 首屏之外本来就要多一页数据，链接比脚本便宜 |
 
-四件事的共同点：**它们都是「交互」，不是「内容」。** 交互失效时，内容仍然完整。
+共同点：**它们都是「交互」，不是「内容」。** 交互失效时，内容仍然完整——搜索失效你还能翻归档，评论翻页失效你还能看第一页。
 
 反过来说，有一条线必须守住：**任何「内容」都不许只在 JS 里生成。** 首页横幅是这条线上最典型的案例——列表非空时，`index.html` 的 `load()` 不会执行（服务端已经把列表塞进去了），所以横幅必须在服务端注入。这一点踩过：一度以为客户端填充会跑，结果首页横幅在部分入口下是空的。
 
@@ -4135,21 +4321,69 @@ for (const jsEnabled of [false, true]) {
 | 首页列表在 SSR 里就有（不被客户端覆盖） | 横幅/卡片不依赖 `load()` |
 | 文章页目录条目数 = 正文 h2/h3 数 | 目录不是 JS 生的 |
 | 评论 SSR 首屏有条目 | 评论区不是空壳 |
+| 评论每页条数（服务端 / 客户端） | 两处切片口径一致，重绘不会把整本铺开 |
 | `@media print` 段数量 | 打印样式没被折叠逻辑污染 |
 
 第三条最容易腐化：目录如果是 JS 扫标题生成的，h2 改了目录不会跟着变；SSR 生成的话，两者天然同源。断言的做法是数两份——正文里的标题数、目录里的链接数——必须相等。
 
 还有一条隐含约束：**服务端吐的 HTML 里不许有「等 JS 来填」的空容器。** 一旦有了，它就会在某次改动里变成永久空容器，而你的浏览器开着 JS 永远看不到。
 
-## 七、没做到的
+## 七、后来补上的两件
 
-三件事说清楚：
+上一版这一节写着三件「没做到」。其中两件现在做完了，第三件是刻意的取舍。
 
-**评论首屏之后的翻页仍然要 JS。** 第一条 20 条是 SSR 的，点「加载更多」走接口。
+### 评论翻页
 
-**搜索没有无 JS 的降级。** 表单 `action` 没指向服务端搜索页，关掉 JS 之后回车没反应。补法是加一个 `GET /search?q=` 的服务端结果页——做了 SSR 成本很低，我还没做，因为它会多一个需要维护的页面。
+原来首屏把全部评论一次吐出来，一条都不留。评论少的时候看不出问题，评论多了就是「第 9 条以后要滚很久」，而「加载更多」这个按钮其实从来没有实现过——客户端只有一个「展开全文」（长评论折叠），两者名字很像，功能完全不同。
 
-**主题切换在无 JS 时只能拿到默认主题。** 这是刻意的取舍（见第五节），不是遗漏。
+现在服务端按**根评论**分页，每页 8 条：
+
+| 请求 | 顶层评论 | 页码 | 上一页 | 下一页 |
+|---|---|---|---|---|
+| `/p/xxx` | 8 | 第 1 / 2 页 | 禁用态 | `?cpage=2#comments` |
+| `?cpage=2` | 5 | 第 2 / 2 页 | `?cpage=1#comments` | 禁用态 |
+| `?cpage=99` | 5 | 第 2 / 2 页 | 同上 | 禁用态 |
+
+四个设计点，每个都有代价考虑：
+
+**只切根评论，回复跟着父走。** 一条根评论带十个回复，按总条数切会把它拦腰截断——第一页最后一条是「回复」，父评论在上一页。按根分页时，8 条根评论加它们的全部回复算一页。
+
+**链接是真 `<a href>`。** 无 JS 点「下一页」就是整页导航到 `?cpage=2#comments`，落在评论区顶部。不需要 `onclick`，也不需要 history API。
+
+**页码越界夹到末页，不 404。** `?cpage=99` 渲染第 2 页（200），而不是错误页——分页参数是用户能随手改的东西，把它当攻击面去 404 只会让爬虫和读者都撞墙。
+
+**客户端重拉之后按同一页切。** 发完评论会重新请求 `/api/comments`，如果那一处不切片，整本评论会一次性铺开、分页控件消失。两边各有一个 `CMT_PER = 8`，一条等值断言锁着（客户端 5 条、服务端 8 条会被判红）。
+
+发完评论还有一个细节：**跳到末页**。新评论永远在最后，停在原来的页面上，作者会以为发丢了。
+
+### 搜索
+
+原来那个搜索框根本不是表单——一个裸 `<input>`，回车没有任何默认行为。唯一能出结果的是客户端那只 320ms 防抖的接口，所以脚本被拦时，读者敲完字，唯一的变化是光标闪了两下。
+
+现在它是 `<form action="/" method="get" role="search">`，服务端 `/?q=` 直接出结果：
+
+| 项 | 改前 | 改后 |
+|---|---|---|
+| 无 JS 回车 | 无反应 | `GET /?q=dns` |
+| 结果列表 | 骨架屏 | 3 张卡片（本机库实测） |
+| 页面标题 | 「写字的地方」 | 「搜索：dns · Exia Blog」 |
+| H1 | 「写字的地方」 | 「搜索：dns」 |
+| 输入框 | 空 | 回填 `dns` |
+| 有 JS 回车 | 走接口，地址栏不变 | 走接口，地址栏也换成 `?q=dns` |
+
+真正的障碍不是模板，是 `listParams()` 里一句 `if (url.searchParams.get(''q'')) return null`：搜索页被整个踢给客户端，服务端连列表都不渲染。删掉这一句，搜索页和标签页、栏目页走同一条 `listPosts()`，结果、分页、空态全都免费拿到。
+
+翻页链接也带住了搜索词：`/?q=dns&page=2`，不是 `/?q=dns?page=2`——拼接点只有 `pagerHtml()` 一处。
+
+两个 SEO 约束没动：`?q=` 仍然 `noindex,follow`，canonical 指向 `/`。搜索词是任意字符串，进索引等于给爬虫开一个无限页面生成器；但结果里的文章链接值得被发现，所以保留 follow。
+
+`?cpage=` 与 `?q=` 都带 query，按站里既有规则不进边缘缓存（`no-store`）。翻页和搜索每次回源——访问量本来就低，换「发布后列表还是旧的」这种 bug 不值。
+
+### 剩下的取舍
+
+主题切换在无 JS 时只能拿到默认主题。这一条不改，理由见第五节：为了一个视觉偏好牺牲整站缓存资格不值得。
+
+灯箱也没做降级。图片还是那张图，只是点不开——把 `<a href>` 指向原图会让所有人多一次点击跳转，而放大这件事本来就是增强。
 
 ## 怎么自己验一遍
 
@@ -4162,12 +4396,14 @@ for (const jsEnabled of [false, true]) {
 | 目录不是 JS 生的 | `curl` 页面后数 `class="toc"` 里的 `<a>`，与正文标题数对比 | 相等 |
 | 首页横幅在 SSR 里 | `curl` 首页后 `grep -c ''class="hero"''` | ≥ 1 |
 | 主题注入没漏页 | `curl` 任意页后 `grep -c ''<!--THEMEBOOT-->''` | 0（占位都被替换了） |
+| 无 JS 能用搜索 | 禁用 JS，在首页输入框敲词回车 | 地址栏变 `/?q=词`，列表被筛过 |
+| 无 JS 能翻评论 | 禁用 JS，文章页点「下一页」 | 整页导航到 `?cpage=2#comments`，页码变 2 页 |
 ', html_content = '<h2 id="结论"><a class="h-anchor" href="#结论">#</a>结论</h2>
 <p>我把浏览器 JS 关掉，跑了首页、文章页、归档页三个模板，量了页面高度和关键元素：</p>
 <div class="table-wrap"><table><thead><tr><th>页面</th><th>JS 关</th><th>JS 开</th><th>差</th></tr></thead><tbody><tr><td>首页（1440）</td><td>3,550px</td><td>3,550px</td><td><strong>0</strong></td></tr><tr><td>文章页（1440）</td><td>10,689px</td><td>10,774px</td><td>+85px（0.8%）</td></tr><tr><td>归档页（1440）</td><td>1,527px</td><td>1,527px</td><td><strong>0</strong></td></tr><tr><td>首页（390）</td><td>3,162px</td><td>2,511px</td><td>−651px</td></tr></tbody></table></div>
 <p>前两行几乎没差，第三行差 651px——但那 651px 不是内容丢了，是<strong>侧栏折叠在 JS 关掉时退回了展开态</strong>。内容一个字不少，只是展开着。</p>
-<p>也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、搜索。关掉之后页面仍然可读、可导航、可被爬虫索引。</p>
-<p>这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些部分确实是 JS 独有（说清楚，不粉饰）。</p>
+<p>也就是说：这个站的正文、导航、目录、右栏、评论区、相关文章、上下篇，全部由服务端直接吐出 HTML。JS 只负责四件交互：折叠开合、图片灯箱、主题切换、即时搜索。其中搜索另有服务端路径（见第七节），评论翻页则从头到尾都是真链接——关掉脚本，这两件照样能用。</p>
+<p>这篇文章讲三件事：怎么把「SSR 到什么程度」量出来、为什么那 651px 反而是设计正确的证据、以及哪些交互确实离不开 JS（说清楚，不粉饰）。</p>
 <h2 id="一-怎么量-开关-js-各跑一遍"><a class="h-anchor" href="#一-怎么量-开关-js-各跑一遍">#</a>一、怎么量：开关 JS 各跑一遍</h2>
 <p><code>curl</code> 只能看到服务端吐的 HTML，看不出「少了 JS 之后布局还成不成立」。要量布局，得让浏览器真的不执行脚本。</p>
 <div class="code-wrap"><div class="code-head"><span class="code-meta"><span class="code-lang">js</span></span><button class="copy-btn">复制</button></div><pre class="code-block"><code class="language-js"><span class="tok-k">const</span> browser = <span class="tok-k">await</span> puppeteer.<span class="tok-f">launch</span>({ executablePath: chromePath, headless: <span class="tok-s">&#39;new&#39;</span> });
@@ -4209,10 +4445,12 @@ for (const jsEnabled of [false, true]) {
 <div class="table-wrap"><table><thead><tr><th>结构</th><th>次数</th><th>说明</th></tr></thead><tbody><tr><td><code>toc</code></td><td>52</td><td>目录的容器、每个条目、锚点全在</td></tr><tr><td><code>post-side</code></td><td>1</td><td>右侧栏容器（系列 / 相关 / 上下篇）</td></tr><tr><td><code>post-tail</code></td><td>1</td><td>评论区所在的独立白卡</td></tr><tr><td><code>comment</code></td><td>20</td><td>评论列表 + 表单</td></tr><tr><td><code>readbar</code></td><td>3</td><td>阅读进度条的容器与按钮</td></tr><tr><td><code>lightbox</code></td><td><strong>0</strong></td><td>灯箱是 JS 建的</td></tr></tbody></table></div>
 <p>首页 HTML 里：<code>hero</code> 23 处、<code>card-cover</code> 11 处、<code>side-fold</code> 5 处、<code>&lt;details&gt;</code> 2 个。</p>
 <p>数「出现次数」这件事本身有陷阱：<code>toc</code> 52 次不代表 52 个目录条目，它连类名、<code>id</code>、<code>aria</code> 引用一起算进去了。所以这张表只能用来判断「在不在」，不能用来判断「有几个」。真要数条目，得用 DOM 查询。</p>
+<p>还有一个更隐蔽的：<strong>内联脚本里的模板字符串也会被数进去。</strong> 做完评论分页那天，我 <code>curl</code> 线上文章页 <code>grep &#39;&lt;nav class=&quot;cmt-pager&quot;&#39;</code>，有结果，于是以为分页控件渲染出来了——实际那篇文章只有 3 条评论，<code>#cmt-pager</code> 是空的。命中的是 <code>&lt;script&gt;</code> 里 <code>cmtPagerHtml()</code> 函数返回的那个模板字符串。同一份 HTML 里，真输出和「将来可能输出的源码」长得一模一样，<code>grep -c</code> 分不出来。判据必须限定在容器里（<code>#cmt-pager</code> 的内部），或者直接上 DOM。</p>
+<p><code>comment</code> 那一行尤其不能当判据：它随评论条数线性变化。评论分页做出来之后，服务端还多吐了 <code>id=&quot;cmt-pager&quot;</code> 与 <code>data-per=&quot;8&quot;</code>（每页条数），而 <code>&lt;nav class=&quot;cmt-pager&quot;&gt;</code> 只在超过一页时才出现——所以「有没有分页容器」查得到，「有没有分页控件」得看条数。</p>
 <p><code>lightbox</code> 是 0，这点很重要：灯箱的遮罩、按钮、关闭逻辑全部由 JS 生成，服务端一点都不吐。这样做的理由是<strong>不用灯箱的人不该付这份字节</strong>（约 3 KB 的 HTML + 1 KB 的 CSS）。代价是关掉 JS 之后点图片没有任何反应——图片还是那张图，只是不放大。</p>
-<h2 id="五-js-到底负责哪四件"><a class="h-anchor" href="#五-js-到底负责哪四件">#</a>五、JS 到底负责哪四件</h2>
-<div class="table-wrap"><table><thead><tr><th>功能</th><th>关掉 JS 之后</th><th>为什么放在客户端</th></tr></thead><tbody><tr><td>侧栏折叠</td><td>一直展开</td><td>需要响应视口变化；CSS 关不掉 <code>&lt;details&gt;</code></td></tr><tr><td>图片灯箱</td><td>点图无反应</td><td>只有一部分人要；不给所有人付字节</td></tr><tr><td>主题切换</td><td>停在服务端给的默认主题</td><td>偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存）</td></tr><tr><td>搜索</td><td>输入框在，回车无效</td><td>结果要实时打接口</td></tr></tbody></table></div>
-<p>四件事的共同点：<strong>它们都是「交互」，不是「内容」。</strong> 交互失效时，内容仍然完整。</p>
+<h2 id="五-js-到底负责哪几件"><a class="h-anchor" href="#五-js-到底负责哪几件">#</a>五、JS 到底负责哪几件</h2>
+<div class="table-wrap"><table><thead><tr><th>功能</th><th>关掉 JS 之后</th><th>为什么放在客户端</th></tr></thead><tbody><tr><td>侧栏折叠</td><td>一直展开</td><td>需要响应视口变化；CSS 关不掉 <code>&lt;details&gt;</code></td></tr><tr><td>图片灯箱</td><td>点图无反应</td><td>只有一部分人要；不给所有人付字节</td></tr><tr><td>主题切换</td><td>停在服务端给的默认主题</td><td>偏好存在 localStorage；服务端不按 cookie 出页面（会破坏共享缓存）</td></tr><tr><td>即时搜索</td><td>输入时不筛，回车走 <code>GET /?q=</code></td><td>边打边筛必须实时打接口；表单只是兜底路径</td></tr><tr><td>评论翻页</td><td><code>?cpage=N</code> 整页导航</td><td>首屏之外本来就要多一页数据，链接比脚本便宜</td></tr></tbody></table></div>
+<p>共同点：<strong>它们都是「交互」，不是「内容」。</strong> 交互失效时，内容仍然完整——搜索失效你还能翻归档，评论翻页失效你还能看第一页。</p>
 <p>反过来说，有一条线必须守住：<strong>任何「内容」都不许只在 JS 里生成。</strong> 首页横幅是这条线上最典型的案例——列表非空时，<code>index.html</code> 的 <code>load()</code> 不会执行（服务端已经把列表塞进去了），所以横幅必须在服务端注入。这一点踩过：一度以为客户端填充会跑，结果首页横幅在部分入口下是空的。</p>
 <p>判断方法很简单：<strong>对每个「看起来像组件」的块，问一句「关掉 JS 它还在不在」。</strong> 不在，就得决定它算内容还是交互。</p>
 <h3 id="主题为什么不能进-cookie"><a class="h-anchor" href="#主题为什么不能进-cookie">#</a>主题为什么不能进 cookie</h3>
@@ -4221,17 +4459,35 @@ for (const jsEnabled of [false, true]) {
 <p>这是「为了一个视觉偏好，牺牲整站缓存资格」的典型取舍，答案是不换。</p>
 <h2 id="六-这套结构是怎么保证不腐化的"><a class="h-anchor" href="#六-这套结构是怎么保证不腐化的">#</a>六、这套结构是怎么保证不腐化的</h2>
 <p>「SSR 全量」不是一次性决定，是一次次改动里守住的。守的方式是断言，而不是自觉。</p>
-<div class="table-wrap"><table><thead><tr><th>断言</th><th>守什么</th></tr></thead><tbody><tr><td>静态页的 <code>&lt;!--THEMEBOOT--&gt;</code> 都被替换</td><td>主题注入没漏页</td></tr><tr><td>首页列表在 SSR 里就有（不被客户端覆盖）</td><td>横幅/卡片不依赖 <code>load()</code></td></tr><tr><td>文章页目录条目数 = 正文 h2/h3 数</td><td>目录不是 JS 生的</td></tr><tr><td>评论 SSR 首屏有条目</td><td>评论区不是空壳</td></tr><tr><td><code>@media print</code> 段数量</td><td>打印样式没被折叠逻辑污染</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>断言</th><th>守什么</th></tr></thead><tbody><tr><td>静态页的 <code>&lt;!--THEMEBOOT--&gt;</code> 都被替换</td><td>主题注入没漏页</td></tr><tr><td>首页列表在 SSR 里就有（不被客户端覆盖）</td><td>横幅/卡片不依赖 <code>load()</code></td></tr><tr><td>文章页目录条目数 = 正文 h2/h3 数</td><td>目录不是 JS 生的</td></tr><tr><td>评论 SSR 首屏有条目</td><td>评论区不是空壳</td></tr><tr><td>评论每页条数（服务端 / 客户端）</td><td>两处切片口径一致，重绘不会把整本铺开</td></tr><tr><td><code>@media print</code> 段数量</td><td>打印样式没被折叠逻辑污染</td></tr></tbody></table></div>
 <p>第三条最容易腐化：目录如果是 JS 扫标题生成的，h2 改了目录不会跟着变；SSR 生成的话，两者天然同源。断言的做法是数两份——正文里的标题数、目录里的链接数——必须相等。</p>
 <p>还有一条隐含约束：<strong>服务端吐的 HTML 里不许有「等 JS 来填」的空容器。</strong> 一旦有了，它就会在某次改动里变成永久空容器，而你的浏览器开着 JS 永远看不到。</p>
-<h2 id="七-没做到的"><a class="h-anchor" href="#七-没做到的">#</a>七、没做到的</h2>
-<p>三件事说清楚：</p>
-<p><strong>评论首屏之后的翻页仍然要 JS。</strong> 第一条 20 条是 SSR 的，点「加载更多」走接口。</p>
-<p><strong>搜索没有无 JS 的降级。</strong> 表单 <code>action</code> 没指向服务端搜索页，关掉 JS 之后回车没反应。补法是加一个 <code>GET /search?q=</code> 的服务端结果页——做了 SSR 成本很低，我还没做，因为它会多一个需要维护的页面。</p>
-<p><strong>主题切换在无 JS 时只能拿到默认主题。</strong> 这是刻意的取舍（见第五节），不是遗漏。</p>
+<h2 id="七-后来补上的两件"><a class="h-anchor" href="#七-后来补上的两件">#</a>七、后来补上的两件</h2>
+<p>上一版这一节写着三件「没做到」。其中两件现在做完了，第三件是刻意的取舍。</p>
+<h3 id="评论翻页"><a class="h-anchor" href="#评论翻页">#</a>评论翻页</h3>
+<p>原来首屏把全部评论一次吐出来，一条都不留。评论少的时候看不出问题，评论多了就是「第 9 条以后要滚很久」，而「加载更多」这个按钮其实从来没有实现过——客户端只有一个「展开全文」（长评论折叠），两者名字很像，功能完全不同。</p>
+<p>现在服务端按<strong>根评论</strong>分页，每页 8 条：</p>
+<div class="table-wrap"><table><thead><tr><th>请求</th><th>顶层评论</th><th>页码</th><th>上一页</th><th>下一页</th></tr></thead><tbody><tr><td><code>/p/xxx</code></td><td>8</td><td>第 1 / 2 页</td><td>禁用态</td><td><code>?cpage=2#comments</code></td></tr><tr><td><code>?cpage=2</code></td><td>5</td><td>第 2 / 2 页</td><td><code>?cpage=1#comments</code></td><td>禁用态</td></tr><tr><td><code>?cpage=99</code></td><td>5</td><td>第 2 / 2 页</td><td>同上</td><td>禁用态</td></tr></tbody></table></div>
+<p>四个设计点，每个都有代价考虑：</p>
+<p><strong>只切根评论，回复跟着父走。</strong> 一条根评论带十个回复，按总条数切会把它拦腰截断——第一页最后一条是「回复」，父评论在上一页。按根分页时，8 条根评论加它们的全部回复算一页。</p>
+<p><strong>链接是真 <code>&lt;a href&gt;</code>。</strong> 无 JS 点「下一页」就是整页导航到 <code>?cpage=2#comments</code>，落在评论区顶部。不需要 <code>onclick</code>，也不需要 history API。</p>
+<p><strong>页码越界夹到末页，不 404。</strong> <code>?cpage=99</code> 渲染第 2 页（200），而不是错误页——分页参数是用户能随手改的东西，把它当攻击面去 404 只会让爬虫和读者都撞墙。</p>
+<p><strong>客户端重拉之后按同一页切。</strong> 发完评论会重新请求 <code>/api/comments</code>，如果那一处不切片，整本评论会一次性铺开、分页控件消失。两边各有一个 <code>CMT_PER = 8</code>，一条等值断言锁着（客户端 5 条、服务端 8 条会被判红）。</p>
+<p>发完评论还有一个细节：<strong>跳到末页</strong>。新评论永远在最后，停在原来的页面上，作者会以为发丢了。</p>
+<h3 id="搜索"><a class="h-anchor" href="#搜索">#</a>搜索</h3>
+<p>原来那个搜索框根本不是表单——一个裸 <code>&lt;input&gt;</code>，回车没有任何默认行为。唯一能出结果的是客户端那只 320ms 防抖的接口，所以脚本被拦时，读者敲完字，唯一的变化是光标闪了两下。</p>
+<p>现在它是 <code>&lt;form action=&quot;/&quot; method=&quot;get&quot; role=&quot;search&quot;&gt;</code>，服务端 <code>/?q=</code> 直接出结果：</p>
+<div class="table-wrap"><table><thead><tr><th>项</th><th>改前</th><th>改后</th></tr></thead><tbody><tr><td>无 JS 回车</td><td>无反应</td><td><code>GET /?q=dns</code></td></tr><tr><td>结果列表</td><td>骨架屏</td><td>3 张卡片（本机库实测）</td></tr><tr><td>页面标题</td><td>「写字的地方」</td><td>「搜索：dns · Exia Blog」</td></tr><tr><td>H1</td><td>「写字的地方」</td><td>「搜索：dns」</td></tr><tr><td>输入框</td><td>空</td><td>回填 <code>dns</code></td></tr><tr><td>有 JS 回车</td><td>走接口，地址栏不变</td><td>走接口，地址栏也换成 <code>?q=dns</code></td></tr></tbody></table></div>
+<p>真正的障碍不是模板，是 <code>listParams()</code> 里一句 <code>if (url.searchParams.get(&#39;q&#39;)) return null</code>：搜索页被整个踢给客户端，服务端连列表都不渲染。删掉这一句，搜索页和标签页、栏目页走同一条 <code>listPosts()</code>，结果、分页、空态全都免费拿到。</p>
+<p>翻页链接也带住了搜索词：<code>/?q=dns&amp;page=2</code>，不是 <code>/?q=dns?page=2</code>——拼接点只有 <code>pagerHtml()</code> 一处。</p>
+<p>两个 SEO 约束没动：<code>?q=</code> 仍然 <code>noindex,follow</code>，canonical 指向 <code>/</code>。搜索词是任意字符串，进索引等于给爬虫开一个无限页面生成器；但结果里的文章链接值得被发现，所以保留 follow。</p>
+<p><code>?cpage=</code> 与 <code>?q=</code> 都带 query，按站里既有规则不进边缘缓存（<code>no-store</code>）。翻页和搜索每次回源——访问量本来就低，换「发布后列表还是旧的」这种 bug 不值。</p>
+<h3 id="剩下的取舍"><a class="h-anchor" href="#剩下的取舍">#</a>剩下的取舍</h3>
+<p>主题切换在无 JS 时只能拿到默认主题。这一条不改，理由见第五节：为了一个视觉偏好牺牲整站缓存资格不值得。</p>
+<p>灯箱也没做降级。图片还是那张图，只是点不开——把 <code>&lt;a href&gt;</code> 指向原图会让所有人多一次点击跳转，而放大这件事本来就是增强。</p>
 <h2 id="怎么自己验一遍"><a class="h-anchor" href="#怎么自己验一遍">#</a>怎么自己验一遍</h2>
-<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>怎么做</th><th>期望</th></tr></thead><tbody><tr><td>关 JS 后内容还在</td><td>DevTools → Settings → Debugger → Disable JavaScript，刷新</td><td>正文 / 目录 / 评论都在</td></tr><tr><td>页面高度差</td><td>用第一节那段脚本，1440 视口跑两遍</td><td>首页与归档差 0，文章页差 &lt; 100px</td></tr><tr><td>折叠的降级方向</td><td>390 视口 + 禁用 JS，读 <code>details</code> 的 <code>open</code></td><td><code>true</code>（展开），不是 <code>false</code></td></tr><tr><td>灯箱确实是 JS 建的</td><td><code>curl</code> 页面后 <code>grep -c lightbox</code></td><td>0</td></tr><tr><td>目录不是 JS 生的</td><td><code>curl</code> 页面后数 <code>class=&quot;toc&quot;</code> 里的 <code>&lt;a&gt;</code>，与正文标题数对比</td><td>相等</td></tr><tr><td>首页横幅在 SSR 里</td><td><code>curl</code> 首页后 <code>grep -c &#39;class=&quot;hero&quot;&#39;</code></td><td>≥ 1</td></tr><tr><td>主题注入没漏页</td><td><code>curl</code> 任意页后 <code>grep -c &#39;&lt;!--THEMEBOOT--&gt;&#39;</code></td><td>0（占位都被替换了）</td></tr></tbody></table></div>', cover_body = '',
-                 summary = '用 `setJavaScriptEnabled(false)` 各跑一遍：1440 下首页与归档页面高度差 0，文章页差 85px（评论区多一条提示）。390 下差 651px，但那是侧栏折叠退回展开态——内容一个字不少，降级方向选对了。文章页 SSR HTML 里目录 52 处、右栏、评论 20 处全在，灯箱 0 处（JS 建）。附「任何内容都不许只在 JS 里生成」的五条断言，以及三处明说没做到的。', category = 'site',
+<div class="table-wrap"><table><thead><tr><th>要验的事</th><th>怎么做</th><th>期望</th></tr></thead><tbody><tr><td>关 JS 后内容还在</td><td>DevTools → Settings → Debugger → Disable JavaScript，刷新</td><td>正文 / 目录 / 评论都在</td></tr><tr><td>页面高度差</td><td>用第一节那段脚本，1440 视口跑两遍</td><td>首页与归档差 0，文章页差 &lt; 100px</td></tr><tr><td>折叠的降级方向</td><td>390 视口 + 禁用 JS，读 <code>details</code> 的 <code>open</code></td><td><code>true</code>（展开），不是 <code>false</code></td></tr><tr><td>灯箱确实是 JS 建的</td><td><code>curl</code> 页面后 <code>grep -c lightbox</code></td><td>0</td></tr><tr><td>目录不是 JS 生的</td><td><code>curl</code> 页面后数 <code>class=&quot;toc&quot;</code> 里的 <code>&lt;a&gt;</code>，与正文标题数对比</td><td>相等</td></tr><tr><td>首页横幅在 SSR 里</td><td><code>curl</code> 首页后 <code>grep -c &#39;class=&quot;hero&quot;&#39;</code></td><td>≥ 1</td></tr><tr><td>主题注入没漏页</td><td><code>curl</code> 任意页后 <code>grep -c &#39;&lt;!--THEMEBOOT--&gt;&#39;</code></td><td>0（占位都被替换了）</td></tr><tr><td>无 JS 能用搜索</td><td>禁用 JS，在首页输入框敲词回车</td><td>地址栏变 <code>/?q=词</code>，列表被筛过</td></tr><tr><td>无 JS 能翻评论</td><td>禁用 JS，文章页点「下一页」</td><td>整页导航到 <code>?cpage=2#comments</code>，页码变 2 页</td></tr></tbody></table></div>', cover_body = '',
+                 summary = '用 `setJavaScriptEnabled(false)` 各跑一遍：1440 下首页与归档页面高度差 0，文章页差 85px。390 下差 651px，但那是侧栏折叠退回展开态 —— 内容一个字不少，降级方向选对了。文章页 SSR 里目录 52 处、右栏、评论全在，灯箱 0 处。补上的两件：评论按根评论分页（`?cpage=N` 真链接，回复不跨页），搜索走 `GET /?q=` 服务端结果页（`listParams` 里那句 `return null` 才是真正的拦路虎）。', category = 'site',
                  published_at = '2027-03-20 01:00:00', updated_at = datetime('now')
   WHERE slug = 'nojs-degradation';
 

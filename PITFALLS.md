@@ -1427,6 +1427,17 @@
 
 ---
 
+## P-135 内联脚本里的模板字符串会被当成「已经渲染」的证据
+
+- **现象**：评论分页做完，`curl /p/<slug> | grep '<nav class="cmt-pager"'` 有命中，据此认为「线上分页控件出来了」。实际那篇文章只有 3 条根评论（单页，控件应为空），`<div id="cmt-pager"></div>` 确实是空的。命中的是页面末尾 `<script type="module">` 里 `cmtPagerHtml()` 返回的那个模板字符串。
+- **根因**：SSR 页面把客户端脚本原文一起吐出来，脚本里的 HTML 字面量与真实渲染结果在文本层面无法区分。`grep -c`、`includes`、正则计数全都只回答「这份 HTML 里有没有这串字符」——而「有这串字符」既可能是渲染结果，也可能是将来要渲染的源码。
+- **复现**：`curl -s <page> | grep -c '<nav class="cmt-pager"'` → 1（该文章有 0 个分页控件）；再取 `indexOf('<div id="cmt-pager">')` 后面 60 字符 → `<div id="cmt-pager"></div>`，中间是空的。
+- **断言**：判据限定容器。`const i = html.indexOf('id="cmt-pager"'); const seg = html.slice(i, html.indexOf('</div>', i)); assert.ok(seg.includes('<nav'))`；更稳的是直接上 DOM（`page.$('#cmt-pager nav')`）。凡是要判「某个元素有没有被渲染」，先找它的容器，再看容器内部，不看全文。
+- **边界**：① 与 P-133 的「判据弱一档」同源，但诱因不同：那里是匹配写松了，这里是**样本里混进了源码**。② `grep -c` 数类名 / `id` / `aria` 引用本来就会虚高（见 65 篇那张关键词表），内联脚本让虚高多一个数量级。③ 反向也成立：脚本里有、页面没渲染 → 误判「已实现」；页面渲染了、脚本被 CSP 拦 → 误判「能用」。④ 唯一稳的判据是渲染后的 DOM，其次是「限定容器的字符串」。
+- **出处**：`public/post.html` 的 `cmtPagerHtml()`、`src/index.js` 的 `renderComments()`、`scripts/test-nojs-fallback.mjs`。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：
