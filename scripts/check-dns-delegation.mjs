@@ -10,6 +10,11 @@
  *   ③ 委派 NS 一台都不答 SOA → 1 lame delegation（委派指向死 NS）
  *   ④ 权威答得出来但递归全挂 + delegationSigned=true → 4 DNSSEC 验证失败
  *   ⑤ 其余                   → 5 无法判定（本机 53 被拦 / 上游缓存）
+ *   ⑥ 四家公共解析器多数取不到 A → 6 分线路不可达（本机能答、用户拿不到）
+ *
+ * 为什么要有 ⑥：本机探针只代表**一条线路**。2026-11-29 实测 ns2/ns3 对本机能答
+ * SOA 也能答 A，而 Google / 阿里 / 腾讯 / DoH 全 SERVFAIL —— 工具对着一个
+ * 国内用户全部打不开的域名报了「委派正常」。权威应答 ≠ 公众能解析。
  *
  * 用法：
  *   node scripts/check-dns-delegation.mjs            # 域名取 wrangler.jsonc 的 SITE_ORIGIN
@@ -40,13 +45,30 @@ export function verdict(p) {
   if (recursiveAllFail && answered.length && p.delegationSigned) {
     return { code: 4, why: '权威能答但递归全 SERVFAIL 且 DNSSEC 已签名：DS/DNSKEY 不匹配或 RRSIG 过期' };
   }
+  /* 四家公共解析器能不能真取到 A —— 用户视角。
+     放在 ④ 之后、⑤ 之前：DNSSEC 失败时公共解析器也会 SERVFAIL，那是 ④ 的原因；
+     而 ⑤「权威能答、递归失败」太宽，会把「分线路不可达」也吞进去（2026-11-29 就是），
+     ⑥ 比 ⑤ 具体，所以先判。 */
+  const rs = p.resolvers || [];
+  const rsOk = rs.filter((r) => r.status === 0 && r.count > 0);
+  if (rs.length && rsOk.length / rs.length < 0.75) {
+    const dead = rs
+      .filter((r) => !(r.status === 0 && r.count > 0))
+      .map((r) => `${r.label}=${r.status === 0 ? '空答案' : r.status === 2 ? 'SERVFAIL' : r.status === -1 ? '超时' : r.status}`);
+    return {
+      code: 6,
+      why: `${rs.length} 家公共解析器只有 ${rsOk.length} 家取到 A（${dead.join(' ')}）：分线路不可达，本机探针只代表一条线路`,
+    };
+  }
+
   if (recursiveAllFail && answered.length) {
     return { code: 5, why: '权威应答正常、递归失败：不是委派问题，查上游解析器或 53 出口' };
   }
   if (probes.length && answered.length === 0) {
     return { code: 5, why: '本机无法确认 NS 是否应答（UDP 53 可能被拦）' };
   }
-  return { code: 0, why: `委派正常（${answered.length}/${probes.length || '?'} 台 NS 应答，递归 NOERROR）` };
+
+  return { code: 0, why: `委派正常（${answered.length}/${probes.length || '?'} 台 NS 应答；${rs.length ? `${rsOk.length}/${rs.length} 家公共解析器取到 A` : '未查公共解析器'}）` };
 }
 
 /* ---------- 取数 ---------- */
@@ -91,6 +113,29 @@ async function doh(name, type) {
   return out;
 }
 
+/* 四家公共解析器查同一条 A 记录 —— 这是「用户视角」，与上面的本机探针互补。
+   alidns / dnspod 的 JSON 结构与 Google 一致（Status + Answer[]），Question
+   有的是对象不是数组，这里不碰它。 */
+async function publicResolvers(domain) {
+  const out = [];
+  for (const [label, url] of [
+    ['cloudflare', `https://cloudflare-dns.com/dns-query?name=${domain}&type=A`],
+    ['google', `https://dns.google/resolve?name=${domain}&type=A`],
+    ['alidns', `https://dns.alidns.com/resolve?name=${domain}&type=A`],
+    ['dnspod', `https://doh.pub/dns-query?name=${domain}&type=A`],
+  ]) {
+    try {
+      const r = await fetch(url, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(12000) });
+      const j = await r.json();
+      const count = (j.Answer || []).filter((x) => x.type === 1).length;
+      out.push({ label, status: j.Status, count });
+    } catch (e) {
+      out.push({ label, status: -1, count: 0, err: e.code || e.message });
+    }
+  }
+  return out;
+}
+
 async function soaFrom(nsIp, domain) {
   const r = new dns.Resolver({ timeout: 4000, tries: 1 });
   r.setServers([nsIp]);
@@ -125,6 +170,41 @@ function selftest() {
     ['健康', {
       rdapOk: true, statuses: [], delegationSigned: false, recursive: [0, 0],
       nsProbes: [{ soa: true }, { soa: true }],
+      resolvers: [
+        { label: 'cloudflare', status: 0, count: 2 }, { label: 'google', status: 0, count: 2 },
+        { label: 'alidns', status: 0, count: 2 }, { label: 'dnspod', status: 0, count: 2 },
+      ],
+    }, 0],
+    /* 2026-11-29 的真实形态：委派指向的 NS 对本机能答 SOA 也能答 A，
+       本机那家递归还回 NOERROR，但 Google / 阿里 / 腾讯全 SERVFAIL。
+       没有这一条，工具的结论就是「委派正常」—— 而国内用户全部打不开。 */
+    ['分线路不可达（本机能答、公众全挂）', {
+      rdapOk: true, statuses: [], delegationSigned: false, recursive: [0, 2],
+      nsProbes: [{ soa: true }, { soa: true }, { soa: true }],
+      resolvers: [
+        { label: 'cloudflare', status: 0, count: 2 }, { label: 'google', status: 2, count: 0 },
+        { label: 'alidns', status: 2, count: 0 }, { label: 'dnspod', status: 2, count: 0 },
+      ],
+    }, 6],
+    /* NOERROR 但答案空（NODATA）：status 是 0，可是取不到 A —— 用户照样打不开。
+       没有这一条，「只看 status 不看 count」的实现会让它判成健康，而这正是
+       「判据只等价于更弱的东西」那种假绿。 */
+    ['NOERROR 但空答案（NODATA）', {
+      rdapOk: true, statuses: [], delegationSigned: false, recursive: [0, 0],
+      nsProbes: [{ soa: true }, { soa: true }],
+      resolvers: [
+        { label: 'cloudflare', status: 0, count: 0 }, { label: 'google', status: 0, count: 0 },
+        { label: 'alidns', status: 0, count: 0 }, { label: 'dnspod', status: 0, count: 0 },
+      ],
+    }, 6],
+    /* 四家里三家能解析（1 家挂）仍算健康：单一解析器故障不该判成域名故障 */
+    ['四家里一家挂（不低于 75%）', {
+      rdapOk: true, statuses: [], delegationSigned: false, recursive: [0, 2],
+      nsProbes: [{ soa: true }, { soa: true }],
+      resolvers: [
+        { label: 'cloudflare', status: 0, count: 2 }, { label: 'google', status: 0, count: 2 },
+        { label: 'alidns', status: 0, count: 2 }, { label: 'dnspod', status: 2, count: 0 },
+      ],
     }, 0],
   ];
   let bad = 0;
@@ -193,7 +273,10 @@ for (const ns of info.ns) {
   console.log(`  探测 ${ns}  → ${a[0]}  53 端口 SOA：${soa === true ? '应答' : soa === false ? '不答' : '未知'}`);
 }
 
-const v = verdict({ rdapOk: true, statuses: info.statuses, delegationSigned: info.delegationSigned, recursive: rec, nsProbes });
+const resolvers = await publicResolvers(domain);
+console.log(`  公共解析器 A      ${resolvers.map((r) => `${r.label}=${r.status === 0 ? `${r.count} 条` : r.status === 2 ? 'SERVFAIL' : r.status === -1 ? '超时' : r.status}`).join('  ')}`);
+
+const v = verdict({ rdapOk: true, statuses: info.statuses, delegationSigned: info.delegationSigned, recursive: rec, nsProbes, resolvers });
 if (v.code === 1) {
   // 事故当天最误导的一幕：浏览器能打开、curl 也能打开，因为某些解析器还压着改委派前的缓存。
   const alive = recDoh.filter((x) => x.status === 0).map((x) => x.label);

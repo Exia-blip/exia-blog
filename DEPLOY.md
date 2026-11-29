@@ -13,7 +13,10 @@ srcset / alt 等全部管线。这是图片管线回归的最后一道闸——�
 ### 改了样式之后（2026-11-29 起）
 ```bash
 npm run build:sri     # 内部先 build:css 生成产物，再重算哈希与 SRI
-# 然后重启 dev server —— 旧进程吐旧 ?v=，浏览器按 integrity 拦掉新 CSS
+# 重启 dev 之前先清本地 Cache API：caches.default 落盘在 .wrangler/state/v3/cache，
+# 跨进程重启保留，旧 HTML 会带着旧 integrity 一直吐（P-131）
+rm -rf .wrangler/state/v3/cache .wrangler/tmp
+# 然后重启 dev server
 ```
 - **源是 `src/style.css`**（带注释，人读的），**产物是 `public/style.css`**（剥注释，
   页面引用、SRI 取样、预算计量的都是它）。改了源不跑构建 = 浏览器里没变化。
@@ -21,6 +24,8 @@ npm run build:sri     # 内部先 build:css 生成产物，再重算哈希与 SR
   不要当选择器写错查 —— `test-css-build` 会直接说「不同步，跑 npm run build:css」。
 - 预算 `mainGzip: 26000`（产物口径，实测 22593）。源文件不设闸：注释多花的是仓库体积，
   不是用户流量。
+- **验证环境干净的三秒判据**：裸 `/` 与带 `?cb=x` 的 `/` 给出的 `style.css?v=` 必须相同，
+  且等于 `src/assets.gen.js` 里那个值。三条不齐 = 缓存没清，先把环境弄干净再看断言。
 
 ## 2. 浏览器交互检查（独立 · CI 跑）
 ```bash
