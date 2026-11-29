@@ -89,10 +89,15 @@ console.log('\n[2] 可访问性');
   });
   check(ring.style !== 'none' && parseFloat(ring.width) >= 2, `焦点环可见（${ring.width} ${ring.style}）`);
 
-  // 评论表单每个字段都有可读名称
+  // 评论表单每个**可见**字段都有可读名称。
+  // Turnstile 会往 #cmt-form 里插一条 type=hidden 的 cf-turnstile-response，
+  // 它没有 label 也不需要——隐藏字段不进入 tab 序，屏幕阅读器不朗读。
+  // 2026-11-30 线上这条假红过一次：4 个真字段都有 label，红的只是那第 5 条隐藏输入。
+  // 只过滤 name=hp 不够；必须按 type=hidden 过滤，同时留住「真字段非空」这条下限，
+  // 否则哪天表单被删空，空集 every 会让判据假绿。
   const fields = await page.evaluate(() => {
     const list = [...document.querySelectorAll('#cmt-form input, #cmt-form textarea')]
-      .filter((el) => el.name !== 'hp')
+      .filter((el) => el.name !== 'hp' && el.type !== 'hidden')
       .map((el) => {
         const lab = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
         const aria = el.getAttribute('aria-label');
@@ -101,7 +106,8 @@ console.log('\n[2] 可访问性');
     return list;
   });
   const unnamed = fields.filter((f) => !f.label);
-  check(unnamed.length === 0, `${fields.length} 个字段都有 <label>（缺 ${unnamed.length}）`);
+  check(fields.length > 0 && unnamed.length === 0,
+    `${fields.length} 个可见字段都有 <label>（缺 ${unnamed.length}）`);
   await page.close();
 }
 

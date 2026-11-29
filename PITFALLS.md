@@ -1460,6 +1460,17 @@
 
 ---
 
+## P-138 多项资源的判据只验「原来那一个」，以及第三方注入字段把 a11y 判红
+
+- **现象**：2026-11-30 全站复扫，线上四件套 155 条全绿，但 `verify:a11y` 红一条「5 个字段都有 label（缺 1）」。实测评论表单 4 个真字段全有 `<label>`，缺的是 Turnstile 自动插进 `#cmt-form` 的 `type=hidden` `cf-turnstile-response`。同时 `check-live` 的 SRI 段只挑 `style.css` 做字节复算、只挑它验 crossorigin 与缓存头，`stamped()` 只认 `style.css` + `boot.js`：默认主题 CSS 直出后，`integrity` 写错、漏版本号、加了 crossorigin 都会被判绿。`stamped()` 补上默认主题 CSS 后线上立刻暴露真 bug：首页/归档/文章页都直出 `tcss-default`，唯独手搓的 `seriesShell()` 没有——系列页首帧退回纸韵。
+- **根因**：两条都是「判据的输入集合小于真实集合」。① 表单选择器抓 `#cmt-form input` 会连第三方隐藏字段一起收进来，而隐藏字段不进 tab 序、屏幕阅读器不朗读，本来就不该要求 label；原来的过滤只挡 `name=hp`。② 默认换独立皮肤后 HTML 里直出 stylesheet 从一条变两条，而 2026-11-30 只补了 103 preload 的集合对账，SRI 那一组仍是「挑文件名」写法。
+- **复现**：线上跑 `node scripts/verify-a11y-perf.mjs` → 13 通过 / 1 失败；DOM 里 5 个 input 的 `lab` 依次 `true,true,true,true,false`（最后一条是 Turnstile 隐藏域）。注入：把主题 CSS 的 `?v=` 去掉，`stampBad` 从 0 变 1、旧判据仍绿；戳坏 `integrity` 同理。
+- **断言**：① `verify-a11y-perf` 过滤 `el.type !== 'hidden'`，并加 `fields.length > 0` 下限防「表单空了就恒真」；注入证明真缺 label 仍红。② `check-live` 的 SRI 段新增「所有直出 stylesheet」集合：逐条验 `?v=` + `integrity`、无 crossorigin、按线上字节复算 sha384、immutable + 一年强缓存；`stamped()` 追加「默认主题 CSS 直出时其标签必须原样在页面里」（从 `wrangler.jsonc` 派生，paper 时为空跳过）。注入验证：戳坏主题 CSS 版本号 → 新判据红，旧判据保持绿。③ `seriesShell()` 在 `themeBoot()` 后补 `${themeCssTag(site.theme)}`；`test-seo-series.mjs` 加静态锁（去掉直出即红，旧的「过了 stampAssets」那条仍绿）。
+- **边界**：① 第三方脚本会往你的容器里插 DOM，a11y / 表单 / 计数类判据必须按「用户实际能感知的字段」过滤，不能按标签名全收；但过滤后要留下空集下限。② 新增同类资源时，把旧判据一条条问过去：「它验的是集合还是第一个？」——本次 SRI 组是 P-137 边界⑤ 的漏网之鱼，preload 补了、字节没补。③ 页面可见字段数与隐藏字段数要分开报，否则「缺 1」这类提示会误导排障方向。④ 手搓的 head 壳（`seriesShell` / 404 / 静态模板）是直出资源最容易漏的出口；只验「过了 stampAssets」验的是加工流程，不是「该有的 link 在不在」。⑤ 线上断言收紧后变红，先分清是「判据错」还是「真 bug 第一次被抓到」——这次两条系列页红属于后者，不该回退判据。
+- **出处**：`scripts/verify-a11y-perf.mjs`、`scripts/check-live.mjs`（SRI 段 / `stamped()`）、`src/index.js`（`seriesShell`）、`scripts/test-seo-series.mjs`、`src/settings.js`（`themeCssTag`）、`wrangler.jsonc`（`SITE_THEME`）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

@@ -775,6 +775,7 @@ ${rssAlternate(origin)}
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(ogImage)}">
 ${themeBoot(site)}
+${themeCssTag(site.theme)}
 <link rel="stylesheet" href="/style.css">
 <script src="/boot.js" defer></script>
 ${ld ? ldJson(ld) : ''}

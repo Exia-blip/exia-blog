@@ -401,8 +401,12 @@ console.log(`\n${ORIGIN}\n`);
  * 这页以前 OG/Twitter 整块缺失、CSS/JS 裸引用、还带一段内联 style。 */
 {
   const idx = await page('/series');
+  /* 默认主题直出后，系列页也有 ${DEFAULT_THEME}.css 这条 link。
+     只验 style.css + boot.js 时，主题 CSS 漏戳版本号的假绿没人抓。 */
   const stamped = (b) =>
-    /href="\/style\.css\?v=[^"]+"/.test(b) && /src="\/boot\.js\?v=[^"]+"/.test(b);
+    /href="\/style\.css\?v=[^"]+"/.test(b) &&
+    /src="\/boot\.js\?v=[^"]+"/.test(b) &&
+    (themeCssTag(DEFAULT_THEME) === '' || b.includes(themeCssTag(DEFAULT_THEME)));
 
   ok('系列页有 OG 标题与站点名',
     /<meta property="og:title" content="[^"]+"/.test(idx.body) &&
@@ -468,6 +472,36 @@ console.log(`\n${ORIGIN}\n`);
   // 不带 v 的请求不该被当成 immutable（否则改了样式永远刷不出来）
   const plain = await fetch(ORIGIN + '/style.css');
   ok('无 v 的 CSS 不给 immutable', !/immutable/.test(plain.headers.get('cache-control') || ''), plain.headers.get('cache-control') || '');
+
+  /* 默认主题换成独立皮肤后，HTML 里直出的 stylesheet 从 1 条变 2 条。
+     上面那一组只挑 style.css 复算字节：主题 CSS 的 integrity 写错时浏览器会整张拒收、
+     首帧退回裸 :root，而体检全绿。2026-11-30 的 preload 对账补的是地址，
+     这里补的是字节 —— 所有直出 stylesheet 走同一套，不按文件名挑。 */
+  const sheets = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/gi)]
+    .map((m) => m[0])
+    .map((tag) => ({ tag, href: (tag.match(/href="([^"]+)"/) || [])[1] || '' }));
+  const stampBad = sheets.filter((s) =>
+    !/\?v=[0-9a-f]{10}["']/.test(s.tag) || !/integrity="sha384-[A-Za-z0-9+/=]+"/.test(s.tag));
+  ok('所有直出样式表都带内容哈希 + integrity',
+    sheets.length > 0 && stampBad.length === 0,
+    stampBad.map((s) => s.href).join(', ') || `${sheets.length} 条`);
+  const corsBad = sheets.filter((s) => /crossorigin/i.test(s.tag));
+  ok('所有直出样式表都不加 crossorigin', corsBad.length === 0, corsBad.map((s) => s.href).join(', '));
+
+  const badDigest = [];
+  const badCache = [];
+  for (const s of sheets) {
+    const want = (s.tag.match(/integrity="(sha384-[^"]+)"/) || [])[1];
+    if (!want || !s.href.includes('?v=')) continue;
+    const r = await fetch(ORIGIN + s.href);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const got = 'sha384-' + createHash('sha384').update(buf).digest('base64');
+    if (got !== want) badDigest.push(`${s.href}: HTML=${want.slice(0, 16)}… 实际=${got.slice(0, 16)}…`);
+    const cc = r.headers.get('cache-control') || '';
+    if (!/immutable/.test(cc) || !/max-age=31536000/.test(cc)) badCache.push(`${s.href}: ${cc}`);
+  }
+  ok('所有直出样式表的 integrity 与线上字节一致', badDigest.length === 0, badDigest.join(' | '));
+  ok('所有带 v 的样式表 immutable + 一年强缓存', badCache.length === 0, badCache.join(' | '));
 }
 
 /* ---------- 103 Early Hints：preload 必须与 HTML 同址 ----------

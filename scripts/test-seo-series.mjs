@@ -134,6 +134,15 @@ t('所有系列壳入口都过 stampAssets，资源带部署版本戳', () => {
   assert.equal(stampCalls, shellCalls, '每一处 seriesShell 都必须包在 stampAssets 里');
 });
 
+t('系列壳直出默认主题 CSS（与首页/文章页同口径）', () => {
+  /* 2026-11-30 线上抓到的真不一致：首页、归档、文章页都直出 tcss-default，
+     唯独手搓的 seriesShell 没有 —— 默认主题不再内联时，系列页首帧退回纸韵、
+     等脚本跑起来才换皮。上一轮只验「过了 stampAssets」这个结构约束，
+     去掉直出照样绿；这条盯的是直出本身。 */
+  assert.match(shell, /\$\{themeCssTag\(site\.theme\)\}/,
+    'seriesShell 必须在 themeBoot 之后直出 themeCssTag(site.theme)');
+});
+
 t('404 有 skip-link 且指向可用的 #main', () => {
   const notFound = src.match(/async function notFoundPage\([\s\S]*?\n\}/)?.[0] || '';
   assert.match(notFound, /class="skip-link" href="#main"/);
