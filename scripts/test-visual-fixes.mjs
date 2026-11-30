@@ -262,7 +262,10 @@ t('P3-20 圆角分层：基础层 10 / 小元素 6 / 形状 999+50%，安知鱼�
   assert.equal(stray.length, 0, `基础层还有 ${stray.length} 处没归层：${[...new Set(stray)].sort((a,b)=>a-b).join('/')}px`);
   assert.ok(nums.filter((n) => n === 999).length >= 17, '胶囊圆角被撤了');
   assert.ok((css.match(/border-radius:\s*50%/g) || []).length >= 24, '圆形 50% 被撤了');
-  assert.ok(nums.filter((n) => n === 10).length >= 62, '大容器档没成为主值');
+  /* 大容器档：`10px` 与 `var(--radius)` 是同一档（基准 :root 里 --radius 就是 10px，
+     见本函数末尾那条断言）。只数字面量会漏掉改用 token 的规则——那是归层，不是漂移。 */
+  const token10 = (baseCss.match(/border-radius:\s*var\(--radius\)/g) || []).length;
+  assert.ok(nums.filter((n) => n === 10).length + token10 >= 62, `大容器档没成为主值（10px ${nums.filter((n) => n === 10).length} + var(--radius) ${token10}）`);
   /* 安知鱼块内：--radius 必须是 16px，且只允许 4/10/11/14/16/18/20/22/26/999 这几档。
      注入验证：把 16 改成 18（全局漂移）或往基础层塞 12px，两条都该红。 */
   assert.ok(azCss.includes('--radius: 16px'), '安知鱼的 --radius 不是 16px');

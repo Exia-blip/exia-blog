@@ -17,23 +17,33 @@
 <div id="site-header" data-site="Exia Blog"></div>
 
 <main class="wrap home desk" id="main" tabindex="-1">
-  <section class="hero">
-    <div class="hero-main">
-      <p class="hero-kicker">EXIA BLOG</p>
-      <h1 id="hero-title">写字的地方</h1>
-      <p id="hero-sub">记录思考、代码与生活。</p>
-      <div class="hero-acts">
-        <a class="hero-btn b-blue" href="#list">开始阅读</a>
-        <a class="hero-btn b-orange" href="/archive">按时间归档</a>
-        <a class="hero-btn b-green" href="/categories">栏目与标签</a>
+  <div class="notice-bar">
+    <span class="nb-k">即刻</span>
+    <span class="nb-t">记录思考、代码与生活。</span>
+    <a class="nb-a" href="/archive" aria-label="按时间归档">→</a>
+  </div>
+
+  <section class="hero" aria-label="站点导览">
+    <div class="hero-grid">
+      <div class="hero-brand">
+        <p class="hb-kicker">EXIA BLOG</p>
+        <h1 id="hero-title">写字的地方</h1>
+        <p id="hero-sub">记录思考、代码与生活。</p>
+        <span class="hb-site">EXIA.DE5.NET</span>
+        <span class="hb-ico i1" aria-hidden="true">&lt;/&gt;</span>
+        <span class="hb-ico i2" aria-hidden="true">{ }</span>
+        <span class="hb-ico i3" aria-hidden="true">☁</span>
+        <span class="hb-ico i4" aria-hidden="true">#</span>
       </div>
+      <a class="hero-feature" id="hero-feature" href="/archive">
+        <img class="hf-img" src="/og-default.jpg" alt="" width="640" height="360" loading="eager" decoding="async">
+        <span class="hf-mask"></span>
+        <span class="hf-tag">最新</span>
+        <span class="hf-title" id="hf-title">从最新一篇开始</span>
+        <span class="hf-sub">Theme · Exia</span>
+      </a>
+      <nav class="hero-cats" aria-label="栏目入口"><!--HEROTILES--></nav>
     </div>
-    <a class="hero-feature" id="hero-feature" href="/archive">
-      <img class="hf-img" src="/og-default.jpg" alt="" width="640" height="336" loading="eager" decoding="async">
-      <span class="hf-mask"></span>
-      <span class="hf-tag">最新</span>
-      <span class="hf-title" id="hf-title">从最新一篇开始</span>
-    </a>
   </section>
 
   <div class="home-shell">
@@ -81,6 +91,11 @@
               <a href="/rss.xml">RSS</a>
             </div>
           </section>
+          <a class="side-cta" href="/rss.xml">
+            <b>订阅更新</b>
+            <span>RSS 一有更新就能看到</span>
+            <i>订阅 →</i>
+          </a>
           <section class="widget">
             <h2 class="wg-title">标签</h2>
             <div class="side-tags" id="side-tags"><!--SIDETAGS--></div>

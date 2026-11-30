@@ -2098,7 +2098,8 @@ function renderListBars(body, catData, tags, url) {
   const counts = catData.counts;
   const needCat = body.includes('<!--CATBAR-->');
   const needSideTags = body.includes('<!--SIDETAGS-->');
-  if (!needCat && !needSideTags) return body;
+  const needHeroTiles = body.includes('<!--HEROTILES-->');
+  if (!needCat && !needSideTags && !needHeroTiles) return body;
 
   const path = url ? url.pathname : '';
   const curCat = (path.match(/^\/cat\/([^/]+)/) || [])[1] || '';
@@ -2116,6 +2117,20 @@ function renderListBars(body, catData, tags, url) {
     /* 不再输出 <span class="bar-label">栏目</span>：首页那条 CSS 一直把它 display:none，
        印出去的只是一个不显示的标签。整条链（SSR 输出 / CSS 隐藏）一起删。 */
     out = out.replace('<!--CATBAR-->', `<a class="tag" href="/"${hl(!curCat && !curTag)}>全部</a>${rows}`);
+  }
+  if (needHeroTiles) {
+    /* 首页首屏的三块分类砖：与 demo 的 categoryGroup 同形，前三栏固定，
+       第四栏「站务」留在下面的分类条里，避免首屏挤成四格。 */
+    const icons = { log: '</>', teardown: '{}', tools: '☁' };
+    const tiles = CATS.slice(0, 3)
+      .map(
+        (c) =>
+          `<a class="hero-cat hc-${c.slug}" href="/cat/${c.slug}"><span>${esc(c.name)}</span><b>${
+            counts.get(c.slug) || 0
+          } 篇</b><i aria-hidden="true">${icons[c.slug] || '#'}</i></a>`
+      )
+      .join('');
+    out = out.replace('<!--HEROTILES-->', tiles);
   }
   if (needSideTags) {
     const side = (tags || [])
