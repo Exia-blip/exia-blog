@@ -2198,7 +2198,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 :root[data-theme="anzhiyu"] .post-card:hover .thumb { transform: scale(1.045); }
 :root[data-theme="anzhiyu"][data-mode="dark"] .post-card .thumb {
-  filter: brightness(.9) saturate(.96);
   outline: 1px solid rgba(255, 255, 255, .07);
   outline-offset: -1px;
 }
@@ -2508,6 +2507,9 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 
 :root[data-mode="dark"] .post-card .thumb { filter: brightness(0.78) saturate(0.88); }
 :root[data-mode="dark"] .hero-feature .hf-img { filter: brightness(0.86) saturate(0.92); }
+:root[data-mode="dark"] .hero-cat,
+:root[data-mode="dark"] .author-widget,
+:root[data-mode="dark"] .side-cta { filter: saturate(.68); }
 
 @media (hover: none) {
   .tag:hover,

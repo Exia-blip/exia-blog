@@ -2554,9 +2554,11 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 :root[data-theme="anzhiyu"] .post-card:hover .thumb { transform: scale(1.045); }
 /* 自动生成的封面是一层浅色渐变，直接放在深色卡片上会发白发飘。
-   压一档亮度、补一道极淡的内描边，让它落回卡片里而不是浮在上面。 */
+   这里只补一道内描边；压暗由下面通用的 `:root[data-mode="dark"] .post-card .thumb`
+   那条负责。以前本段写了 `brightness(.9) saturate(.96)`，权重 (0,4,1) 高于通用的
+   (0,3,1)，把通用那条 0.78 覆盖成了 0.9 —— 深色封面看起来还是一块灯箱。
+   两处别再各写一份 filter：改值只改一处，才不会再次被覆盖。 */
 :root[data-theme="anzhiyu"][data-mode="dark"] .post-card .thumb {
-  filter: brightness(.9) saturate(.96);
   outline: 1px solid rgba(255, 255, 255, .07);
   outline-offset: -1px;
 }
@@ -2945,6 +2947,12 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 :root[data-mode="dark"] .post-card .thumb { filter: brightness(0.78) saturate(0.88); }
 /* 横幅是品牌块，压太狠会连「这是页头」都认不出来；卡片封面才是要收的那批。 */
 :root[data-mode="dark"] .hero-feature .hf-img { filter: brightness(0.86) saturate(0.92); }
+/* 三块硬编码的蓝/橙/绿品牌色（栏目砖 + 侧栏紫卡 + 订阅绿卡）在深底上原亮度输出，
+   比正文亮一大截。只降饱和不降亮度：白字对比度不受影响，色块退回配角。
+   filter 会把子元素一起处理，所以别在这里叠 brightness —— 那会把白字压灰。 */
+:root[data-mode="dark"] .hero-cat,
+:root[data-mode="dark"] .author-widget,
+:root[data-mode="dark"] .side-cta { filter: saturate(.68); }
 
 /* 触屏上的 :hover 会「粘住」：手指划过或点一下，样式会一直停在 hover 态，
    下一次滚动经过时再抖一下 —— 看着就像动画自己又放了一遍。
