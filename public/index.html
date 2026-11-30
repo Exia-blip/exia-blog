@@ -105,6 +105,17 @@
             <h2 class="wg-title">标签</h2>
             <div class="side-tags" id="side-tags"><!--SIDETAGS--></div>
           </section>
+          <!-- 归档月历 + 站点统计：与 demo 右栏同位置（标签下面、最近上面）。
+               两块都由 SSR 直出，所以脚本被拦时也照样有内容；数据取自
+               listQuery 里那次 db.batch，不多发一次请求。 -->
+          <section class="widget">
+            <h2 class="wg-title">归档</h2>
+            <div class="side-months" id="side-months"><!--SIDEMONTHS--></div>
+          </section>
+          <section class="widget">
+            <h2 class="wg-title">站点统计</h2>
+            <ul class="side-nums" id="side-stats"><!--SIDESTATS--></ul>
+          </section>
           <section class="widget">
             <h2 class="wg-title">最近</h2>
             <ul class="side-recent" id="side-recent"><!--SIDERECENT--></ul>

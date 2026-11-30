@@ -1,4 +1,4 @@
-import { handleApi, listPosts, archiveData, attachTags, friendsData, tagsData, liveSql, tagHasLivePosts, TAG_AGG, splitTagStr, CONTENT_LEN } from './api.js';
+import { handleApi, listPosts, archiveData, attachTags, friendsData, tagsData, liveSql, sidebarSpan, tagHasLivePosts, TAG_AGG, splitTagStr, CONTENT_LEN } from './api.js';
 import { loginRedirect, handleCallback, logout, authStatus, currentUser, ownerOrAdmin } from './auth.js';
 import { html, json, umamiOn, collectOrigins, metaDesc, sqlIso, tagOf, localDay, localParts, siteOrigin, hostRedirect, isLocalHost, pageParams } from './utils.js';
 import { checkFriends, checkSelfHealth, sweepComments } from './cron.js';
@@ -23,6 +23,7 @@ import { THEME_BG as THEME_COLOR } from './assets.gen.js';
 import { THEME_BG_DARK } from './assets.gen.js';
 import { timedDb, withServerTiming } from './timing.js';
 import { CATS, catBySlug, catName, normalizeCat, foldTags } from './taxonomy.js';
+import { monthTiles, statItems } from './sidebar-view.js';
 import { normalizePagePath } from './routes.js';
 import { NUMBER_GROUPS, allNumbers, numberStats } from './numbers.js';
 import { catTotalText } from './count-consistency.js';
@@ -1820,13 +1821,17 @@ async function listQuery(env, url) {
   const p = listParams(url);
   if (!p) return null;
   try {
-    const [data, picks] = await Promise.all([
+    const [data, picks, span] = await Promise.all([
       listPosts(env.DB, { page: p.page, size: 10, tag: p.tag, cat: p.cat, q: p.q }),
       /* 搜索页不放「精选」：那一行会把 2 条不相关的文章塞在结果最前面，
          读者会以为它们命中了关键词。 */
       p.base === '/' && p.page === 1 && !p.q ? pickPosts(env.DB) : null,
+      /* 侧栏月历 + 站点统计。两条聚合走 db.batch（一次往返），与列表并发；
+         不拉文章行 —— 右栏两行小字不值当跑一遍 archiveData。
+         出错只让这两块空着，不能连累列表：catch 成 null，下面按空数据处理。 */
+      sidebarSpan(env.DB).catch(() => null),
     ]);
-    return { ...p, data, picks };
+    return { ...p, data, picks, span };
   } catch (e) {
     console.error('list ssr failed', e);
     return { ...p, data: null };
@@ -2214,7 +2219,8 @@ async function injectTheme(env, res, url) {
   body = body.replace(/<div id="site-header"[^>]*><\/div>/, renderHeader(s, url.pathname));
   body = renderHero(body, s, url.pathname);
 
-  const { body: listed, list } = applyList(body, await listP);
+  const listRes = await listP;
+  const { body: listed, list } = applyList(body, listRes);
   /* 越界页码：D1 的 OFFSET 越过末尾只返回空数组，模板照样渲染成 200 的
      「这个栏目下还没有文章」，而且 canonical 是自指的 —— 于是 /?page=2..999、
      /tag/x?page=2..999 变成无限多个可索引的空页，每个都自称规范地址。
@@ -2226,6 +2232,20 @@ async function injectTheme(env, res, url) {
   }
   body = renderCats(listed, counts, tags);
   body = renderListBars(body, counts, tags, url);
+  /* 侧栏月历 + 站点统计：数据在 listQuery 里与列表并发取回，这里只格式化。
+     统计里的「文章」用的是同一道公开闸门算出来的 total，与列表页「共 N 篇」同源；
+     它不参与 count-consistency 的七出口对账（那七处印的是同一个总数，这里是按月明细）。 */
+  body = body
+    .replace('<!--SIDEMONTHS-->', monthTiles(listRes?.span?.months || []))
+    .replace(
+      '<!--SIDESTATS-->',
+      statItems({
+        total: listRes?.span?.total || 0,
+        first_at: listRes?.span?.first_at || '',
+        cats: CATS.length,
+        tags: (tags || []).length,
+      })
+    );
 
   // 结构化数据：站点一条，列表页再加 CollectionPage
   const ld = [ldJson(siteLd(s, url.origin))];

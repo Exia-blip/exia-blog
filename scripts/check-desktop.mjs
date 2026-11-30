@@ -190,13 +190,16 @@ check('卡高落在 240–360px', mobile.cardH !== null && mobile.cardH >= 240 &
    2026-11-30 又回到大封面（demo 形态），390 上实测 4768：
    这条守的不再是密度，而是「别退化成比 demo 还松的一屏半一张」。 */
 check('首页总高 ≤ 5200px', mobile.docH <= 5200, `${mobile.docH}px`);
-/* 侧栏折叠：390 上三块（作者卡/标签/最近）默认收起，只留一条 50px 的折叠条。
+/* 侧栏折叠：390 上五块（作者卡/标签/归档/站点统计/最近）默认收起，只留一条 50px 的折叠条。
    三件事分开验 —— 收起（open=false）、折叠条够高能点（≥44）、
-   内容还在（三张卡仍在 DOM 里，只是没渲染）。只看页高会漏掉「三块被整个删了」。 */
+   内容还在（五张卡仍在 DOM 里，只是没渲染）。只看页高会漏掉「整块被删了」。 */
 check('侧栏默认收起', mobile.sideFoldOpen === false, `open=${mobile.sideFoldOpen}`);
 check('折叠条可见且 ≥44px', mobile.foldBarDisplay !== 'none' && (mobile.foldBar?.w || 0) > 100 && (mobile.foldBar?.h || 0) >= 44,
   `${mobile.foldBarDisplay} / ${mobile.foldBar?.w}×${mobile.foldBar?.h}`);
-check('三块卡仍在（收起≠删掉）', mobile.sideKids === 3, `${mobile.sideKids} 张`);
+/* 作者卡 / 标签 / 归档 / 站点统计 / 最近 —— 11-30 加了后两块，所以是 5。
+   这条守的是「收起 ≠ 删掉」：调成 5 而不是改成 >=3，是为了下次再加块时
+   有人得回来确认一次，而不是悄悄多一块也没人知道。 */
+check('五块卡仍在（收起≠删掉）', mobile.sideKids === 5, `${mobile.sideKids} 张`);
 
 /* 平板/窄桌面：两列紧凑卡。这一档以前是「单列大卡居中在 704 的窄带里」 */
 const narrow = await measure('/', 720);

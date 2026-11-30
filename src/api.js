@@ -394,6 +394,37 @@ export async function archiveData(db, year = '') {
   };
 }
 
+/* ---------- 侧栏：归档月历 + 站点跨度 ----------
+ * 首页右栏要「按月归档」和「运行天数」，但右栏不该为了两行小字把
+ * archiveData 那套（最多 2000 行 + attachTags）跑一遍 —— 那是 /archive 的成本。
+ * 这里只发两条聚合：一条按月分组，一条取总数与首篇时间；两者同一个公开闸门，
+ * 所以月历各月之和恒等于 listPosts 的 total（scripts/test-sidebar-view.mjs 有断言）。
+ * 不新增「篇数出口」：这里不印单个总数给读者看对账用，月历是分类明细。
+ */
+export async function sidebarSpan(db) {
+  const gate = `p.is_private = 0 AND p.hidden = 0 AND ${liveSql('p')}`;
+  /* 月份按北京时间切，与 archiveData 同一条 +8 小时换算：
+     用 UTC 切片会把北京时间每月 1 号 0–8 点发的文章算进上个月。 */
+  const [monthsRes, spanRes] = await db.batch([
+    db.prepare(
+      `SELECT substr(datetime(COALESCE(NULLIF(p.published_at, ''), p.created_at), '+8 hours'), 1, 7) AS ym,
+              COUNT(*) AS c
+       FROM posts p WHERE ${gate}
+       GROUP BY ym ORDER BY ym DESC LIMIT 8`
+    ),
+    db.prepare(
+      `SELECT COUNT(*) AS total,
+              MIN(COALESCE(NULLIF(p.published_at, ''), p.created_at)) AS first_at
+       FROM posts p WHERE ${gate}`
+    ),
+  ]);
+  return {
+    months: monthsRes?.results || [],
+    total: Number(spanRes?.results?.[0]?.total) || 0,
+    first_at: spanRes?.results?.[0]?.first_at || '',
+  };
+}
+
 /* ---------- 标签云（接口与 /categories 的 SSR 共用） ---------- */
 export async function tagsData(db) {
   const { results } = await db

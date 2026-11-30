@@ -123,8 +123,10 @@ export const TOK_EXCEPTION = Object.freeze({
        11-30 到 159：首页换成 demo 拼图后新增 `.notice-bar`、`.hb-kicker`、
        `.hb-site` 三处文字色，仍是文字，没有拿它当底/边框。
        同日到 161：卡片日期挪到标题下（`.card-kicker .card-date`）与分类条
-       「更多 →」（`.catbar-more`）各一处，都是次要文字色。 */
-    sites: 161,
+       「更多 →」（`.catbar-more`）各一处，都是次要文字色。
+       同日到 163：侧栏月历的篇数（`.sm i`）与统计项的标签（`.side-nums li`），
+       都是右栏里的小字，没有拿 --muted 当底色。 */
+    sites: 163,
   },
 });
 
