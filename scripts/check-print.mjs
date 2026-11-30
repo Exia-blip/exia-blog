@@ -149,6 +149,9 @@ const routes = [
   ['/categories', '分类'],
   ['/numbers', '数据'],
   ['/friends', '友链'],
+  /* 聊天室：表单与「正在连接」这类运行时状态在纸上没有意义，隐藏规则写在
+     public/chat.html 的内联 @media print 里（单页部件不占主表预算）。 */
+  ['/chat', '聊天室'],
   ['/series', '系列'],
   [links.series, '系列详情'],
   [links.tag, '标签页'],

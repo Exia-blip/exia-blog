@@ -91,6 +91,8 @@ const OWNERS = {
   '/categories': { file: 'taxonomy.js', note: '渲染内联在 route()，取静态骨架' },
   '/friends': { file: 'index.js' },
   '/friends/': { file: 'index.js' },
+  '/chat': { file: 'index.js', note: '模板静态出（public/chat.html），消息由前端轮询 /api/chat' },
+  '/chat/': { file: 'index.js' },
   '/series': { file: 'index.js' },
   '/series/': { file: 'index.js' },
 };

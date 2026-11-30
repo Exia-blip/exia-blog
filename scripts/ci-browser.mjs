@@ -39,6 +39,9 @@ const CHECKS = [
   { name: 'Pjax（不重载 / 换内容 / 后退 / 与 SW 的边界）', script: 'check-pjax.mjs', args: [BASE] },
   /* 音乐球自己会清 localStorage、只用请求拦截喂曲目，不碰 SW，放 SW 前面。 */
   { name: '音乐球（空清单不渲染 / 样式自带 / 真播 / Pjax 后还在）', script: 'check-music.mjs', args: [BASE] },
+  /* 聊天室：/api/* 全用请求拦截喂，不碰真库；页面与 chat.js 是真的。
+     它只读不写 SW 与缓存，所以同样可以排在 SW 前面。 */
+  { name: '聊天室（轮询退避 / 隐藏不发 / 发送 / 隐去）', script: 'check-chat.mjs', args: [BASE] },
   // SW 放最后：它会注册/注销 Service Worker、写又清浏览器缓存，
   // 跑在别的检查前面等于给它们换一层网络栈。它自己收尾时也会清干净。
   { name: 'Service Worker（注册 / 预缓存 / 断网）', script: 'check-sw.mjs', args: [BASE] },

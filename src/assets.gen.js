@@ -6,6 +6,7 @@ export const ASSET_HASH = {
   'app.js': { v: '59c375532a', i: 'sha384-8mQZgzAJtHzAs7Jm59AWlbegdi/LVniz4t9emREmNYVaXPjLx4B1ZIhDTjsaPr80' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
   'boot.js': { v: 'd23f1906a3', i: 'sha384-crrixsBIaWSGKOgdslhm+rg/6qN8rAH318S0JRT/akyJKNxGnuqim2FyNcR7sHcg' },
+  'chat.js': { v: '921aed2902', i: 'sha384-JfHXO3jIgX6rkGzfzD6A0ysV3GKenZN+S/Gd7seOOj6m60N/dA4Ji7z5ISWpNCIz' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },

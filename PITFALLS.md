@@ -1519,6 +1519,16 @@
 
 ---
 
+## P-144 「页面隐藏就不发」在无头浏览器里恒真：判据看不到 hidden，改坏了也绿
+
+- **现象**：`check-chat.mjs` 里「页面隐藏期间一个请求都不发」永远绿。把 `tick()` 开头的隐藏判断删掉、把 `onVis()` 里的 `clearTimeout(timer)` 删掉，它照样绿；直到**两处一起**删掉才红，而且只多发 1 次（不是 8 次）。
+- **根因**：两层。① `document.visibilityState` 是只读 getter，无头浏览器里恒为 `'visible'`。只在页面里 `dispatchEvent(new Event('visibilitychange'))`、不改 getter，被测代码读到的还是 `'visible'` —— 于是「隐藏」这件事根本没发生，「不发」是必然的，断言验的是空气。② 就算模拟到位，这条性质也是**三处共同**保证的（`onVis` 里 clearTimeout、`tick()` 开头判断、`schedule()` 不排下一次），删任意一处还剩两道兜着，断言依然绿。这不叫假绿，但意味着「改坏一处」验不出判据是否有效，必须一次删干净才知道它在拦什么。
+- **复现**：删 `onVis()` 的 `clearTimeout(timer)` → 仍绿（还有两道）；再把 `tick()` 开头的 `if (dead || doc.visibilityState === 'hidden') return;` 删掉 → 红在「隐藏期间发了 1 次」；把 `schedule()` 的 hidden 判断也删掉 → 变成 8 次，等于完全没停。
+- **断言**：`scripts/check-chat.mjs` 在 `evaluateOnNewDocument` 里用 `Object.defineProperty(document, 'visibilityState' | 'hidden', { get })` 覆盖两个 getter，由 `__setVis()` 改变量再派发事件；并且「隐藏期间 0 请求」必须与「切回前台立刻 +1」成对断言 —— 只验前者的话，「压根没在轮询」这种恒真形态也会一起通过。
+- **出处**：`scripts/check-chat.mjs`（`evaluateOnNewDocument` 的 getter 覆盖、隐藏/切回两条断言）、`public/chat.js`（`onVis` / `tick` / `schedule` 三道防线）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

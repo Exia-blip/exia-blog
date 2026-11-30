@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聊天室</title>
+<!--SEO-->
+<!--THEME-->
+<!--THEMEBOOT-->
+<link rel="stylesheet" href="/style.css">
+<script src="/boot.js" defer></script>
+<!-- 这一页的样式内联在这里，不进 style.css。
+     理由不是「省一次请求」，是主表预算（mainGzip 26000）只剩三位数余量，
+     而这是**单页部件**：聊天页之外没有任何选择器需要它。规则跟音乐球同一条
+     （见 scripts/check-size.mjs）：开关型/单页部件的样式不占主表。
+     CSP 是 style-src 'self' 'unsafe-inline'，内联 <style> 放行。 -->
+<style>
+.chat-box{position:relative;max-width:760px;margin:0 auto 72px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
+.chat-top{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);min-height:38px}
+.chat-lit{display:inline-flex;align-items:center;gap:7px}
+.chat-lit::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);transition:background var(--t)}
+.chat-lit[data-state="on"]::before{background:var(--green)}
+.chat-lit[data-state="err"]::before{background:var(--red)}
+.chat-jump{margin-left:auto;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--accent);font-size:12px;cursor:pointer}
+.chat-jump:hover{border-color:var(--accent)}
+
+.chat-log{height:min(54vh,440px);min-height:260px;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
+.chat-empty{margin:auto;color:var(--muted);font-size:13.5px;text-align:center}
+
+.cm{position:relative;display:flex;gap:9px;align-items:flex-start}
+.cm-me{flex-direction:row-reverse}
+.cm-ava{flex:0 0 auto;width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--bg-soft);border:1px solid var(--line)}
+.cm-ava.ph{display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;color:var(--muted)}
+.cm-body{min-width:0;max-width:79%}
+.cm-me .cm-body{display:flex;flex-direction:column;align-items:flex-end}
+.cm-head{display:flex;align-items:baseline;gap:7px;margin-bottom:3px;font-size:11.5px;color:var(--muted);line-height:1.4}
+.cm-name{color:var(--fg-soft);font-weight:600}
+.cm-adm{padding:0 5px;border-radius:4px;background:color-mix(in srgb, var(--accent) 14%, transparent);color:var(--accent);font-size:10.5px;line-height:16px}
+.cm-time{font-variant-numeric:tabular-nums}
+.cm-text{padding:8px 11px;border-radius:12px;border:1px solid var(--line);background:var(--bg-soft);color:var(--fg);font-size:14px;line-height:1.62;white-space:pre-wrap;word-break:break-word}
+.cm-me .cm-text{background:color-mix(in srgb, var(--accent) 10%, var(--card));border-color:color-mix(in srgb, var(--accent) 22%, var(--line))}
+.cm-hide{position:absolute;top:-6px;right:-4px;width:20px;height:20px;line-height:18px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--muted);font-size:13px;cursor:pointer;opacity:0;transition:opacity var(--t)}
+.cm-me .cm-hide{right:auto;left:-4px}
+.cm:hover .cm-hide,.cm-hide:focus-visible{opacity:1}
+.cm-hide:hover{color:var(--red);border-color:var(--red)}
+
+.chat-form{display:flex;gap:9px;align-items:flex-end;padding:10px 14px;border-top:1px solid var(--line);background:var(--bg-soft)}
+.chat-form textarea{flex:1;min-height:40px;max-height:132px;resize:none;font-size:14px;line-height:1.55;background:var(--card)}
+.chat-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding-bottom:2px}
+.chat-count{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:13px}
+.chat-count[data-over="1"]{color:var(--red)}
+.chat-tip{margin:0;padding:0 14px 12px;background:var(--bg-soft);color:var(--muted);font-size:12.5px}
+.chat-tip a{color:var(--accent)}
+
+.chat-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);z-index:60;max-width:86vw;padding:9px 15px;border-radius:99px;background:var(--fg);color:var(--bg);font-size:13px;opacity:0;pointer-events:none;transition:opacity var(--t),transform var(--t)}
+.chat-toast[data-on="1"]{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:640px){
+  .chat-log{height:min(60vh,400px);padding:13px 11px}
+  .cm-body{max-width:84%}
+  .chat-form{padding:9px 11px}
+  .chat-side{flex-direction:row;align-items:center;gap:8px}
+  .chat-count{min-height:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .chat-jump,.chat-toast,.chat-hide,.cm-ava{transition:none}
+}
+/* 打印：纸上按不了按钮，也滚不动定高容器。这几条写在页面内联样式里，
+   而不是往 style.css 的打印段加选择器 —— 主表预算只剩三位数余量，
+   而这四条只对这一页有意义（同「单页部件不进主表」的界）。 */
+@media print{
+  .chat-form,.chat-tip,.chat-jump,.chat-lit,.cm-hide{display:none !important}
+  .chat-box{overflow:visible;border-color:transparent}
+  .chat-log{height:auto;max-height:none;overflow:visible;display:block}
+  .cm{margin-bottom:10px;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#main">跳到正文</a>
+
+<div id="site-header" data-site="Exia Blog"></div>
+
+<main class="wrap" id="main" tabindex="-1">
+  <section class="hero">
+    <h1>聊天室</h1>
+    <p>随便说点什么。发言要登录，一条 500 字以内，连发同一句会被拦；页面切到后台就不再轮询。</p>
+  </section>
+
+  <section class="chat-box" id="chat-box" aria-label="聊天室">
+    <div class="chat-top">
+      <span class="chat-lit" id="chat-lit" data-state="off" role="status">正在连接…</span>
+      <button type="button" class="chat-jump" id="chat-jump" hidden>有新消息 ↓</button>
+    </div>
+
+    <!-- 消息全部由前端拉取渲染：SSR 里不放聊天记录。
+         放了就得按用户区分 mine / 管理员按钮，页面缓存也就不能共享了；
+         而聊天记录对首屏 LCP 和 SEO 都没有贡献。空态占位放在 JS 里，
+         这样禁用 JS 时这里是空的而不是一句「正在加载」永远转下去。 -->
+    <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="聊天记录"></div>
+
+    <form class="chat-form" id="chat-form" autocomplete="off">
+      <textarea id="chat-input" rows="1" placeholder="说点什么…" aria-label="消息内容" disabled></textarea>
+      <div class="chat-side">
+        <span class="chat-count" id="chat-count"></span>
+        <button class="btn primary sm" type="submit" id="chat-send" disabled>发送</button>
+      </div>
+    </form>
+    <p class="chat-tip" id="chat-tip">登录后才能发言 · <a href="/login?next=/chat">去登录</a></p>
+  </section>
+</main>
+
+<script type="module" src="/chat.js"></script>
+</body>
+</html>

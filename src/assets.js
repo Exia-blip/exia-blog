@@ -32,7 +32,7 @@ const HASHED_FILES = Object.keys(ASSET_HASH).length > 0;
 /* 会被 ?v= 覆盖的路径。
    白名单而不是通配：/img/ 走 R2 代理（内容寻址，不需要 v），
    /thumbs/ /cards/ 是构建产物（文件名固定，需要 v 才能长期缓存）。 */
-const STAMP = /(["'])\/(style\.css|app\.js|theme\.js|md\.js|boot\.js|cover\.js|avatar\.js|copy-notice\.js|theme\/[^"'?]+|vendor\/[^"'?]+|thumbs\/[^"'?]+|cards\/[^"'?]+)\1/g;
+const STAMP = /(["'])\/(style\.css|app\.js|theme\.js|md\.js|boot\.js|cover\.js|avatar\.js|copy-notice\.js|chat\.js|theme\/[^"'?]+|vendor\/[^"'?]+|thumbs\/[^"'?]+|cards\/[^"'?]+)\1/g;
 
 /**
  * 给 HTML 里的静态资源挂版本号，并补 integrity。

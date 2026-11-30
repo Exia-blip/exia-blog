@@ -1534,7 +1534,7 @@ function siteFooter(site) {
     )
     .join('');
   return `<footer class="site-foot"><div class="sf-inner">
-  <div class="sf-line"><a href="/">${name}</a><span class="sf-dot">·</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+  <div class="sf-line"><a href="/">${name}</a><span class="sf-dot">·</span><a href="/chat">聊天室</a><span class="sf-dot">·</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">GitHub</a></div>
   <div class="sf-bottom"><span class="sf-copy">© ${year} ${name}</span>
   <div class="sf-modes" role="group" aria-label="外观模式">${modes}</div></div>
 </div></footer>`;
@@ -2868,6 +2868,7 @@ const isPagePath = (p) =>
   p === '/archive' ||
   p === '/numbers' ||
   p === '/categories' ||
+  p === '/chat' ||
   p === '/friends' ||
   p === '/series' ||
   p.startsWith('/series/') ||
@@ -3106,6 +3107,15 @@ async function route(request, env, ctx) {
   // 友链（服务端直出，爬虫能看到真实外链）
   if (path === '/friends' || path === '/friends/') {
     return await serveFriendsPage(env, request);
+  }
+
+  /* 聊天室：模板静态出，消息由前端短轮询拉。
+     为什么不在 SSR 里带聊天记录：那份数据带「是不是我发的」与管理员按钮，
+     一旦注进 HTML，这一页就不能再被边缘缓存共享（缓存键里没有用户维度）；
+     而聊天记录对首屏和 SEO 都没有贡献。骨架 + 一次 GET 更省也更安全。 */
+  if (path === '/chat' || path === '/chat/') {
+    const res = await env.ASSETS.fetch(new Request(new URL('/chat', request.url), request));
+    if (res.status === 200) return html(await res.text());
   }
 
   // 系列页：/series 总览 + /series/<名称> 单系列
