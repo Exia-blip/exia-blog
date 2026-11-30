@@ -20,6 +20,7 @@
  */
 
 import { avatarSrc } from './avatar.js';
+import { KEY as SEEN_KEY } from './chat-badge.js';
 
 export const MAX_LEN = 500;
 export const BASE_MS = 10000;
@@ -194,7 +195,19 @@ export function mountChat(doc = document) {
       else markJump(true);
       log.querySelector('.chat-empty')?.remove();
     }
+    saveSeen();
     return grew;
+  }
+
+  /* 已读游标写回 localStorage：别人页脚上那个红点靠它算。
+     页面在后台时不写 —— 人在别的标签页，这些消息他还没看，红点该留着。 */
+  function saveSeen() {
+    if (!last || doc.visibilityState !== 'visible') return;
+    try {
+      globalThis.localStorage.setItem(SEEN_KEY, String(last));
+    } catch {
+      // 隐私模式下 localStorage 会抛，红点失效但不该影响发消息
+    }
   }
 
   function syncSend() {

@@ -94,6 +94,9 @@
             <div class="aw-links">
               <a href="https://github.com/Exia-blip" target="_blank" rel="noopener noreferrer">GitHub</a>
               <a href="/rss.xml">RSS</a>
+              <!-- 聊天室入口：红点由 chat-badge.js 按 localStorage 的已读游标填，
+                   SSR 里恒 hidden（这页是共享缓存的，未读数按人算）。 -->
+              <a href="/chat" data-chat-entry>聊天室<b class="chat-dot" data-chat-dot hidden></b></a>
             </div>
           </section>
           <a class="side-cta" href="/rss.xml">

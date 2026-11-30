@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nextGap, merge, pointLen, fmtClock, parseAt, atBottom, BASE_MS, MAX_MS, MAX_LEN } from '../public/chat.js';
+import { badgeText, readSeen, plan } from '../public/chat-badge.js';
 
 const SRC = readFileSync(new URL('../public/chat.js', import.meta.url), 'utf8');
 const HTML = readFileSync(new URL('../public/chat.html', import.meta.url), 'utf8');
@@ -176,10 +177,15 @@ t('U-25 /chat 不在 Pjax 白名单里（进页面必须整页加载，轮询定
   assert.ok(!/chat/.test(allow), 'pjax 白名单把 /chat 收进去了 —— 定时器、滚动位置、输入框状态都得先想清楚');
 });
 
-t('U-26 聊天页的样式不进主表：style.css 里没有任何 .chat- / .cm- 选择器', () => {
-  assert.ok(!/\.chat-[a-z]/.test(CSS), 'style.css 里出现了 .chat-* —— 单页部件不该占主表预算');
-  assert.ok(!/\.cm-[a-z]/.test(CSS), 'style.css 里出现了 .cm-*');
-  assert.ok(/\.chat-log\{/.test(HTML), 'chat.html 自己的 <style> 里没有 .chat-log —— 样式到底写哪去了');
+t('U-26 聊天页的样式不进主表（主表只放全站共用的 .chat-dot）', () => {
+  /* 唯一允许住在主表里的聊天类是全站红点：页脚与首页侧栏都用它，不是单页部件。
+     其余选择器一旦溜进 style.css，说明有人把页面样式挪去了公版 ——
+     主表预算只剩一百多字节，那是把整站首屏的字节花在只有一页用得到的东西上。 */
+  const banned = ['.chat-log', '.chat-box', '.chat-form', '.chat-top', '.chat-jump', '.chat-lit', '.chat-empty', '.chat-tip', '.chat-toast', '.cm-'];
+  const leaked = banned.filter((sel) => CSS.includes(sel));
+  assert.deepEqual(leaked, [], `style.css 里出现了聊天页专属选择器：${leaked.join(', ')}`);
+  assert.ok(CSS.includes('.chat-dot'), '.chat-dot 是全站共用的，应当在 style.css 里');
+  assert.ok(/\.chat-log\{/.test(HTML), 'chat.html 自己的 <style> 里没有 .chat-log —— 页面样式到底写哪去了');
 });
 
 t('U-27 页面内联样式不写死颜色（只认 token 与 color-mix）', () => {
@@ -201,6 +207,83 @@ t('U-29 页面只引一个模块、且不写内联脚本（CSP 下内联脚本�
   assert.match(HTML, /<script type="module" src="\/chat.js"><\/script>/, 'chat.js 不是以 module 引的');
   const inline = [...HTML.matchAll(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g)];
   assert.deepEqual(inline.map((m) => m[0].slice(0, 40)), [], '页面里出现内联脚本');
+});
+
+/* ================= 未读红点 ================= */
+
+const BADGE = readFileSync(new URL('../public/chat-badge.js', import.meta.url), 'utf8');
+const store = (v) => ({ getItem: () => v });
+
+t('B-01 红点字号：满页写 50+，超过 99 写 99+', () => {
+  assert.equal(badgeText(1), '1');
+  assert.equal(badgeText(9), '9');
+  assert.equal(badgeText(99), '99');
+  assert.equal(badgeText(100), '99+');
+  assert.equal(badgeText(50, true), '50+');
+  assert.equal(badgeText(0), '0');
+  assert.equal(badgeText(-3), '0');
+  assert.equal(badgeText(NaN), '0');
+  assert.equal(badgeText('7'), '7');
+});
+
+t('B-02 已读游标：没有 / 脏值 / 负数一律当「没来过」', () => {
+  assert.equal(readSeen(store(null)), null);
+  assert.equal(readSeen(store('')), null);
+  assert.equal(readSeen(store('abc')), null);
+  assert.equal(readSeen(store('-1')), null);
+  assert.equal(readSeen(store('3.5')), null);
+  assert.equal(readSeen(store('42')), 42);
+  assert.equal(readSeen(store('0')), 0, '0 是合法游标（从最老一条开始算未读）');
+});
+
+t('B-03 第一次来不显示红点（否则新访客一进来就是「50+」）', () => {
+  assert.equal(plan(null, { last: 99, messages: [{ id: 1 }] }), null);
+});
+
+t('B-04 没有新消息就不显示', () => {
+  assert.equal(plan(10, { last: 10, messages: [] }), null);
+  assert.equal(plan(10, { last: 5, messages: [] }), null, '游标比库还新（数据被清了）也不该冒红点');
+});
+
+t('B-05 有新消息才显示，条数就是这一页拿到的条数', () => {
+  const p = plan(10, { last: 12, messages: [{ id: 11 }, { id: 12 }] });
+  assert.deepEqual(p, { count: 2, more: false });
+});
+
+t('B-06 拿满一页时标 more（我们不知道到底还有多少）', () => {
+  const many = Array.from({ length: 50 }, (_, i) => ({ id: i + 11 }));
+  assert.deepEqual(plan(10, { last: 60, messages: many }), { count: 50, more: true });
+});
+
+t('B-07 有新的但一条都取不到时不显示（被隐去 / 越界）', () => {
+  assert.equal(plan(10, { last: 12, messages: [] }), null);
+  assert.equal(plan(10, null), null);
+});
+
+t('B-08 红点每页只打一次请求，绝不定时器', () => {
+  assert.ok(!/setTimeout|setInterval/.test(BADGE), 'chat-badge 里出现了定时器 —— 红点会把聊天页的轮询成本复制到每一页');
+  const calls = BADGE.match(/fetchImpl\(/g) || [];
+  assert.equal(calls.length, 1, `fetchImpl 出现 ${calls.length} 次，应该只有一处`);
+});
+
+t('B-09 聊天页自己不挂红点模块（那一页每轮就写回了游标，红点恒为 0）', () => {
+  assert.match(BADGE, /!document\.getElementById\('chat-log'\)/, '自动启动没有排除聊天页');
+});
+
+t('B-10 隐藏的标签页不拉（切回来会补），且 bfcache 回来要重算', () => {
+  assert.match(BADGE, /visibilityState === 'hidden'\) return;/, '后台标签页也会拉一次');
+  assert.match(BADGE, /pageshow/, 'bfcache 回来没有重算');
+});
+
+t('B-11 聊天页看完/发完把游标写回，且后台时不写', () => {
+  assert.match(SRC, /localStorage\.setItem\(SEEN_KEY/, 'chat.js 没写已读游标 —— 别的页面上的红点永远不会消');
+  const save = SRC.slice(SRC.indexOf('function saveSeen()'), SRC.indexOf('function syncSend()'));
+  assert.match(save, /visibilityState !== 'visible'\) return;/, '在后台标签页里也把游标推进了 —— 那些消息人还没看');
+  assert.match(SRC, /import \{ KEY as SEEN_KEY \} from '\.\/chat-badge\.js'/, '游标键名不是从 chat-badge 取的，两处会漂');
+});
+
+t('B-12 红点的 hidden 必须压过 .chat-dot 的 display（否则空药丸常驻）', () => {
+  assert.match(CSS, /\.chat-dot\[hidden\]\s*\{\s*display:\s*none/, '没有 .chat-dot[hidden] 规则：hidden 会被 .chat-dot 的 display 顶掉');
 });
 
 let pass = 0;

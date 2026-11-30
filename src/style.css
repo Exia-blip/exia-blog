@@ -3272,6 +3272,21 @@ mark {
 .site-foot a:hover { color: var(--accent); }
 .site-foot a:focus-visible, .site-foot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .site-foot .sf-dot { color: var(--line); }
+/* 聊天室未读红点：页脚与首页侧栏的作者卡共用同一段。
+   SSR 里恒 hidden —— 页面是共享缓存的，未读数按人算，不能进 HTML；
+   数字由 public/chat-badge.js 填（它自己读 localStorage 里的已读游标）。
+   行内药丸而不是绝对定位：两处宿主的定位上下文不同（页脚 flex 行 / 作者卡链接），
+   跟着文字流走就不用给每个宿主再加 position。 */
+.chat-dot {
+  display: inline-block; min-width: 15px; margin-left: 5px; padding: 0 4px;
+  border-radius: 999px; background: var(--red); color: #fff;
+  font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 15px;
+  text-align: center; vertical-align: 1px;
+}
+/* 必须显式写：`hidden` 靠 UA 的 `[hidden]{display:none}`，权重 (0,1,0) 与
+   `.chat-dot` 相同，而上一条在后面 —— 不写这句，红点会带着一个空药丸底
+   常驻（0 条未读也显示）。 */
+.chat-dot[hidden] { display: none; }
 .site-foot .sf-bottom {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }

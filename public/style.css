@@ -2774,6 +2774,13 @@ mark {
 .site-foot a:hover { color: var(--accent); }
 .site-foot a:focus-visible, .site-foot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .site-foot .sf-dot { color: var(--line); }
+.chat-dot {
+  display: inline-block; min-width: 15px; margin-left: 5px; padding: 0 4px;
+  border-radius: 999px; background: var(--red); color: #fff;
+  font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 15px;
+  text-align: center; vertical-align: 1px;
+}
+.chat-dot[hidden] { display: none; }
 .site-foot .sf-bottom {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }

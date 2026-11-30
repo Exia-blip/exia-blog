@@ -264,6 +264,43 @@ try {
     !!tag && /\?v=[A-Za-z0-9]+/.test(tag.src) && tag.integrity.startsWith('sha384-'),
     JSON.stringify(tag)
   );
+
+  /* ---- ⑪ 未读红点：跨页只读一次 localStorage 里的游标 ---- */
+  const seen = await page.evaluate(() => localStorage.getItem('x_chat_seen'));
+  const maxId = Math.max(...feed.map((m) => m.id));
+  check('在聊天页看过之后写回了已读游标', Number(seen) === maxId, `seen=${seen} / 库里最大 id=${maxId}`);
+
+  const dots = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-chat-dot]')].map((el) => ({
+        hidden: el.hidden,
+        text: el.textContent,
+        display: getComputedStyle(el).display,
+      }))
+    );
+
+  await page.goto(`${BASE}/?cb=${Date.now() + 2}`, { waitUntil: 'networkidle2', timeout: 45000 });
+  await wait(900);
+  const quiet = await dots();
+  check('首页有聊天室入口（页脚 + 侧栏两处都能挂红点）', quiet.length >= 2, JSON.stringify(quiet));
+  check(
+    '没有新消息时红点不出现（不显示空药丸）',
+    quiet.every((d) => d.hidden === true && d.display === 'none'),
+    JSON.stringify(quiet)
+  );
+
+  const badgeFrom = polls.length;
+  feed.push({ id: 200, name: '丙', avatar: '', body: '你不在之后的一句', created_at: '2026-12-01 01:00:00', is_admin: false, mine: false });
+  await page.goto(`${BASE}/?cb=${Date.now() + 3}`, { waitUntil: 'networkidle2', timeout: 45000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-chat-dot]')].some((el) => !el.hidden), { timeout: 6000 });
+  const lit = await dots();
+  check('有新消息时红点显示条数', lit.every((d) => d.hidden === false && d.text === '1'), JSON.stringify(lit));
+  check('红点真的可见（没有被 CSS 吃掉）', lit.every((d) => d.display !== 'none'), JSON.stringify(lit.map((d) => d.display)));
+
+  /* 停留 2.5 秒再看请求数：红点是一次性提示，不该把聊天页的轮询搬到每一页 */
+  await wait(2500);
+  const badgeReqs = polls.length - badgeFrom;
+  check('首页只为红点打一次请求（2.5 秒后不再增加）', badgeReqs === 1, `这次加载发了 ${badgeReqs} 次 /api/chat`);
 } catch (e) {
   bad++;
   console.error(`\n  检查自己崩了：${e && e.message}`);

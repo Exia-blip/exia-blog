@@ -1534,7 +1534,7 @@ function siteFooter(site) {
     )
     .join('');
   return `<footer class="site-foot"><div class="sf-inner">
-  <div class="sf-line"><a href="/">${name}</a><span class="sf-dot">·</span><a href="/chat">聊天室</a><span class="sf-dot">·</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+  <div class="sf-line"><a href="/">${name}</a><span class="sf-dot">·</span><a href="/chat" data-chat-entry>聊天室<b class="chat-dot" data-chat-dot hidden></b></a><span class="sf-dot">·</span><a href="${AUTHOR_GITHUB}" target="_blank" rel="noopener noreferrer">GitHub</a></div>
   <div class="sf-bottom"><span class="sf-copy">© ${year} ${name}</span>
   <div class="sf-modes" role="group" aria-label="外观模式">${modes}</div></div>
 </div></footer>`;
