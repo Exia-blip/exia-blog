@@ -26,7 +26,10 @@ import { report } from './pitfall-check.mjs';
 const BASE = (process.argv[2] || process.env.BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const HOME = `${BASE}/?cb=${Date.now()}`;
 const A = '/p/ci-fixture';
-const B = '/p/css-budget-history';
+/* ⑤ 的第二篇靶子不写死 slug：本地库有线上导进来的 51 篇，CI 夹具只有两篇，
+   写死 /p/css-budget-history 在夹具上连链接都不存在（和上面的 ?page=2 同族）。
+   验的是「Pjax 取的页不进 SW 缓存」，具体哪篇无所谓，运行时从首页现取。 */
+let B = '';
 
 let bad = 0;
 const check = (name, cond, detail = '') => {
@@ -132,23 +135,21 @@ try {
   check('后退回到首页且内容真的回来了', back.home === true && back.mark === 'alive', `home=${back.home} mark=${back.mark} gen=${back.gen}`);
 
   /* 带 query 的地址：必须走原生整页（Pjax 接管会把两页塞进同一条历史）。
-     靶子不写死页码：优先取服务端真出的下一页链接（关系：rel="next"）；
-     CI 夹具只有两篇、不足每页 10 篇，pagerHtml() 按设计返回空串，
-     这时注入一条同形的带 query 的 <a> 当靶子 —— 被验的是 canPjax()
-     对 query 的放行，不是分页控件本身。 */
+     靶子 = 一篇真文章 + query，三个条件同时成立才验得到 canPjax() 的 query 分支：
+       ① 跨 pathname —— 同页 query 会被「同一页不接管」那条先拦下，query 放行改坏也不红（P-133 判据更弱）；
+       ② pathname 在 ALLOW 白名单里 —— 否则「白名单外不接管」先拦下，同样验不到 query；
+       ③ 落地是 200 的真读者页 —— 夹具只有两篇，?page=2 是超页 404，
+          404 页不放导航也不加载 pjax.js，下一条 /about 断言会在它上面恒真（空集假绿）。
+     用 ${A}?pjax-probe=1 一次满足三条，验的是「带 query 走整页」这个关系，
+     不是页码取值，也不是分页控件本身。 */
   const probeSel = 'a[data-pjax-query-probe="1"]';
-  await page.evaluate(() => {
-    const real = document.querySelector('nav.pagination a[rel="next"]');
-    if (real) {
-      real.setAttribute('data-pjax-query-probe', '1');
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = '/?page=2';
-    a.textContent = '下一页 →';
-    a.setAttribute('data-pjax-query-probe', '1');
-    document.body.appendChild(a);
-  });
+  await page.evaluate((a) => {
+    const el = document.createElement('a');
+    el.href = `${a}?pjax-probe=1`;
+    el.textContent = '带 query 的探针';
+    el.setAttribute('data-pjax-query-probe', '1');
+    document.body.appendChild(el);
+  }, A);
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }),
     page.evaluate((sel) => document.querySelector(sel).click(), probeSel),
@@ -159,7 +160,7 @@ try {
     gen: document.documentElement.dataset.pjaxGen,
   }));
   check('带 query 的链接整页跳转（标记消失）', paged.mark === undefined, `mark=${paged.mark}`);
-  check('分页地址正确', paged.search.indexOf('page=2') >= 0, paged.search);
+  check('探针地址正确', paged.search.indexOf('pjax-probe=1') >= 0, paged.search);
 
   /* 白名单外：/about 不是 Pjax 目标，同样整页 */
   await Promise.all([
@@ -195,6 +196,16 @@ try {
     }
   });
   check('Service Worker 已接管（否则这条边界验不了）', sw.ok && sw.controlled === true, sw.ok ? `controlled=${sw.controlled}` : sw.why);
+
+  /* 靶子现取：从当前首页挑一篇非 A 的站内文章链接。CI 夹具只有两篇、
+     本地库有线上导进来的 51 篇，写死 slug 会在夹具上找不到（与 ?page=2 同族）。 */
+  B = await page.evaluate((a) => {
+    const link = [...document.querySelectorAll('a[href^="/p/"]')].find(
+      (el) => el.getAttribute('href') !== a && !el.getAttribute('href').includes('?')
+    );
+    return link ? link.getAttribute('href') : '';
+  }, A);
+  if (!B) throw new Error('首页找不到第二篇文章当 SW 边界靶子（夹具不全）');
 
   const pagesBefore = sw.keys || [];
   reqs.length = 0;
