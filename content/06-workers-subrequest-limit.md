@@ -147,6 +147,8 @@ export default {
 
 这个错的根因是**调度配额**，不是网络。看到超时就先去数 fetch 次数，别去查 DNS、别去换 region、别去加 timeout——都没有用。
 
+这篇讲限额本身怎么伪装成超时。真实功能里被它坑住的例子见 [用 Worker Cron 做友链存活检测](/p/worker-cron-friend-check)。
+
 系列里的另外三篇：[D1 报错 no such table](/p/d1-no-such-table)、[wrangler deploy 失败对照](/p/wrangler-deploy-errors)、[Cannot perform I/O on behalf of a different request](/p/workers-io-different-request)。
 
 #cloudflare #workers #debugging #javascript

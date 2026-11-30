@@ -27,6 +27,8 @@
     "build:css": "node scripts/build-css.mjs",
     "build:sri": "node scripts/build-css.mjs && node scripts/build-sri.mjs",
     "fix:hidden": "node scripts/hidden-guard.mjs --fix",
+    "content:export": "node scripts/d1-to-md.mjs --write",
+    "content:check": "node scripts/d1-to-md.mjs",
     "assets": "node scripts/optimize-assets.mjs",
     "assets:check": "node scripts/optimize-assets.mjs --check",
     "make:variants": "node scripts/make-variants.mjs",
