@@ -30,6 +30,7 @@ import { getSeriesMeta, setSeriesSummary, MAX_SUMMARY } from './series-meta.js';
 import { refreshSummary, generateSummary, contentHash, hasAI } from './ai.js';
 import { recordPv, recordEvent } from './stats.js';
 import { postCacheDrop } from './postcache.js';
+import { chatList, chatSend, chatHide } from './chat.js';
 
 /* 声明的 MIME 不可信：multipart 里的 file.type 就是客户端随手写的一个字符串，
    直传那条路的 Content-Type 更是完全由浏览器决定。用文件头再认一遍，两者打架时
@@ -1546,6 +1547,26 @@ export async function handleApi(env, request, url, ctx) {
       db.prepare('DELETE FROM comments WHERE id = ?').bind(id),
     ]);
     return json({ ok: true });
+  }
+
+  /* ---- 聊天室 ----
+     读公开（未登录也能看历史），写必须登录 —— 这一条在 chatSend 里判，
+     不放这里：接口层自己守住入口，换个调用方也漏不掉。
+     读体走公共的 readBody，理由同评论：谎报 content-length 的包只能按流数。 */
+  if (path === '/chat' && method === 'GET') return await chatList(env, url, user);
+
+  if (path === '/chat' && method === 'POST') {
+    const rb = await readBody(request, path);
+    if (rb.res) return rb.res;
+    return await chatSend(env, user, request, rb.body);
+  }
+
+  if (path === '/chat/hide' && method === 'POST') {
+    const { user: adm, res } = await requireAdmin(env, request);
+    if (res) return res;
+    const rb = await readBody(request, path, { lenient: true });
+    if (rb.res) return rb.res;
+    return await chatHide(env, adm, rb.body);
   }
 
   /* ---- 友链 ---- */

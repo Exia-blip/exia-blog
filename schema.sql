@@ -173,3 +173,30 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action);
+
+-- 聊天室（迁移 0008）。两张表：消息 + 额度。
+-- 传输层是短轮询而不是长连接：免费计划没有 WebSocket，也没有 Durable Objects
+-- 提供跨实例通道（详见 migrations/0008_chat.sql 的注释）。
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER,
+  name        TEXT NOT NULL,
+  avatar      TEXT NOT NULL DEFAULT '',
+  body        TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'ok',
+  ip          TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_chat_status ON chat_messages(status, id);
+CREATE INDEX IF NOT EXISTS idx_chat_user   ON chat_messages(user_id);
+
+CREATE TABLE IF NOT EXISTS chat_guard (
+  k         TEXT PRIMARY KEY,
+  day       TEXT NOT NULL DEFAULT '',
+  hits      INTEGER NOT NULL DEFAULT 0,
+  last_ts   INTEGER NOT NULL DEFAULT 0,
+  last_msg  TEXT NOT NULL DEFAULT '',
+  dup       INTEGER NOT NULL DEFAULT 0,
+  until_ts  INTEGER NOT NULL DEFAULT 0,
+  banned    INTEGER NOT NULL DEFAULT 0
+);

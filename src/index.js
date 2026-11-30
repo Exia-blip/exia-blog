@@ -38,6 +38,7 @@ function themeColorMetas(theme) {
 <meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)">`;
 }
 import { statsPage, prunePv } from './stats.js';
+import { pruneChat } from './chat.js';
 import {
   healthPage,
   queuePage,
@@ -3306,6 +3307,11 @@ export default {
     // 统计明细保留 90 天。cron 每 20 分钟一轮，没必要每轮都删一次，
     // 挑 UTC 20:00（北京 04:00）那一轮做日更清理。
     const utcHour = new Date(event.scheduledTime || Date.now()).getUTCHours();
-    if (utcHour === 20) ctx.waitUntil(prunePv(env));
+    if (utcHour === 20) {
+      ctx.waitUntil(prunePv(env));
+      // 聊天只留最近 2000 条 + 7 天没动过的额度行。和统计同一轮，
+      // 不另开 cron —— 一天一次够，多了只是在烧 D1 的写额度。
+      ctx.waitUntil(pruneChat(env).catch((e) => console.error('pruneChat', e?.message || e)));
+    }
   },
 };

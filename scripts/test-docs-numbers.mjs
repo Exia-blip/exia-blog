@@ -35,7 +35,12 @@ function schemaCounts() {
   for (const f of files) {
     const sql = fs.readFileSync(path.join(dir, f), 'utf8').replace(/--[^\n]*/g, '');
     for (const m of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+([A-Za-z_]+)/gi)) tables.add(m[1].toLowerCase());
-    for (const m of sql.matchAll(/CREATE INDEX(?:\s+IF NOT EXISTS)?\s+([A-Za-z_]+)/gi)) indexes.add(m[1].toLowerCase());
+    /* `CREATE UNIQUE INDEX` 也得数。原来只认 `CREATE INDEX`，0007 那条
+       `CREATE UNIQUE INDEX idx_tags_name_nocase` 就被静默漏掉了 ——
+       README 少报一个索引，而本脚本照样绿：判据比库存弱，绿得没有意义（P-133）。 */
+    for (const m of sql.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX(?:\s+IF NOT EXISTS)?\s+([A-Za-z_]+)/gi)) {
+      indexes.add(m[1].toLowerCase());
+    }
   }
   return { tables, indexes, files };
 }
