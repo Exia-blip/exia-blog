@@ -259,11 +259,10 @@ nav.top .active, nav.top [aria-current="page"] { color: var(--accent); backgroun
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* .btn 是这条纪律里唯一**真踩了**的一处：它自带 display:inline-flex，
    而 friends 页那个「取消」按钮就是 <button class="btn" hidden> 起步的 ——
-   hidden 从来没生效过，登录后打开友链页「取消」一直挂在那儿。
-   另两个（编辑器的系列简介块、评论区的 Turnstile 槽）现在都没声明 display，
-   属于「碰巧安全」，一起写死，免得以后谁给它们加 display 时又踩一次。
-   细则见 scripts/check-hidden.mjs。 */
-.btn[hidden], .si-box[hidden], .ts-wrap[hidden] { display: none; }
+   hidden 从来没生效过，登录后打开友链页「取消」一直挂在那儿，必须显式兜住。
+   其余「碰巧安全」的元素不写死：`scripts/hidden-guard.mjs` 会在谁给它们加了
+   display、hidden 真被顶掉时报红并补回，不必现在花预算买保险。 */
+.btn[hidden] { display: none; }
 
 input[type="text"], input[type="url"], input[type="email"], textarea, select {
   width: 100%;
@@ -369,7 +368,6 @@ main:focus { outline: none; }
   font-size: 11px; line-height: 20px; text-align: center; cursor: pointer;
   transition: color var(--t), background-color var(--t);
 }
-.search-clear[hidden] { display: none; }
 .search-clear:hover { color: var(--fg); background: var(--line); }
 
 /* min-height 让分类栏在接口回来前也占着位，避免内容整体往上一跳 */
@@ -952,7 +950,6 @@ a.cat-chip:hover { filter: brightness(0.96); }
 /* 就近表单报错：输入框红边 + 字段下方一行说明，复用 --red，暗色自适应。
    与读者侧无同名类，作用域只由 editor.html 的 .field-error / .invalid 触发。 */
 .field-error { font-size: 11.5px; color: var(--red); line-height: 1.5; }
-.field-error[hidden] { display: none; }
 input.invalid, textarea.invalid {
   border-color: var(--red) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 16%, transparent);
@@ -1335,11 +1332,9 @@ body.editor-page, body.stat-page {
 }
 .stat-page .adm-fr-op:hover { border-color: var(--accent); background: var(--accent-soft); }
 
-/* 后台两处用 hidden 切换的块（历史版本预览 textarea、友链行内编辑表单）。
-   它们现在都没声明 display，靠 UA 的 [hidden]{display:none} 还压得住 ——
-   属于「碰巧安全」：谁哪天给 .adm-hist-preview 加一句 display:block，
-   预览就再也收不起来，而且没有任何报错。同 .chat-dot 那条（见页脚段）。 */
-.adm-hist-preview[hidden], .adm-fr-edit[hidden] { display: none; }
+/* 后台两处用 hidden 切换的块（历史版本预览 textarea、友链行内编辑表单）
+   现在都没声明 display，靠 UA 的 [hidden]{display:none} 就够了。
+   谁哪天给它们加了 display、hidden 真被顶掉，hidden-guard --check 会报红。 */
 
 /* 评论审核：开关行 + 待审行 + 内容预览 + 通过/驳回（绿/红描边）+ 空态 */
 .stat-page .adm-cmt-toggle {
@@ -3104,8 +3099,8 @@ mark {
   transition: background-color .16s;
 }
 .lb-close:hover { background: rgba(255, 255, 255, .28); }
-/* 左右切换：只有一张图时 JS 给按钮挂 hidden，这里显式兜住 display，
-   否则 .lb-nav 的 display:grid 会盖掉 UA 的 [hidden]{display:none}。 */
+/* 左右切换：只有一张图时 JS 给按钮挂 hidden。现在 .lb-nav 没写 display，
+   UA 那条压得住；前面注释里提的 display:grid 是旧版本，已移除。 */
 .lb-nav {
   position: absolute; top: 50%; transform: translateY(-50%);
   width: 42px; height: 42px; border: 0; border-radius: 50%;
@@ -3116,7 +3111,6 @@ mark {
 .lb-nav:hover { background: rgba(255, 255, 255, .28); }
 .lb-prev { left: 18px; }
 .lb-next { right: 18px; }
-.lb-nav[hidden] { display: none; }
 .lb-counter {
   position: absolute; bottom: 16px; left: 0; right: 0;
   text-align: center; color: rgba(255, 255, 255, .8);

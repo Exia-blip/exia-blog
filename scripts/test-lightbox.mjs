@@ -78,7 +78,11 @@ t('样式齐备：遮罩 / 箭头 / 计数器 / reduced-motion', () => {
   assert.match(css, /\.lb\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*10000/, '缺灯箱遮罩样式');
   assert.match(css, /\.lb-stage\s*\{[^}]*touch-action:\s*none/, '灯箱应关掉手势');
   assert.match(css, /\.lb-nav\s*\{[^}]*position:\s*absolute/, '缺左右箭头样式');
-  assert.match(css, /\.lb-nav\[hidden\]\s*\{\s*display:\s*none/, '单图时箭头没藏干净');
+  /* 箭头自身不声明 display，UA 的 [hidden]{display:none} 就够；真加了 display，
+     hidden-guard --check 会报红并补回。这里守的是「没有 display」这个前提。 */
+  const navRules = css.match(/\.lb-nav[^{}]*\{[^{}]*\}/g) || [];
+  const navDisplay = navRules.filter((r) => !/\[hidden\]/.test(r.split('{')[0]) && /display\s*:/.test(r));
+  assert.equal(navDisplay.length, 0, '单图时箭头藏不干净：.lb-nav 上写了 display，hidden 会被顶掉');
   assert.match(css, /\.lb-counter\s*\{/, '缺张数计数器样式');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.lb/, '灯箱未尊重 reduced-motion');
 });

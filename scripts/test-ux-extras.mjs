@@ -61,7 +61,12 @@ assert.ok(index.includes('syncClear()'), '清除显隐未接线');
 assert.match(index, /e\.key !== '\/'/, '缺 / 快捷键判据');
 assert.match(index, /t\.isContentEditable/, '快捷键未排除可编辑区');
 assert.match(index, /function applyQuery\(\)/, '清除后应复用查询逻辑');
-assert.match(css, /\.search-clear\[hidden\]\s*\{\s*display:\s*none/, '清除按钮缺 hidden 样式');
+/* 不写死 `.search-clear[hidden]{display:none}`：按钮自身没声明 display 时，
+   UA 那条就够了；真有人给它加了 display，hidden-guard --check 会报红并补回。
+   这里守的是那个前提本身。 */
+const clearRules = css.match(/\.search-clear[^{}]*\{[^{}]*\}/g) || [];
+const clearWithDisplay = clearRules.filter((r) => !/\[hidden\]/.test(r.split('{')[0]) && /display\s*:/.test(r));
+assert.equal(clearWithDisplay.length, 0, '.search-clear 上写了 display，hidden 会被顶掉');
 ok('搜索 / 快捷键排除输入控件，清除按钮复用查询逻辑');
 
 console.log(`\nux extras: ${pass} passed`);

@@ -286,13 +286,27 @@ t('B-12 红点的 hidden 必须压过 .chat-dot 的 display（否则空药丸常
   assert.match(CSS, /\.chat-dot\[hidden\]\s*\{\s*display:\s*none/, '没有 .chat-dot[hidden] 规则：hidden 会被 .chat-dot 的 display 顶掉');
 });
 
-t('B-13 页面内被 hidden 切换的另外两个元素也写了兜底（现在是「碰巧安全」）', () => {
-  /* .chat-jump 是 <button>、.chat-tip 是 <p>，目前都没有声明 display，所以
-     UA 的 [hidden]{display:none} 还压得住。但只要有人给 .chat-tip 加一句
-     display:flex 做排版，登录后那句提示就再也隐藏不掉 —— 这种「现在对、以后错」
-     的状态必须靠一条规则封住，不能靠记性。 */
-  const style = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>'));
-  assert.match(style, /\.chat-jump\[hidden\][^{]*\.chat-tip\[hidden\]\s*\{\s*display:\s*none/, 'chat.html 里没有给 .chat-jump / .chat-tip 写 [hidden] 兜底');
+t('B-13 页面内被 hidden 切换的元素不声明 display（否则 UA 那条压不住）', () => {
+  /* .chat-jump 是 <button>、.chat-tip 是 <p>，都没写 display，所以 UA 的
+     [hidden]{display:none} 压得住，不需要在 chat.html 里再写一遍兜底。
+     但这条「碰巧安全」是有条件的：谁给 .chat-tip 加一句 display:flex 做排版，
+     登录后那句提示就再也隐藏不掉。旧版判据靠「写死兜底」封这个口，现在改成
+     验条件本身 —— 一旦有人加了 display，这里立刻红；hidden-guard 也会在
+     --check 里报红并 --fix 补回规则，两道守着同一件事。 */
+  const style = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>'))
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    /* 打印块里的 `display:none !important` 只在纸上生效，屏幕上无关 ——
+       不剥掉它，这条断言会把「打印时藏起来」误当成「屏幕上顶掉 hidden」。 */
+    .replace(/@media\s+print\s*\{[\s\S]*?\n\}/g, '');
+  const plain = [...style.matchAll(/([^{}]*\.chat-(?:jump|tip)[^{}]*)\{([^{}]*)\}/g)].filter(
+    (m) => !/\[hidden\]/.test(m[1])
+  );
+  const withDisplay = plain.filter((m) => /display\s*:/.test(m[2]));
+  assert.equal(
+    withDisplay.length,
+    0,
+    `.chat-jump / .chat-tip 上写了 display（${withDisplay.map((m) => m[1].trim()).join(', ')}）—— hidden 会被顶掉，要么去掉 display，要么让 hidden-guard 补兜底`
+  );
 });
 
 let pass = 0;
