@@ -50,7 +50,11 @@ const t = (name, fn) => {
 
 const css = read('public/style.css');
 const themeJs = read('public/theme.js');
-const themeFiles = readdirSync(new URL('public/theme', ROOT)).filter((f) => f.endsWith('.css'));
+/* 外部主题文件清单。2026-11-30 起只剩一套内联主题，public/theme/ 里一个 css 都没有：
+   本机残留着空目录（readdir 返回 []），CI 上连目录都没有（直接 ENOENT）。
+   这里必须自己容错，不能指望「反正本地是绿的」。 */
+const themeDir = new URL('public/theme', ROOT);
+const themeFiles = existsSync(themeDir) ? readdirSync(themeDir).filter((f) => f.endsWith('.css')) : [];
 const themeIds = themeFiles.map((f) => f.replace(/\.css$/, ''));
 /* 默认主题：wrangler.jsonc 的 SITE_THEME。它是唯一允许把骨架规则写进主表的主题 ——
    默认主题的样式必须和第一个请求一起到，否则首屏多一个 RTT。 */
