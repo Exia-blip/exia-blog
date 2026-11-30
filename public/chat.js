@@ -25,6 +25,11 @@ import { KEY as SEEN_KEY } from './chat-badge.js';
 export const MAX_LEN = 500;
 export const BASE_MS = 10000;
 export const MAX_MS = 40000;
+/* 占位块的三态文案。空房和连不上是两件事，别都停在「正在加载…」——
+   那句是给「还没拉到」用的，拉到了就该换掉（P-146）。 */
+export const LOADING_TEXT = '正在加载…';
+export const EMPTY_TEXT = '还没有人说话';
+export const FAIL_TEXT = '连不上，稍后自动重试';
 
 /** 第 n 档退避间隔。0 档 = 基线上限，之后翻倍，到 max 封顶。 */
 export function nextGap(step, base = BASE_MS, max = MAX_MS) {
@@ -193,8 +198,13 @@ export function mountChat(doc = document) {
     if (grew) {
       if (stick) scrollBottom(true);
       else markJump(true);
-      log.querySelector('.chat-empty')?.remove();
     }
+    /* 占位块的去留跟「有没有消息」走，不跟「这次长没长」走。
+       原来只在 grew 时摘，于是空房（接口回 messages: []）永远停在「正在加载…」——
+       房间刚建好那天，每个访客看到的都是这句转不完的话（P-146）。 */
+    const ph = log.querySelector('.chat-empty');
+    if (list.length) ph?.remove();
+    else if (ph && ph.textContent !== EMPTY_TEXT) ph.textContent = EMPTY_TEXT;
     saveSeen();
     return grew;
   }
@@ -248,6 +258,9 @@ export function mountChat(doc = document) {
       // 拿不到就退避，别在断网时 10 秒一次白烧额度；下次成功会复位
       step += 1;
       setLit('err', '连接不畅，稍后重试');
+      /* 一条都没拉到过的话，占位得说清楚是「连不上」，不是「正在加载」。 */
+      const ph = log.querySelector('.chat-empty');
+      if (!list.length && ph && ph.textContent !== FAIL_TEXT) ph.textContent = FAIL_TEXT;
     }
     schedule();
   }
@@ -402,7 +415,7 @@ export function mountChat(doc = document) {
   log.textContent = '';
   const empty = doc.createElement('div');
   empty.className = 'chat-empty';
-  empty.textContent = '正在加载…';
+  empty.textContent = LOADING_TEXT;
   log.append(empty);
 
   tick();

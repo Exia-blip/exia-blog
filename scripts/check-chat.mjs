@@ -301,6 +301,34 @@ try {
   await wait(2500);
   const badgeReqs = polls.length - badgeFrom;
   check('首页只为红点打一次请求（2.5 秒后不再增加）', badgeReqs === 1, `这次加载发了 ${badgeReqs} 次 /api/chat`);
+
+  /* ---- ⑫ 空房：占位必须换成空态 ----
+     房间刚建好时接口回 messages: []，占位如果只在「这次长长了」时摘，
+     就永远停在「正在加载…」。这条用例是补上的那半 —— 之前所有用例都喂非空数据（P-146）。 */
+  const savedFeed = feed;
+  feed = [];
+  await page.goto(`${BASE}/chat?cb=${Date.now() + 4}`, { waitUntil: 'networkidle2', timeout: 45000 });
+  try {
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('.chat-empty');
+        return el && el.textContent !== '正在加载…';
+      },
+      { timeout: 8000 }
+    );
+  } catch {
+    /* 超时就走下面的断言，让它红并打出实际文案 */
+  }
+  const emptyRoom = await page.evaluate(() => ({
+    text: document.querySelector('.chat-empty')?.textContent || '',
+    rows: document.querySelectorAll('.cm').length,
+  }));
+  check(
+    '空房显示空态，而不是一直停在「正在加载…」',
+    emptyRoom.text === '还没有人说话' && emptyRoom.rows === 0,
+    JSON.stringify(emptyRoom)
+  );
+  feed = savedFeed;
 } catch (e) {
   bad++;
   console.error(`\n  检查自己崩了：${e && e.message}`);

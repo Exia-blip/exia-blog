@@ -1539,6 +1539,16 @@
 
 ---
 
+## P-146 占位只在「这次长长了」时摘，空房就永远停在「正在加载…」
+
+- **现象**：线上 `/chat` 一直是「正在加载…」，状态灯却显示「已连接」，`/api/chat` 也回 200 `{"ok":true,"last":0,"messages":[]}`。房间刚建好、一条消息都没有的那天，每个访客看到的都是这句转不完的话。
+- **根因**：摘占位那句写在 `if (grew)` 里 —— `grew` 是「这次比上次多了几条」。空房时 `merge` 一条也没加，`grew` 为 false，整段跳过。占位的去留被绑在「增量」上，而它该绑在「有没有消息」上。之所以一直没被发现：`check-chat.mjs` 的夹具永远喂两条消息，「加载完把占位摘掉」这条断言也就永远走的是 grew 分支 —— 判据的输入集合里根本没有「空」这个真实状态。
+- **复现**：`curl https://exia.de5.net/api/chat` → `messages: []`；headless 打开线上页 → `.chat-empty` 文案仍是「正在加载…」、`.cm` 0 条、`.chat-lit` 为 `已连接`。把 `check-chat.mjs` 的 `feed` 临时置空，旧断言「empty === false」立刻红。
+- **断言**：`scripts/check-chat.mjs` ⑫ 空房用例 —— `feed` 置空后重新打开 `/chat`，等 `.chat-empty` 的文案不再是「正在加载…」，再断言它等于「还没有人说话」且 `.cm` 为 0 条。改坏复验：把逻辑退回 `if (grew) remove` → 该条红并打出 `{"text":"正在加载…","rows":0}`；恢复即绿。同时 `tick()` 的 catch 里对「一条都没拉到」把占位换成「连不上，稍后自动重试」，不让网络错误也伪装成加载中。
+- **出处**：`public/chat.js`（`apply()` 的占位处理、`tick()` catch、`LOADING_TEXT`/`EMPTY_TEXT`/`FAIL_TEXT`）、`scripts/check-chat.mjs`（⑫ 空房）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

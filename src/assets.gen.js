@@ -7,7 +7,7 @@ export const ASSET_HASH = {
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
   'boot.js': { v: 'fb16b976e8', i: 'sha384-X6G/DqWbNu2eBxp3ELG+UxRTRcDpPCkH5Kui/RnUISl+YT9jXRs+ODSQ566FuHGJ' },
   'chat-badge.js': { v: '4ea20520e6', i: 'sha384-r8Sgy06fS8mIs7cc8BP2sRnyGnJlaEY0HccyL7cEGfIOqixDsvkF5KVP2TlIXRoF' },
-  'chat.js': { v: 'e4e4eb10ca', i: 'sha384-k7nGdEmYnb4Vdu4T1lYJAb16hfNCVSBrdPiQQ342Pf8yNfUJroQAPN2slJHc/bC5' },
+  'chat.js': { v: 'a7d59f4444', i: 'sha384-cpvVrfVbTGolfvWLYnN8dh1CQcF9pgrLCXNEYMkPtqZC50PQpaFChWnUOKjh/Hnw' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },
