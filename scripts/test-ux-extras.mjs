@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const post = readFileSync('public/post.html', 'utf8');
+const app = readFileSync('public/app.js', 'utf8');
 const index = readFileSync('public/index.html', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const theme = readFileSync('public/theme.js', 'utf8');
@@ -18,23 +19,23 @@ assert.ok(/link\[rel="canonical"\]/.test(post), '没读 canonical —— 会复�
 assert.ok(!/share|weibo|twitter|telegram/i.test(post.match(/bindCopyLink[\s\S]*?\n\}/)?.[0] || ''), '不应夹带社交分享');
 ok('复制本文链接只读 canonical，无社交分享');
 
-// ---------- ⑦ 图片灯箱 ----------
-const lbFn = post.match(/function bindLightbox\(\)[\s\S]*?\n\}/)?.[0] || '';
-assert.ok(lbFn, '缺 bindLightbox');
+// ---------- ⑦ 图片灯箱（实现在 app.js，post.html 只接线） ----------
+const lbFn = app.match(/export function bindLightbox\([\s\S]*?\n\}/)?.[0] || '';
+assert.ok(lbFn, 'app.js 缺 bindLightbox');
 assert.ok(post.includes("bindLightbox();"), 'hydrate 未接线灯箱');
-assert.match(lbFn, /\.md-img img/, '灯箱应只认独立成图的 .md-img');
-assert.match(lbFn, /currentSrc \|\| img\.src/, '放大应复用已选中的 R2 图片 URL');
-assert.ok(!/innerHTML\s*=/.test(post.match(/function ensureLb\(\)[\s\S]*?\n\}/)?.[0] || ''), '灯箱不该用 innerHTML 拼结构');
-assert.ok(/createElement/.test(post.match(/function ensureLb\(\)[\s\S]*?\n\}/)?.[0] || ''), '灯箱应纯 DOM 创建');
+assert.match(lbFn, /\.md-img img/, '灯箱应认独立成图的 .md-img');
+assert.match(app, /currentSrc \|\| img\.src/, '放大应复用已选中的 R2 图片 URL');
+assert.ok(!/innerHTML\s*=/.test(app.match(/function ensureLb\(\)[\s\S]*?\n\}/)?.[0] || ''), '灯箱不该用 innerHTML 拼结构');
+assert.ok(/createElement/.test(app.match(/function ensureLb\(\)[\s\S]*?\n\}/)?.[0] || ''), '灯箱应纯 DOM 创建');
 assert.match(css, /\.lb\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*10000/, '缺灯箱遮罩样式');
 assert.match(css, /\.lb-stage\s*\{[^}]*touch-action:\s*none/, '灯箱应关掉手势（新取舍：无双指缩放）');
 assert.ok(!/pinch-zoom/.test(css), '不应再放行双指缩放（新取舍已砍）');
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.lb/, '灯箱未尊重 reduced-motion');
 // 移动端上滑关闭：touchstart 记起点 + touchend 判位移
-assert.match(post, /stage\.addEventListener\('touchstart'/, '缺 touchstart 起点记录');
-assert.match(post, /stage\.addEventListener\('touchend'/, '缺 touchend 位移判断');
-assert.match(post, /Math\.abs\(dy\)\s*>\s*64/, '上滑关闭阈值缺失');
-ok('灯箱 DOM 创建、只认 .md-img、上滑关闭 + reduced-motion，无双指缩放');
+assert.match(app, /stage\.addEventListener\(\s*'touchstart'/, '缺 touchstart 起点记录');
+assert.match(app, /stage\.addEventListener\(\s*'touchend'/, '缺 touchend 位移判断');
+assert.match(app, /Math\.abs\(dy\)\s*>\s*64/, '上滑关闭阈值缺失');
+ok('灯箱实现在 app.js，DOM 创建、认 .md-img、上滑关闭 + reduced-motion');
 
 // ---------- ⑧ 主题过渡 ----------
 assert.ok(theme.includes('flashTransition()'), 'apply 未触发过渡');

@@ -2211,6 +2211,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   letter-spacing: -0.025em;
 }
 :root[data-theme="anzhiyu"] .post-head .meta { justify-content: center; }
+:root[data-theme="anzhiyu"] .post-head .meta .read-meta { font-size: 12px; margin-inline-start: 0; }
 :root[data-theme="anzhiyu"] .post-head .meta > span[style] { margin-left: 0 !important; }
 :root[data-theme="anzhiyu"] .post-lead {
   background: color-mix(in srgb, var(--accent) 6%, var(--card));
@@ -2624,8 +2625,24 @@ mark {
   transition: background-color .16s;
 }
 .lb-close:hover { background: rgba(255, 255, 255, .28); }
+.lb-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, .14); color: #fff;
+  font-size: 26px; line-height: 42px; cursor: pointer;
+  transition: background-color .16s;
+}
+.lb-nav:hover { background: rgba(255, 255, 255, .28); }
+.lb-prev { left: 18px; }
+.lb-next { right: 18px; }
+.lb-nav[hidden] { display: none; }
+.lb-counter {
+  position: absolute; bottom: 16px; left: 0; right: 0;
+  text-align: center; color: rgba(255, 255, 255, .8);
+  font: 12px/1.4 var(--mono); pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .lb, .lb-close { transition: none; }
+  .lb, .lb-close, .lb-nav { transition: none; }
 }
 
 .page-head { padding: 42px 0 26px; }
@@ -3137,4 +3154,23 @@ main.desk .tax-cell { border-color: var(--line); }
   main.home .post-card:active { transform: scale(0.995); }
   .hero-btn:active { filter: brightness(0.96); }
   main.home .post-card, .hero-btn, .hero-feature { -webkit-tap-highlight-color: transparent; }
+}
+
+header.site.immersive {
+  transition: transform .18s ease, opacity .18s ease;
+}
+header.site.immersive.immersive-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  header.site.immersive { transition: none; }
+  header.site.immersive.immersive-hidden {
+    display: none;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
 }

@@ -2550,6 +2550,9 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   letter-spacing: -0.025em;
 }
 :root[data-theme="anzhiyu"] .post-head .meta { justify-content: center; }
+/* 字数 / 阅读时长这一格沿用 .read-meta 的 --muted 文字色，不另起变量；
+   这里只把字号与间距对齐 meta 行，避免 flex gap 之外再多出 6px。 */
+:root[data-theme="anzhiyu"] .post-head .meta .read-meta { font-size: 12px; margin-inline-start: 0; }
 :root[data-theme="anzhiyu"] .post-head .meta > span[style] { margin-left: 0 !important; }
 :root[data-theme="anzhiyu"] .post-lead {
   background: color-mix(in srgb, var(--accent) 6%, var(--card));
@@ -3074,8 +3077,26 @@ mark {
   transition: background-color .16s;
 }
 .lb-close:hover { background: rgba(255, 255, 255, .28); }
+/* 左右切换：只有一张图时 JS 给按钮挂 hidden，这里显式兜住 display，
+   否则 .lb-nav 的 display:grid 会盖掉 UA 的 [hidden]{display:none}。 */
+.lb-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, .14); color: #fff;
+  font-size: 26px; line-height: 42px; cursor: pointer;
+  transition: background-color .16s;
+}
+.lb-nav:hover { background: rgba(255, 255, 255, .28); }
+.lb-prev { left: 18px; }
+.lb-next { right: 18px; }
+.lb-nav[hidden] { display: none; }
+.lb-counter {
+  position: absolute; bottom: 16px; left: 0; right: 0;
+  text-align: center; color: rgba(255, 255, 255, .8);
+  font: 12px/1.4 var(--mono); pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .lb, .lb-close { transition: none; }
+  .lb, .lb-close, .lb-nav { transition: none; }
 }
 
 
@@ -3759,4 +3780,29 @@ main.desk .tax-cell { border-color: var(--line); }
   .hero-btn:active { filter: brightness(0.96); }
   /* iOS 的灰色高亮方块会盖住圆角 */
   main.home .post-card, .hero-btn, .hero-feature { -webkit-tap-highlight-color: transparent; }
+}
+
+/* ============ 沉浸式状态栏（仅文章页） ============
+   JS 只在 .post-body 存在时给 header.site 挂 immersive / immersive-hidden；
+   下滚收起、上滚恢复，顶部全显。写 transform 而不改 position/height：
+   sticky 头栏仍占着文档流的位置，收起时正文不会跟着跳一截。
+   transition 180ms（克制档），will-change 只挂在收起态，不常驻提层。 */
+header.site.immersive {
+  transition: transform .18s ease, opacity .18s ease;
+}
+header.site.immersive.immersive-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动效：不做位移/淡出过渡，直接 display 切换 */
+  header.site.immersive { transition: none; }
+  header.site.immersive.immersive-hidden {
+    display: none;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
 }

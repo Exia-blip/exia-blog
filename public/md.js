@@ -523,6 +523,25 @@ const unesc = (s) =>
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&');
 
+/* 文章页字数与预计阅读时长：只认已经渲染好的正文 HTML，不重新解析 Markdown。
+   代码块（含语言标签与「复制」按钮）与行内 code 都不计入 —— 技术文章里大段代码
+   动辄上千字，算进去阅读时长会翻倍，而读者根本不是逐字读代码。
+   CJK 按字、西文按词（与 utils.wordCount 同口径），300 字/分钟向上取整；
+   空正文两个值都是 0，不硬凑「1 分钟」。返回纯数字，不含任何 HTML。 */
+export function wordStatsFromHtml(html = '') {
+  const text = unesc(
+    String(html || '')
+      .replace(/<div class="code-head">[\s\S]*?<\/div>/g, ' ')
+      .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, ' ')
+      .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+  );
+  const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
+  const latin = (text.match(/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*/g) || []).length;
+  const words = cjk + latin;
+  return { words, minutes: words === 0 ? 0 : Math.max(1, Math.ceil(words / 300)) };
+}
+
 /**
  * 从渲染好的正文 HTML 里抽 h2，给侧边目录用。
  * 故意不重新解析 Markdown：id 的生成规则只该有一份，两套迟早漂移成"目录点了跳偏"。

@@ -1,10 +1,10 @@
 import { handleApi, listPosts, archiveData, attachTags, friendsData, tagsData, liveSql, tagHasLivePosts, TAG_AGG, splitTagStr, CONTENT_LEN } from './api.js';
 import { loginRedirect, handleCallback, logout, authStatus, currentUser, ownerOrAdmin } from './auth.js';
-import { html, json, umamiOn, collectOrigins, metaDesc, sqlIso, tagOf, localDay, localParts, siteOrigin, hostRedirect, isLocalHost, wordCount, pageParams } from './utils.js';
+import { html, json, umamiOn, collectOrigins, metaDesc, sqlIso, tagOf, localDay, localParts, siteOrigin, hostRedirect, isLocalHost, pageParams } from './utils.js';
 import { checkFriends, checkSelfHealth, sweepComments } from './cron.js';
 import { themeCssTag, themeCssPath, getSite } from './settings.js';
 import { themeBootTag } from './themeboot.js';
-import { extractExcerpt, readingTime, renderBody, tocOf } from '../public/md.js';
+import { extractExcerpt, renderBody, tocOf, wordStatsFromHtml } from '../public/md.js';
 import { coverOf, autoThumb, isAutoCover, ogCoverOf, thumbOf } from './cover.js';
 import { avatarSrc, avatarTone, safeWebsite } from '../public/avatar.js';
 import { rankRelated } from './related.js';
@@ -1306,8 +1306,10 @@ async function servePostPage(env, request, slug) {
      空串（还没回填的历史行）退回现算，两种情况页面完全一致。 */
   const bodyHtml = post.html_content || sanitizeHtml(renderBody(post.content));
   const words = String(post.content || '').replace(/\s/g, '').length;
-  const reading = readingTime(post.content);
-  const wordTotal = wordCount(post.content);
+  /* 字数和阅读时长都从已经渲染好的正文算，不再解析一遍 Markdown：
+     发布时 html_content 已经渲染+消毒落库，这里重解析既多花一次 CPU，
+     又会和浏览器预览的口径漂移。 */
+  const { words: wordTotal, minutes: reading } = wordStatsFromHtml(bodyHtml);
 
   const lead = post.summary
     ? `<aside class="post-lead"><span class="lead-tag">${post.summary_src === 'ai' ? 'AI 摘要' : '摘要'}</span><p>${esc(
@@ -1392,8 +1394,7 @@ async function servePostPage(env, request, slug) {
           ${post.avatar ? `<img class="avatar-xs" src="${esc(avatarSrc(post.avatar, 32))}" alt="" width="20" height="20" loading="lazy" decoding="async" fetchpriority="low">` : ''}
           <span>${esc(post.author_name || post.login || '')}</span>
           <span class="sep-dot">${esc(fmtDay(post.published_at || post.created_at))}</span>
-          <span class="sep-dot">${reading} 分钟阅读</span>
-          <span class="sep-dot read-meta">${wordTotal} 字</span>
+          <span class="sep-dot read-meta">字数 ${wordTotal} · 约 ${reading} 分钟</span>
           ${
             post.updated_at && fmtDay(post.updated_at) !== fmtDay(post.published_at || post.created_at)
               ? `<span class="sep-dot">更新于 ${esc(fmtDay(post.updated_at))}</span>`

@@ -20,9 +20,13 @@
 </main>
 
 <script type="module">
-import { api, fmtDate, fmtRelative, esc, mountHeader, toast, me, site, bindCopyButtons, bindReadingProgress, bindCodeScroll, bindTableScroll, bindInlineCode, refreshRelTimes, enhanceComments, setReadBarPref, enhanceCodeBlocks, lazyIframes } from '/app.js';
+import { api, fmtDate, fmtRelative, esc, mountHeader, toast, me, site, bindCopyButtons, bindReadingProgress, bindImmersiveHeader, bindCodeScroll, bindTableScroll, bindInlineCode, refreshRelTimes, enhanceComments, setReadBarPref, enhanceCodeBlocks, lazyIframes, bindLightbox } from '/app.js';
 import { bindCopyNotice } from '/copy-notice.js';
 import { avatarTone, safeWebsite } from '/avatar.js';
+import { applyCoverAccent } from '/accent-from-cover.js';
+
+// 封面取色越早落 CSS 变量，越不会出现「先用默认蓝再跳成封面色」的闪一下
+applyCoverAccent();
 
 bindCopyButtons(document);
 // 复制正文自动附署名。只挂在文章页 —— 首页复制卡片摘要不需要这段
@@ -104,84 +108,8 @@ function bindReadbarToggle() {
   else meta.appendChild(btn);
 }
 
-/* 正文图片灯箱：只认独立成图的 .md-img（行内图不触发），放大层纯客户端创建，
-   SSR/ETag 一滴不碰。缩放/平移交给浏览器原生 touch-action，不引外部看图库。 */
-let lb = null;
-function ensureLb() {
-  if (lb) return lb;
-  const wrap = document.createElement('div');
-  wrap.className = 'lb';
-  wrap.setAttribute('role', 'dialog');
-  wrap.setAttribute('aria-label', '图片预览');
-  wrap.setAttribute('aria-modal', 'true');
-  wrap.hidden = true;
-  const stage = document.createElement('div');
-  stage.className = 'lb-stage';
-  const im = document.createElement('img');
-  im.className = 'lb-img';
-  im.alt = '';
-  stage.appendChild(im);
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'lb-close';
-  close.setAttribute('aria-label', '关闭预览');
-  close.textContent = '✕';
-  wrap.append(close, stage);
-  document.body.appendChild(wrap);
-  wrap.addEventListener('click', (e) => {
-    if (e.target === wrap || e.target === stage || e.target.closest('.lb-close')) closeLb();
-  });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) closeLb(); });
-  /* 移动端上滑关闭：记 touch 起点，抬手时纵向位移超过阈值就关。
-     只认单指 —— 多指手势已按新取舍砍掉，不在这里复活。
-     passive 监听 + 不 preventDefault，滚动行为不拦截。 */
-  let ty0 = null;
-  stage.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) { ty0 = null; return; }
-    ty0 = e.touches[0].clientY;
-  }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    if (ty0 == null) return;
-    const dy = (e.changedTouches[0]?.clientY ?? ty0) - ty0;
-    ty0 = null;
-    if (Math.abs(dy) > 64) closeLb();
-  }, { passive: true });
-  lb = { wrap, stage, im, close };
-  return lb;
-}
-function openLb(src, alt) {
-  const x = ensureLb();
-  x.im.src = src;
-  x.im.alt = alt || '';
-  x.stage.scrollTop = 0;
-  x.stage.scrollLeft = 0;
-  x.wrap.hidden = false;
-  document.documentElement.style.overflow = 'hidden';
-  requestAnimationFrame(() => x.wrap.classList.add('on'));
-  x.close.focus();
-}
-function closeLb() {
-  if (!lb || lb.wrap.hidden) return;
-  lb.wrap.classList.remove('on');
-  document.documentElement.style.overflow = '';
-  const hide = () => { lb.wrap.hidden = true; };
-  // reduced-motion 下没有淡出过渡，直接隐藏，别留一个看不见还吃事件的层
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) hide();
-  else setTimeout(hide, 180);
-}
-function bindLightbox() {
-  const body = document.querySelector('.post-body');
-  if (!body || body._lbBound) return;
-  body._lbBound = true;
-  body.addEventListener('click', (e) => {
-    const img = e.target.closest('.md-img img');
-    if (!img) return;
-    e.preventDefault();
-    // currentSrc 是浏览器按 srcset 选好的那张（R2 代理链路），命中已有缓存；
-    // 没选定时退回 src。放大层复用同一 URL，不多一次回源。
-    openLb(img.currentSrc || img.src, img.alt);
-  });
-}
+/* 正文图片灯箱的实现已并入 /app.js（全站共用一份，无额外请求）：
+   点 .md img / .md-img img 开大图，Esc / 点遮罩 / ← → 切换。 */
 
 /* SSR 页面只挂事件、不重建 DOM：正文不会重排，滚动位置也不会跳 */
 function hydrate() {
@@ -197,6 +125,7 @@ function hydrate() {
   bindForm();
   mountTurnstile();
   bindReadingProgress(document.querySelector('.post-body'));
+  bindImmersiveHeader(document);
   // 代码块横滚提示、评论时间自愈、长评论折叠：三件事都只依赖已有 DOM，
   // 放在 hydrate 里跑一次就够了 —— SSR 的评论本来就在页面上，不必等接口
   bindCodeScroll(document);
