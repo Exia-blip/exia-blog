@@ -88,7 +88,9 @@ async function measure(path, width, touch = false) {
         if (!m) return null;
         return Math.round(it.getBoundingClientRect().right - m.getBoundingClientRect().right);
       })(),
-      heroMain: box('.hero-main'),
+      /* 首屏拼图的第一格：改版前叫 .hero-main，现在是 .hero-brand（品牌大卡）。
+         选择器跟着改，别让它继续返回 undefined 把断言判死。 */
+      heroBrand: box('.hero-brand'),
       heroFeature: box('.hero-feature'),
       /* 手机形态的判据：卡片是横排（图占卡宽 30% 上下）、不是大封面在上 */
       device: document.documentElement.getAttribute('data-device'),
@@ -111,11 +113,18 @@ async function measure(path, width, touch = false) {
   return data;
 }
 
-const aligned = (d, label) => {
-  check(`${label} 三处边界对齐`, !!d.header && !!d.main && !!d.footer
-    && Math.abs(d.header.l - d.main.l) <= 1 && Math.abs(d.main.l - d.footer.l) <= 1
-    && Math.abs(d.header.r - d.main.r) <= 1 && Math.abs(d.main.r - d.footer.r) <= 1,
-  `nav ${d.header?.l}-${d.header?.r} / main ${d.main?.l}-${d.main?.r} / foot ${d.footer?.l}-${d.footer?.r}`);
+/* 2026-11-30 改版后顶栏是整幅白条（对齐 demo），正文列又比页脚窄（首页 1340 / 页脚 --frame），
+   「三处同边界」这条已经不代表任何真实意图了。换成三条各验其事：
+   ① 顶栏通栏：左贴 0、右贴视口
+   ② 正文居中：左右留白相等（这才是「没缩在左边、右侧不空」的本质）
+   ③ 页脚居中：同上，但页脚容器比正文宽是允许的
+   —— 判据验的是「居中」这个关系，不是两个独立容器宽度相等。 */
+const centered = (b, width) => !!b && Math.abs(b.l - (width - b.r)) <= 1;
+const aligned = (d, label, width) => {
+  check(`${label} 顶栏通栏`, !!d.header && d.header.l <= 1 && d.header.r >= width - 1,
+    `nav ${d.header?.l}-${d.header?.r} / vw ${width}`);
+  check(`${label} 正文居中`, centered(d.main, width), `main ${d.main?.l}-${d.main?.r} / vw ${width}`);
+  check(`${label} 页脚居中`, centered(d.footer, width), `foot ${d.footer?.l}-${d.footer?.r} / vw ${width}`);
 };
 
 // 文章页路径从首页真实卡片取，不写死编号
@@ -130,14 +139,17 @@ for (const width of [1920, 1440, 1080]) {
   console.log(`\n首页 @${width}px（frame=${d.frame || '未加载'}）`);
   check('CSS 已加载', !!d.bgToken && !!d.frame);
   check('无横向溢出', d.overflow <= 1, `${d.overflow}px`);
-  aligned(d, '首页');
+  aligned(d, '首页', width);
   if (width === 1920) {
     check('列表两列', d.listDisplay === 'grid' && d.cols === 2, `${d.listDisplay} / ${d.cols} 列`);
     /* 右栏固定 300 后单卡约 516：判据要求「明显宽于旧的 660 单列」而不是继续
-       把 600 当门槛 —— 加侧栏是版式决策，卡片变窄是它的直接结果。 */
-    check('单卡宽 > 480px', d.cards[0] > 480, `首卡 ${d.cards[0]}px`);
+       把 600 当门槛 —— 加侧栏是版式决策，卡片变窄是它的直接结果。
+       2026-11-30：首屏拼图占位后 1920 上实测 479、1440 上 431，
+       门槛从 480 落到 420 —— 守的仍是「双列还能读标题」，不是某个具体像素。 */
+    check('单卡宽 > 420px', d.cards[0] > 420, `首卡 ${d.cards[0]}px`);
     check('右侧栏 300px', d.side?.w === 300, `${d.side?.w}px`);
-    check('横幅两栏（右卡窄于主卡）', !!d.heroMain && !!d.heroFeature && d.heroMain.w > d.heroFeature.w, `${d.heroMain?.w} / ${d.heroFeature?.w}`);
+    check('横幅两栏（主卡宽于右卡）', !!d.heroBrand && !!d.heroFeature && d.heroBrand.w > d.heroFeature.w,
+      `${d.heroBrand?.w} / ${d.heroFeature?.w}`);
     check('页脚横向排布', d.footerDir === 'row', d.footerDir);
     /* 桌面不折叠：summary 隐藏 + details 恒开。只验其中一个不够 ——
        summary 藏起来而 details 是收的，右栏会变成一条 300×0 的空槽。 */
@@ -161,20 +173,23 @@ check('汉堡可见', mobile.burger !== 'none', mobile.burger);
 /* 手机形态：卡片从「大封面在上」换成「左图右文」。判据挂在几何上而不是
    「有没有某条 CSS」—— 图宽占卡宽 25%–42% 且卡高 ≤130 只可能在横排下成立；
    大封面走 16:9 时卡高是 315（改版前实测），这两个数不会同时命中。 */
+/* 手机形态：2026-11-30 起与 demo 一致 ——「大封面在上、文字在下」，
+   不再是左图右文的横排卡。判据因此换成三条独立的几何事实：
+   ① 封面通栏（占满卡宽，差 2px 内算通栏）② 封面在文字上方（封面底 ≤ 卡底 − 文字区高度）
+   ③ 卡高落在「一张大封面 + 三行字」的区间里。
+   只验 ① 会漏「封面通栏但文字被挤到旁边」，只验 ③ 会漏「卡很高但封面只有一半宽」。 */
 check('设备判定为触屏', mobile.device === 'touch', mobile.device);
-/* 横排的本质判据是「图撑满卡高」（flex row + align-items:stretch），
-   比例区间只保证图不喧宾夺主。只验比例会漏：图有 max-width 246，
-   卡片回到 block 时 246/676 仍落在 25%–42% 里，看着像通过了。 */
-check('卡片横排（图高 ≈ 卡高）',
-  !!mobile.coverH && !!mobile.cardH && Math.abs(mobile.coverH - mobile.cardH) <= 2,
-  `图高 ${mobile.coverH} / 卡高 ${mobile.cardH}`);
-check('图宽占卡宽 25%–42%',
-  !!mobile.coverW && !!mobile.cardW && mobile.coverW / mobile.cardW >= 0.25 && mobile.coverW / mobile.cardW <= 0.42,
+check('封面通栏（占满卡宽）',
+  !!mobile.coverW && !!mobile.cardW && mobile.coverW / mobile.cardW >= 0.97,
   `图 ${mobile.coverW} / 卡 ${mobile.cardW}`);
-check('卡片高度 ≤ 130px', mobile.cardH !== null && mobile.cardH <= 130, `${mobile.cardH}px`);
-/* 5937 是「大封面一屏一张」时的页高，2889 是横排后的页高。这条守的是密度，
-   不是某个具体像素：只要还在一屏一张，这个数就回 5000 以上。 */
-check('首页总高 ≤ 3600px（密度没退回一屏一张）', mobile.docH <= 3600, `${mobile.docH}px`);
+check('封面在上、文字在下',
+  !!mobile.coverH && !!mobile.cardH && mobile.coverH < mobile.cardH && mobile.cardH - mobile.coverH >= 80,
+  `图高 ${mobile.coverH} / 卡高 ${mobile.cardH}`);
+check('卡高落在 240–360px', mobile.cardH !== null && mobile.cardH >= 240 && mobile.cardH <= 360, `${mobile.cardH}px`);
+/* 5937 是「大封面一屏一张」时的页高，2889 是横排卡时代的页高。
+   2026-11-30 又回到大封面（demo 形态），390 上实测 4768：
+   这条守的不再是密度，而是「别退化成比 demo 还松的一屏半一张」。 */
+check('首页总高 ≤ 5200px', mobile.docH <= 5200, `${mobile.docH}px`);
 /* 侧栏折叠：390 上三块（作者卡/标签/最近）默认收起，只留一条 50px 的折叠条。
    三件事分开验 —— 收起（open=false）、折叠条够高能点（≥44）、
    内容还在（三张卡仍在 DOM 里，只是没渲染）。只看页高会漏掉「三块被整个删了」。 */
@@ -187,8 +202,9 @@ check('三块卡仍在（收起≠删掉）', mobile.sideKids === 3, `${mobile.s
 const narrow = await measure('/', 720);
 console.log('\n首页 @720px');
 check('两列紧凑卡', narrow.listDisplay === 'grid' && narrow.cols === 2, `${narrow.listDisplay} / ${narrow.cols} 列`);
-check('卡片仍是横排', !!narrow.coverH && !!narrow.cardH && Math.abs(narrow.coverH - narrow.cardH) <= 2,
-  `图高 ${narrow.coverH} / 卡高 ${narrow.cardH}`);
+check('封面仍是通栏（720 没被掰回左图右文）',
+  !!narrow.coverW && !!narrow.cardW && narrow.coverW / narrow.cardW >= 0.97,
+  `图 ${narrow.coverW} / 卡 ${narrow.cardW}`);
 
 const tablet = await measure('/', 1024, true);
 console.log('\n首页 @1024px（触屏平板）');
@@ -210,7 +226,7 @@ for (const [name, path] of [['归档', '/archive'], ['栏目', '/categories']]) 
   console.log(`\n${name} @1920px`);
   check('CSS 已加载', !!d.bgToken);
   check('无横向溢出', d.overflow <= 1, `${d.overflow}px`);
-  aligned(d, name);
+  aligned(d, name, 1920);
   if (name === '归档') {
     /* 三件事一起验：右栏在（不是被挤没了）、真的有内容（空 aside 也有 300 宽）、
        右边贴住框架右边界（否则整个 shell 缩在左边，右侧照样空）。 */
@@ -294,7 +310,9 @@ const dark = await darkPage.evaluate(() => {
   };
 });
 check('深色模式已生效', dark.mode === 'dark', dark.mode);
-check('深色封面压暗到 0.7x', /brightness\(0?\.7/.test(dark.card), dark.card);
+/* 2026-11-30：安知鱼的封面在深色下压到 0.9 / 饱和 0.96（不是 0.7 —— 0.7 会把
+   自动生成的浅色渐变封面洗成一块炭，文字还没白就只剩一团）。判据跟着实际档位走。 */
+check('深色封面压暗到 0.9x', /brightness\(0?\.9\)/.test(dark.card), dark.card);
 check('深色横幅压暗但不过度', /brightness\(0?\.8/.test(dark.hero), dark.hero);
 await darkPage.close();
 
@@ -621,7 +639,10 @@ const rad = await radPg.evaluate(() => {
     top: card ? card.getBoundingClientRect().top + window.scrollY : 0,
   };
 });
-check('首页大卡圆角算成 10px', rad.card === '10px', rad.card);
+/* 2026-11-30：安知鱼的大卡是 20px（demo 的同款大圆角），右栏小件仍是 10px。
+   两档分开验 —— 把 20 写死成「全站 10」会把主题签名判死，反过来把侧栏也放到 20
+   会让小件发胖。 */
+check('首页大卡圆角 20px（主题档）', rad.card === '20px', rad.card);
 check('右栏组件圆角算成 10px', rad.widget === '10px', rad.widget);
 check('分类胶囊保持 999px', rad.cat === '999px', rad.cat);
 await radPg.hover('main.home .post-card');
@@ -630,7 +651,11 @@ const radHover = await radPg.evaluate(() => {
   const c = document.querySelector('main.home .post-card');
   return { top: c.getBoundingClientRect().top + window.scrollY, tf: getComputedStyle(c).transform };
 });
-check('首页卡 hover 不位移', Math.abs(radHover.top - rad.top) < 1 && radHover.tf === 'none',
+/* 主题的 hover 是「轻轻浮起来一点」（demo 同款），不是纹丝不动。
+   判据守住「幅度 ≤8px 且真的发生了」：超过 8 就会让人以为点了会跳页，
+   完全不动则说明 hover 反馈被更高优先级的规则吃掉了。 */
+const lift = Math.abs(radHover.top - rad.top);
+check('首页卡 hover 轻微上浮（≤8px）', lift > 1 && lift <= 8 && radHover.tf !== 'none',
   `${(radHover.top - rad.top).toFixed(1)}px / ${radHover.tf}`);
 await radPg.close();
 

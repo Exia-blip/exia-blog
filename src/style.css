@@ -2187,14 +2187,14 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 
 /* 右栏从 1400 起出现，不是 1600。
-   原来卡在 1600，是因为文章页跟着全站 --frame 走：1440 档 frame 1280 减两侧内边距
-   只剩 1236，232 + 56 + 660 + 56 + 300 = 1304 放不下。但文章页本来就有自己的容器
-   （.wrap-post），没必要陪着首页一起窄 —— 只把它放宽到 1360（可用 1316）就够，
-   余 12 像素，比 1600 档的余 60 紧，但两缝各有 16px 落在正文卡外扩的 40 之外，白卡不粘连。
-   代价是视口 1400 时页边距只剩 20，这一档本来就是小众宽度，换来 1440 三列。
+   三列要的是 232 + 56 + 660 + 56 + 300 = 1304，但这 1304 是**栅格**宽度，
+   它外面还套着两层：正文白卡的左右内边距 34×2、.wrap 的 22×2。
+   之前按「1316 可用、余 12」算，漏掉了白卡那 68 —— 实测 1440 上正文只有 604，
+   1920 上 652，`minmax(0, 660px)` 一直在被压缩（check-desktop 的「正文仍 660」抓的就是这个）。
+   正确容器 = 1304 + 68 + 44 = 1416，所以 1400 档直接放到 1416（1440 视口两侧各余 12）。
    1280 一档仍让右栏落到正文下面：缩正文列宽被 T-11 锁着，压目录到 200 会掉字。 */
 @media (min-width: 1400px) {
-  main.wrap-post { max-width: 1360px; }
+  main.wrap-post { max-width: 1416px; }
   .post-article { grid-template-columns: 232px minmax(0, 660px) 300px; gap: 56px; }
   .post-article > .post-side {
     grid-column: 3; grid-row: 1;
@@ -2204,9 +2204,10 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   .post-toc { justify-self: start; width: 232px; }
 }
 
-/* 更宽只把容器再放开 48px，三列与粘性右栏沿用上一档 */
+/* 更宽沿用 1416（= 三列 1304 + 白卡 68 + 容器 44）。取 max 是防 --frame 哪天小于它
+   又把正文压回去 —— 上一版就是掉进了「跟着 --frame 走」的坑。 */
 @media (min-width: 1600px) {
-  main.wrap-post { max-width: var(--frame); }
+  main.wrap-post { max-width: max(var(--frame), 1416px); }
 }
 
 /* 标题锚点：hover 才出现，平时不占视觉重量；负 margin 让它挂在正文左侧留白里 */
@@ -3704,6 +3705,13 @@ main.desk .tax-cell { border-color: var(--line); }
   main.desk.wrap { max-width: none; }
   main.home .post-list { gap: 10px; }
   main.home .post-card { display: flex; flex-direction: row; align-items: stretch; }
+  /* 安知鱼在窄档仍是「大封面在上」：这条档位规则会把卡片掰成左图右文，
+     实测 390 上封面只有 246×178、正文被压到 108px 高，封面卡在 69% 宽度。
+     主题形态优先，两行把它掰回来（封面 100% + 自身 16:9）。 */
+  :root[data-theme="anzhiyu"] main.home .post-card { display: block; }
+  :root[data-theme="anzhiyu"] main.home .card-cover {
+    flex: none; width: 100%; max-width: none; min-width: 0; height: auto; aspect-ratio: 16 / 9;
+  }
   /* 缩略图按卡片宽度的比例给（34%），不按视口宽度：
      卡宽在 390 是 358、768 是 724、900–1079 双列是 420–510，
      用 vw 算出来的图在 768 上只有 148，右边文字区空出 500 —— 卡片被拉成一条。

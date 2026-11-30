@@ -1890,7 +1890,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 
 @media (min-width: 1400px) {
-  main.wrap-post { max-width: 1360px; }
+  main.wrap-post { max-width: 1416px; }
   .post-article { grid-template-columns: 232px minmax(0, 660px) 300px; gap: 56px; }
   .post-article > .post-side {
     grid-column: 3; grid-row: 1;
@@ -1901,7 +1901,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 
 @media (min-width: 1600px) {
-  main.wrap-post { max-width: var(--frame); }
+  main.wrap-post { max-width: max(var(--frame), 1416px); }
 }
 
 .md .h-anchor {
@@ -3097,6 +3097,10 @@ main.desk .tax-cell { border-color: var(--line); }
   main.desk.wrap { max-width: none; }
   main.home .post-list { gap: 10px; }
   main.home .post-card { display: flex; flex-direction: row; align-items: stretch; }
+  :root[data-theme="anzhiyu"] main.home .post-card { display: block; }
+  :root[data-theme="anzhiyu"] main.home .card-cover {
+    flex: none; width: 100%; max-width: none; min-width: 0; height: auto; aspect-ratio: 16 / 9;
+  }
   main.home .card-cover {
     flex: 0 0 34%; min-width: 104px; max-width: 246px;
     align-self: stretch; height: auto; aspect-ratio: auto;

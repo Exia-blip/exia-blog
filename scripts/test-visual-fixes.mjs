@@ -227,9 +227,13 @@ t('P3-17 首页卡圆角走 --radius，没有写死的 12px', () => {
   assert.ok(/--radius:\s*10px/.test(rule(':root')), '基准半径不是 10px');
 }, 'P-122');
 
-t('P3-18 首页卡 hover 不位移、封面不缩放，只留边框与底色', () => {
+t('P3-18 基础层首页卡 hover 只换边框与底色（主题那档的位移由 check-desktop 量）', () => {
   const hv = rule('main.home .post-card:hover');
-  assert.ok(hv && !/transform/.test(hv), `首页卡 hover 还有位移：${hv}`);
+  /* 这条只守基础层：安知鱼主题块里另写了 translateY(-5px) + 封面 scale(1.045)，
+     那是 demo 的行为，由 check-desktop 的「轻微上浮 ≤8px」量计算样式。
+     名字里写明「基础层」—— 以前叫「首页卡 hover 不位移」，读起来像全站事实，
+     实际被主题块盖住，属于「判据只验了它自己那一步的产物」。 */
+  assert.ok(hv && !/transform/.test(hv), `基础层首页卡 hover 还有位移：${hv}`);
   assert.ok(!/main\.home \.post-card:hover \.thumb/.test(css), '封面还在 hover 缩放（划过时抖两下）');
   assert.ok(/background:\s*var\(--bg-soft\)/.test(hv), 'hover 没有底色反馈');
   assert.ok(/border-color:\s*color-mix\(in srgb, var\(--accent\) 32%/.test(hv), 'hover 没有边框加深');
