@@ -25,10 +25,12 @@ const check = (name, cond, detail = '') => {
   if (!report('', name, cond, detail)) bad++;
 };
 
-/** 0.4 秒 8kHz 单声道静音 WAV。用它是因为它确定能被解码，而且不用往仓库里塞音频。 */
+/** 8 秒 8kHz 单声道静音 WAV。用它是因为它确定能被解码、不用往仓库里塞音频；
+ *  长度取 8 秒是为了让「热更新不打断播放」那条断言期间它还没放完 ——
+ *  0.4 秒的话会在两次断言之间自然结束，测到的是「放完了」而不是「没被打断」。 */
 function silentWav() {
   const rate = 8000;
-  const samples = Math.floor(rate * 0.4);
+  const samples = Math.floor(rate * 8);
   const buf = Buffer.alloc(44 + samples);
   buf.write('RIFF', 0);
   buf.writeUInt32LE(36 + samples, 4);
@@ -69,15 +71,13 @@ try {
 
   /* ---- 喂一份曲目清单，再验部件真的能用 ---- */
   const wav = silentWav();
+  /* 可变：热更新那几条要在运行中改它，改完由部件自己重取 —— 不许靠刷新页面。 */
+  let playlist = { tracks: [{ title: '检查用音', artist: 'CI', src: TONE }] };
   await page.setRequestInterception(true);
   page.on('request', (r) => {
     const u = new URL(r.url());
     if (u.pathname === '/music.json') {
-      r.respond({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ tracks: [{ title: '检查用音', artist: 'CI', src: TONE }] }),
-      });
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(playlist) });
       return;
     }
     if (u.pathname === TONE) {
@@ -155,7 +155,34 @@ try {
   }));
   check('Esc 收起面板并把焦点还给球', closed.hidden === true && String(closed.focus).indexOf('mu-ball') >= 0, `hidden=${closed.hidden} focus=${closed.focus}`);
 
-  /* 音乐球在 <body> 顶层，Pjax 只换 #site-header 与 <main>，它必须活下来。 */
+  /* ---- 热更新：改了 music.json 不用刷新整页 ---- */
+  await page.evaluate(() => {
+    window.__noReloadMark = 'alive';
+  });
+  playlist = {
+    tracks: [
+      { title: '检查用音', artist: 'CI', src: TONE },
+      { title: '第二首', artist: 'CI', src: TONE + '?n=2' },
+    ],
+  };
+  await new Promise((r) => setTimeout(r, 3200)); // 打开面板时的重取有 3s 节流
+  await page.click('.mu-ball');
+  let hotOk = true;
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('.mu-list button').length === 2, { timeout: 8000 });
+  } catch (e) {
+    hotOk = false;
+  }
+  const hot = await page.evaluate(() => ({
+    mark: window.__noReloadMark,
+    count: document.querySelectorAll('.mu-list button').length,
+    paused: document.querySelector('audio').paused,
+  }));
+  check('改了清单不刷新页面也能看到新曲目', hotOk && hot.count === 2, `count=${hot.count}`);
+  check('热更新没有导致整页重载（标记还在）', hot.mark === 'alive', `mark=${hot.mark}`);
+  check('热更新不打断正在放的那首', hot.paused === false, `paused=${hot.paused}`);
+
+  /* 音乐球挂在 <body> 顶层，Pjax 只换 #site-header 与 <main>，它必须活下来。 */
   await page.evaluate(() => {
     window.__muAlive = !!document.querySelector('.mu-ball');
   });
@@ -170,6 +197,26 @@ try {
     count: document.querySelectorAll('.mu').length,
   }));
   check('Pjax 换页后音乐球还在，且没有长出第二个', survived.ball === true && survived.count === 1, `count=${survived.count}`);
+
+  /* ---- 清单被清空：部件整块撤掉，样式也要回收 ---- */
+  playlist = { tracks: [] };
+  /* 先把面板收起来，下面那次点击才算「打开面板」——重取就是挂在这个动作上的。 */
+  await page.keyboard.press('Escape');
+  await new Promise((r) => setTimeout(r, 3200));
+  await page.click('.mu-ball');
+  let gone = true;
+  try {
+    await page.waitForFunction(() => !document.querySelector('.mu'), { timeout: 8000 });
+  } catch (e) {
+    gone = false;
+  }
+  const after = await page.evaluate(() => ({
+    mu: !!document.querySelector('.mu'),
+    style: [...document.querySelectorAll('head style')].some((s) => s.textContent.indexOf('.mu-ball') >= 0),
+    paused: document.querySelector('audio') ? document.querySelector('audio').paused : null,
+  }));
+  check('清单清空后部件整块撤掉', gone && after.mu === false, `mu=${after.mu}`);
+  check('撤掉时连样式一起回收（head 里不留死规则）', after.style === false, `style=${after.style}`);
 } finally {
   await browser.close();
 }

@@ -86,12 +86,18 @@ t('时间：0 / 65s / 3600s 正常，NaN 与负数退 0:00 而不是 0:NaN', () 
   assert.equal(fmtTime(undefined), '0:00');
 });
 
-t('没有曲目时在注入样式之前就返回（否则白占主样式表预算）', () => {
-  const iEmpty = SRC.indexOf('if (!tracks.length) return;');
-  const iStyle = SRC.indexOf("document.createElement('style')");
-  assert.ok(iEmpty > 0, '找不到「空清单直接返回」那一行');
-  assert.ok(iStyle > 0, '找不到注入样式的代码');
-  assert.ok(iEmpty < iStyle, '空清单的 return 在注入样式之后：没配曲目的站也会下载这段 CSS');
+t('样式只在 mount 里注入，且 mount 只在「清单非空」时被调用', () => {
+  /* 主样式表预算只剩 223 B，这个部件的 CSS 是靠「没曲目就不注入」来不占预算的。
+     判据落在两处：① <style> 只造一次，且在 mount 函数体内；
+     ② refresh 里两处 mount 调用都被 .length 挡住（没取到 / 空清单都不该挂上去）。 */
+  const inject = SRC.split("createElement('style')").length - 1;
+  assert.equal(inject, 1, `<style> 被造了 ${inject} 次，应该只有 mount 里那一处`);
+  const iMount = SRC.indexOf('function mount(');
+  const iStyle = SRC.indexOf("createElement('style')");
+  assert.ok(iMount > 0 && iStyle > iMount, '<style> 不在 mount 函数体内');
+  assert.ok(SRC.includes('if (next.length) mount(next);'), '空清单/没取到时也会 mount');
+  assert.ok(/if \(!next\.length\) \{\s*unmount\(\);/.test(SRC), '清单变空时没有撤掉部件');
+  assert.ok(/style\.remove\(\)/.test(SRC), 'destroy 里没有回收 <style>：撤掉部件后样式还留在 head 里');
 });
 
 t('CSS 用到的每个 --token 都在 src/style.css 里有定义', () => {

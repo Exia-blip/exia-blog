@@ -93,17 +93,44 @@ function write(v) {
   } catch (e) {}
 }
 
-async function boot() {
-  let tracks = [];
-  try {
-    const res = await fetch(SOURCE, { credentials: 'same-origin' });
-    if (!res.ok) return; // 没有 music.json = 没开这个功能，不是错误
-    tracks = pickTracks(await res.json());
-  } catch (e) {
-    return;
-  }
-  if (!tracks.length) return;
+/* 当前挂着的部件。null 表示「没有曲目，什么都不该出现」。
+   换成对象而不是一堆模块级变量，是为了让「就地更新」和「整块撤掉」都只有一条路径。 */
+let ui = null;
+let timer = 0;
+let lastCheck = 0;
 
+const REFRESH_MS = 60000; // 后台对清单的间隔：清单是配置文件，不是数据流
+const OPEN_MS = 3000;     // 打开面板时的最短重取间隔，防止连点刷请求
+
+/** 取一次清单。返回 null 表示「这次没取到」，与「取到了空清单」是两件事 ——
+ *  前者要保持现状（网络抖一下不该把正在听的曲子撤走），后者才该撤。 */
+async function fetchTracks() {
+  try {
+    const res = await fetch(SOURCE, { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return null;
+    return pickTracks(await res.json());
+  } catch (e) {
+    return null;
+  }
+}
+
+/** 两份清单是不是同一份：只比 src 序列。
+ *  标题改了也算「变了」—— 但它不该触发重载音频，所以判等刻意只看 src。 */
+function sameList(a, b) {
+  return a.length === b.length && a.every((t, i) => t.src === b[i].src);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function unmount() {
+  if (!ui) return;
+  ui.destroy();
+  ui = null;
+}
+
+function mount(list) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -127,35 +154,36 @@ async function boot() {
      display:none，不会占位；挂上去才看得见「这一页确实有唯一的播放器」，
      检查也能直接对它断言（游离节点在 DOM 里根本查不到）。 */
   root.appendChild(audio);
+
   const ball = root.querySelector('.mu-ball');
   const panel = root.querySelector('.mu-panel');
   const listEl = root.querySelector('.mu-list');
   const playBtn = root.querySelector('.mu-play');
   const timeEl = root.querySelector('.mu-time');
 
+  let tracks = list;
   const saved = read();
   let cur = Math.min(Math.max(0, Number(saved.i) || 0), tracks.length - 1);
   if (saved.v >= 0 && saved.v <= 1) audio.volume = saved.v;
-
-  listEl.innerHTML = tracks
-    .map(
-      (t, i) =>
-        `<li><button type="button" data-i="${i}"${i === cur ? ' class="on"' : ''}>${esc(t.title)}` +
-        (t.artist ? `<i>${esc(t.artist)}</i>` : '') +
-        `</button></li>`
-    )
-    .join('');
-
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  }
 
   /* 只在「换歌」时写 src。给同一个值重复赋值也会让浏览器重新加载音频，
      而 paint 会被 play/pause 事件调用 —— 不判这一下，暂停一次再播就从头开始。 */
   let loadedSrc = '';
 
+  function paintList() {
+    listEl.innerHTML = tracks
+      .map(
+        (t, i) =>
+          `<li><button type="button" data-i="${i}"${i === cur ? ' class="on"' : ''}>${esc(t.title)}` +
+          (t.artist ? `<i>${esc(t.artist)}</i>` : '') +
+          `</button></li>`
+      )
+      .join('');
+  }
+
   function paint() {
     const t = tracks[cur];
+    if (!t) return;
     if (loadedSrc !== t.src) {
       loadedSrc = t.src;
       audio.src = t.src;
@@ -179,7 +207,13 @@ async function boot() {
     ball.setAttribute('aria-expanded', String(on));
   }
 
-  ball.addEventListener('click', () => open(panel.hidden));
+  ball.addEventListener('click', () => {
+    const willOpen = panel.hidden;
+    open(willOpen);
+    /* 打开面板顺手对一次清单：这是用户唯一会主动关心「有没有新歌」的时刻，
+       比等 60 秒的定时器更贴合意图。节流在 refresh 里。 */
+    if (willOpen) refresh();
+  });
   root.querySelector('.mu-x').addEventListener('click', () => {
     open(false);
     ball.focus();
@@ -237,16 +271,76 @@ async function boot() {
     open(false);
   });
 
+  paintList();
   paint();
+
+  ui = {
+    tracks: () => tracks,
+    /* 就地换清单：正在放的那首如果还在新清单里，就接着放（不重载、不断音）；
+       不在了就停下，别让播放器指着一个已经不存在的地址。 */
+    apply(next) {
+      const keep = loadedSrc;
+      tracks = next;
+      const at = tracks.findIndex((t) => t.src === keep);
+      cur = at >= 0 ? at : Math.min(cur, tracks.length - 1);
+      if (at < 0) {
+        audio.pause();
+        loadedSrc = '';
+      }
+      paintList();
+      paint();
+    },
+    destroy() {
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        root.remove();
+        style.remove();
+      } catch (e) {}
+    },
+  };
+}
+
+/** 对一次清单。force=true 跳过节流。
+ *  三种结局：没取到（保持现状）／一样（什么都不做）／变了（就地更新或整块撤掉）。 */
+async function refresh(force) {
+  const now = Date.now();
+  if (!force && now - lastCheck < OPEN_MS) return;
+  lastCheck = now;
+  const next = await fetchTracks();
+  if (!next) return;
+  if (!ui) {
+    if (next.length) mount(next);
+    return;
+  }
+  if (sameList(ui.tracks(), next)) return;
+  if (!next.length) {
+    unmount();
+    return;
+  }
+  ui.apply(next);
+}
+
+function start() {
+  refresh(true);
+  /* 标签页切回来时对一次：读者在别的标签里改了 music.json，回来就该看到新清单，
+     而不是必须刷新整页 —— 「改配置要刷新」是这次特意去掉的。
+     定时器只在前台跑，后台标签页不发请求。 */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
+  });
+  timer = setInterval(() => {
+    if (document.visibilityState === 'visible') refresh();
+  }, REFRESH_MS);
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   /* 空闲时再取清单：它只是点缀，不该跟首屏抢带宽。
      没有 requestIdleCallback 的浏览器退 1.4s 后跑，和 boot.js 的统计上报同口径。 */
-  const start = () => {
+  const boot = () => {
     const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1400));
-    idle(() => boot());
+    idle(start);
   };
-  if (document.readyState === 'complete') start();
-  else window.addEventListener('load', start, { once: true });
+  if (document.readyState === 'complete') boot();
+  else window.addEventListener('load', boot, { once: true });
 }
