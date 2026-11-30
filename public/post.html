@@ -25,6 +25,10 @@ import { bindCopyNotice } from '/copy-notice.js';
 import { avatarTone, safeWebsite } from '/avatar.js';
 import { applyCoverAccent } from '/accent-from-cover.js';
 
+/* Pjax 换页时这一代的全局监听一起摘掉（见 boot.js 的 pjaxScope）。
+   文章页往外挂的有三处：阅读进度、沉浸式顶栏、目录滚动高亮、以及窄屏目录的 Esc。 */
+const SIG = window.pjaxScope && window.pjaxScope();
+
 // 封面取色越早落 CSS 变量，越不会出现「先用默认蓝再跳成封面色」的闪一下
 applyCoverAccent();
 
@@ -124,13 +128,13 @@ function hydrate() {
   bindReply();
   bindForm();
   mountTurnstile();
-  bindReadingProgress(document.querySelector('.post-body'));
-  bindImmersiveHeader(document);
+  bindReadingProgress(document.querySelector('.post-body'), SIG);
+  bindImmersiveHeader(document, SIG);
   // 代码块横滚提示、评论时间自愈、长评论折叠：三件事都只依赖已有 DOM，
   // 放在 hydrate 里跑一次就够了 —— SSR 的评论本来就在页面上，不必等接口
-  bindCodeScroll(document);
-  bindTableScroll(document);
-  bindInlineCode(document);
+  bindCodeScroll(document, SIG);
+  bindTableScroll(document, SIG);
+  bindInlineCode(document, SIG);
   enhanceCodeBlocks(document);
   lazyIframes(document);
   refreshRelTimes();
@@ -487,8 +491,8 @@ function bindTocSpy() {
   let raf = 0;
   const tick = () => { raf = 0; onScroll(); };
   const onEvt = () => { if (!raf) raf = requestAnimationFrame(tick); };
-  addEventListener('scroll', onEvt, { passive: true });
-  addEventListener('resize', onEvt);
+  addEventListener('scroll', onEvt, { passive: true, signal: SIG });
+  addEventListener('resize', onEvt, { signal: SIG });
   tick();
 }
 
@@ -544,7 +548,12 @@ function mountMobileToc() {
     if (a) { close(); return; }              // 交给浏览器做锚点跳转，scroll-margin-top 已处理吸顶遮挡
     if (e.target.closest('[data-close]')) close();
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }, { signal: SIG });
+
+  /* 窄屏目录胶囊挂在 <body> 上、不在 <main> 里，Pjax 换页换不掉它 ——
+     留着的话，从这篇跳到下一篇，底部那颗胶囊里还是上一篇的标题锚点。
+     谁造的谁登记清理（boot.js 的 __pjaxScrub）。 */
+  if (window.__pjaxScrub) window.__pjaxScrub(() => wrap.remove());
 
   // 滚过文章头部才露出按钮：一进来就浮着太吵。
   // 两个细节：edge 提前量好存着 —— 每次 scroll 读 offsetTop 会强制同步布局，
@@ -562,8 +571,8 @@ function mountMobileToc() {
     else if (visible && y < edge - 80) visible = false;
     btn.classList.toggle('on', visible);
   };
-  addEventListener('scroll', btnSpy, { passive: true });
-  addEventListener('resize', () => { measure(); btnSpy(); });
+  addEventListener('scroll', btnSpy, { passive: true, signal: SIG });
+  addEventListener('resize', () => { measure(); btnSpy(); }, { signal: SIG });
   measure();
   btnSpy();
 }

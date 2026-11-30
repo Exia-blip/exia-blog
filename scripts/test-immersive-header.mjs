@@ -113,12 +113,13 @@ t('JS：.post-body 门控 + passive scroll + rAF 节流 + 只在状态变化时�
   assert.match(bindSrc, /requestAnimationFrame\(sync\)/, 'scroll 里没有排 rAF');
   assert.match(
     bindSrc,
-    /addEventListener\('scroll',\s*onScroll,\s*\{\s*passive:\s*true\s*\}\)/,
+    /* 后面允许再带 signal：Pjax 换页要一次性摘掉这一代挂的 scroll 监听。 */
+    /addEventListener\('scroll',\s*onScroll,\s*\{\s*passive:\s*true\s*(?:,\s*signal:\s*\w+\s*)?\}\)/,
     'scroll 监听不是 passive'
   );
   assert.match(bindSrc, /if \(raf\) return/, '没有每帧最多一次的节流');
   assert.match(bindSrc, /if \(next !== hidden\)/, '没有在状态变化时才写 DOM');
-  assert.ok(post.includes('bindImmersiveHeader(document)'), 'post.html 没有调用 bindImmersiveHeader');
+  assert.ok(/bindImmersiveHeader\(document(?:,\s*\w+)?\)/.test(post), 'post.html 没有调用 bindImmersiveHeader');
 });
 
 /* ---------- 3. 真跑：生产源码里的纯判定 ---------- */

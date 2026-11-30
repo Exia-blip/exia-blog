@@ -88,7 +88,21 @@ export function applyCoverAccent() {
 
     const img = new Image();
     img.decoding = 'async';
+
+    /* Pjax 换页时这颗色必须撤掉：不清的话从文章页退回首页，整站还挂着上一篇
+       封面取出来的主色。顺带把还在飞的这次取色标成废弃 —— 图解码完可能已经是
+       下一页了，那时候再写变量，写的是别人的页面。 */
+    let stale = false;
+    if (window.__pjaxScrub) {
+      window.__pjaxScrub(() => {
+        stale = true;
+        root.style.removeProperty('--accent');
+        root.style.removeProperty('--accent-soft');
+      });
+    }
+
     img.onload = () => {
+      if (stale) return;
       try {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 32;

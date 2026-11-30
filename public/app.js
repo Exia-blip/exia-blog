@@ -378,7 +378,7 @@ export function lazyIframes(root = document) {
    所以按 scrollWidth 判一次，滚到右端再撤掉。scroll 事件不冒泡，只能捕获。
    at-end 要和 overflowing 在同一次判定里落 —— 只在 scroll 回调里写的话，
    首屏就已经滚到末尾的块（编辑器里预览、锚点跳转后）会一直挂着渐隐。 */
-export function bindCodeScroll(root = document) {
+export function bindCodeScroll(root = document, sig) {
   const marks = () => {
     for (const wrap of root.querySelectorAll('.code-wrap')) {
       const pre = wrap.querySelector('pre.code-block');
@@ -405,7 +405,7 @@ export function bindCodeScroll(root = document) {
       clearTimeout(t);
       t = setTimeout(marks, 180);
     },
-    { passive: true }
+    { passive: true, signal: sig }
   );
   marks();
   return marks;
@@ -420,7 +420,7 @@ export function bindCodeScroll(root = document) {
    而它的宽度远小于容器。所以拿元素右缘和所在块的内容右缘比。
    做法：先给全部挂上 nowrap 的测量类 → 一次读布局 → 再一次性回写。
    读写分开只触发两次布局；逐元素「读一个写一个」会踩强制同步布局。 */
-export function bindInlineCode(root = document) {
+export function bindInlineCode(root = document, sig) {
   const NARROW = 641; // 与 style.css 里 640 那条断点同源
   const mark = () => {
     const items = [...root.querySelectorAll('.md code')].filter((c) => !c.closest('pre'));
@@ -455,7 +455,7 @@ export function bindInlineCode(root = document) {
       clearTimeout(t);
       t = setTimeout(mark, 180);
     },
-    { passive: true }
+    { passive: true, signal: sig }
   );
   mark();
   return mark;
@@ -467,7 +467,7 @@ export function bindInlineCode(root = document) {
    读者会以为最后一列不存在（实测 20 个代码块 17 个溢出、表格同样）。
    所以：真溢出才挂 overflowing，CSS 给右缘渐隐；滑到末尾再撤掉，
    否则最后一列的右边缘会永远糊着一层。 */
-export function bindTableScroll(root = document) {
+export function bindTableScroll(root = document, sig) {
   const marks = () => {
     for (const wrap of root.querySelectorAll('.md .table-wrap')) {
       const over = wrap.scrollWidth - wrap.clientWidth > 4;
@@ -492,7 +492,7 @@ export function bindTableScroll(root = document) {
       clearTimeout(t);
       t = setTimeout(marks, 180);
     },
-    { passive: true }
+    { passive: true, signal: sig }
   );
   marks();
   return marks;
@@ -527,8 +527,11 @@ export function applyReadBarPos() {
 }
 
 /* 阅读进度：顶部一条细线 + 右侧一颗百分比。两者共用同一份几何计算，
-   同一次 rAF 里更新 —— 分别挂 scroll 监听会让一条 3000px 的长文每帧算两遍 rect。 */
-export function bindReadingProgress(root = document.querySelector('.post-body')) {
+   同一次 rAF 里更新 —— 分别挂 scroll 监听会让一条 3000px 的长文每帧算两遍 rect。
+
+   sig 是 Pjax 的「这一代页面」信号：换页时旧的那两个监听必须一起摘，
+   否则看五篇文章就攒下五条 scroll 监听，各自对着已经摘掉的节点算 rect。 */
+export function bindReadingProgress(root = document.querySelector('.post-body'), sig) {
   if (!root) return;
   let bar = document.querySelector('.read-bar');
   if (!bar) {
@@ -576,8 +579,8 @@ export function bindReadingProgress(root = document.querySelector('.post-body'))
     if (raf) return;
     raf = requestAnimationFrame(sync);
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
+  window.addEventListener('scroll', onScroll, { passive: true, signal: sig });
+  window.addEventListener('resize', onScroll, { signal: sig });
   sync();
 }
 
@@ -600,7 +603,7 @@ export function shouldHideImmersiveHeader(y, lastY, hidden) {
   return hidden;                    // 微动保持
 }
 
-export function bindImmersiveHeader(root = document) {
+export function bindImmersiveHeader(root = document, sig) {
   if (!root.querySelector('.post-body')) return null;
   const header = root.querySelector('header.site');
   if (!header) return null;
@@ -623,7 +626,7 @@ export function bindImmersiveHeader(root = document) {
     if (raf) return;
     raf = requestAnimationFrame(sync);
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true, signal: sig });
   sync();
   return () => window.removeEventListener('scroll', onScroll);
 }

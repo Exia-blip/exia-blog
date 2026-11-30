@@ -391,6 +391,8 @@ qClear.addEventListener('click', () => {
 
 // 全局 / 快捷键聚焦搜索框（GitHub 风格）。输入框/文本域/可编辑区里不抢，
 // 带 Ctrl/Alt/Meta 也不抢 —— 那些是浏览器和系统的快捷键。
+// signal：Pjax 换页时把这一代挂的监听一起摘掉，否则「首页→文章→首页」
+// 会攒下两个 keydown，按一下 / 抢两次焦点。
 addEventListener('keydown', (e) => {
   if (e.key !== '/' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
   const t = e.target;
@@ -398,7 +400,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   qInput.focus();
   qInput.select();
-});
+}, { signal: window.pjaxScope && window.pjaxScope() });
 
 qInput.addEventListener('input', () => {
   syncClear();

@@ -41,6 +41,10 @@
 <script type="module">
 import { api, esc, mountHeader, site, toast } from '/app.js';
 
+/* Pjax 换页时这一代挂的全局监听一起摘掉（见 boot.js 的 pjaxScope）。
+   归档页有三个：年份切换的点击、popstate、以及下面的视图切换都不往外挂。 */
+const SIG = window.pjaxScope && window.pjaxScope();
+
 const bodyEl = document.getElementById('arch-body');
 const subEl = document.getElementById('hero-sub');
 const filterEl = document.getElementById('year-filter');
@@ -236,13 +240,13 @@ document.addEventListener('click', async (e) => {
   bodyEl.textContent = '';
   bodyEl.dataset.loading = '';
   await load();
-});
+}, { signal: SIG });
 
 window.addEventListener('popstate', () => {
   const p = location.pathname.split('/').filter(Boolean);
   currentYear = /^\d{4}$/.test(p[1] || '') ? p[1] : '';
   load();
-});
+}, { signal: SIG });
 
 /* 首屏：SSR 已经画好了就直接用，只有「用户偏好和 SSR 视图不一致」时才重绘 */
 if (DATA && SSR_VIEW) {

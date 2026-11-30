@@ -17,6 +17,46 @@
     reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch (e) {}
 
+  /* ---------------- Pjax 的代际信号 ----------------
+     页面脚本都往 document / window 上挂监听（keydown、popstate、scroll），
+     换页时旧的那一批必须摘掉：不摘就会一代攒一代，index → 文章 → index
+     之后按一下 / 会触发两次聚焦，看着像「按一下开又关」。
+
+     用 AbortController 而不是记 handler 引用来 removeEventListener：
+     一个 signal 能一次摘掉全部，页面脚本只管 `{ signal }`，不用配对。
+     定义在这儿而不是 pjax.js 里，是因为模板里的内联模块要用它 ——
+     pjax.js 是动态 import 的，可能还没到。 */
+  var pageCtl = typeof AbortController === 'function' ? new AbortController() : null;
+  window.pjaxScope = function () {
+    return pageCtl ? pageCtl.signal : undefined;
+  };
+  window.__pjaxBump = function () {
+    if (!pageCtl) return undefined;
+    pageCtl.abort();
+    pageCtl = new AbortController();
+    return pageCtl.signal;
+  };
+
+  /* 页面级「离开时要撤掉的东西」登记处。
+     AbortController 只管事件监听，管不了这三类：
+       ① 挂在 <body> 上、但不属于 <main> 的元素（.mtoc 那条窄屏目录胶囊）——
+          换页时 <main> 整个被换掉，它们留在原地，锚点指向上一篇文章的标题；
+       ② 写到 <html> 上的内联 CSS 变量（文章页从封面取的主色）——
+          换到首页以后整站还挂着上一篇文章的颜色；
+       ③ 异步任务（取色的 Image.onload）回头写进已经过期的页面。
+     所以有一个显式的清理钩子，谁造的谁登记，比在 pjax.js 里列一张会腐烂的名单稳。 */
+  var scrub = [];
+  window.__pjaxScrub = function (fn) {
+    if (typeof fn === 'function') scrub.push(fn);
+  };
+  window.__pjaxCleanup = function () {
+    while (scrub.length) {
+      try {
+        scrub.pop()();
+      } catch (e) {}
+    }
+  };
+
   /* ---------------- 导航进度条 ---------------- */
 
   var el = null;
@@ -74,6 +114,11 @@
     clearTimeout(fallbackTimer);
     done();
   }
+
+  /* Pjax 换页成功时由 pjax.js 叫一声：上面那条线是给「跨文档导航」起的，
+     这一次并没有跨文档，不主动收尾的话它会一直挂到 4 秒兜底才消失 ——
+     现象是「页面已经换好了，顶上还有一条 90% 的线在爬」。 */
+  window.__nav = { start: begin, finish: abort };
 
   // 落地：上一个页面点了链接，这一页就是它的结果
   try {
@@ -208,7 +253,7 @@
      15 秒是拍出来的：正文中位数约 2000 字，中文阅读速度 300-500 字/分钟，
      读完短篇大概 4 分钟；但「读完」在数据上只需要区分「点进来看一眼就走」
      和「真的在读」，15 秒足够分开这两拨人，又不会被正常的跳读误判成未完成。 */
-  function watchRead() {
+  function watchRead(sig) {
     var body = document.querySelector('.post-body');
     if (!body) return;
 
@@ -240,8 +285,8 @@
       window.removeEventListener('resize', onScroll);
     }
 
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true, signal: sig });
+    window.addEventListener('resize', onScroll, { passive: true, signal: sig });
     // 短文章一进来就到底了，之后再不会有滚动事件 —— 15 秒后自己补一次
     setTimeout(check, 15500);
   }
@@ -458,10 +503,42 @@
   }
   initMermaid();
 
-  if (document.querySelector('.post-body')) {
-    watchRead();
-    watchImgs();
+  /* 页面级初始化：首屏跑一次，Pjax 换页后再跑一次。
+     放成函数而不是就地执行，是因为换页后这几个绑定必须重来一遍 ——
+     它们找的是当时 DOM 里的 .post-body，而这块 DOM 整个被换掉了。 */
+  function refreshPage() {
+    if (document.querySelector('.post-body')) {
+      watchRead(window.pjaxScope());
+      watchImgs();
+    }
+    /* 新页面若带 mermaid 块，这里才有人叫它开画：initMermaid 只在首屏跑过一次，
+       它挂出去的 __rerenderMermaid 是留给「块是后来才出现的」这种情况的。 */
+    if (typeof window.__rerenderMermaid === 'function') window.__rerenderMermaid(false);
   }
+  refreshPage();
+  document.addEventListener('pjax:load', refreshPage);
+
+  /* ---------------- Pjax ----------------
+     动态 import 而不是 <script src>：pjax.js 是模块（纯函数要能被单测 import），
+     而模板里加一行 <script> 意味着 5 份模板各改一次 + 一份 integrity 要维护。
+
+     两条判断：
+     1) /admin 与 /editor 是整页应用，自己的路由和 Pjax 是两套东西，不加载。
+     2) 加载失败一律吞掉 —— Pjax 是增强。真拿不到就每次整页跳转，
+        网站照常能用，控制台也不该为此报红。 */
+  (function () {
+    var p = location.pathname;
+    if (/^\/(admin|editor)(\/|$)/.test(p)) return;
+    var H = window.__ASSET_H__ || {};
+    var load = function (name) {
+      var a = H[name] || {};
+      return import(name + (a.v ? '?v=' + a.v : '')).catch(function () {});
+    };
+    load('/pjax.js');
+    /* 音乐球：只在站上真配了曲目时才长出来（/music.json 里 tracks 为空就直接返回，
+       连样式都不注入）。样式随部件注入，不占主样式表预算。 */
+    load('/music.js');
+  })();
 
   /* ---------------- Service Worker（PWA 离线 + 可安装） ----------------
      放在 boot.js：它本来就全站加载、且不挂模块依赖 —— SW 注册挂了不该连累任何页面逻辑。

@@ -2,13 +2,15 @@
  *   npm run build:sri
  * 测试里有一条会校验这份表与磁盘文件是否同步，忘了跑会被发版闸门拦下。 */
 export const ASSET_HASH = {
-  'accent-from-cover.js': { v: '942dd86c73', i: 'sha384-R0ZrPdDDTbWS+gE4Uc/zSt1mBoPAdRo4to6o1kHaPI2Js1FNHcm/wOKULGl5q3do' },
-  'app.js': { v: '7234282ac7', i: 'sha384-Vi5TSRbe/3gQslWF2iB8qMB3g7V9TFWiLEybqxKtUp+lLXkcW7TDGtZTLNbwgiuG' },
+  'accent-from-cover.js': { v: '14b31497de', i: 'sha384-cDWt5Q1vrqW0xbeb+l6hhVlSTqcKuuGK7QNTD4OfUBe4EHLeazbYJxgjysKTbEf7' },
+  'app.js': { v: '59c375532a', i: 'sha384-8mQZgzAJtHzAs7Jm59AWlbegdi/LVniz4t9emREmNYVaXPjLx4B1ZIhDTjsaPr80' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
-  'boot.js': { v: '419fa05d24', i: 'sha384-a+QojmtHhJsD+IAKs73WP1pTQjh2PtDtvmkfzyQnxfe9N/pBMi6+qJAa7oED/gdS' },
+  'boot.js': { v: 'd23f1906a3', i: 'sha384-crrixsBIaWSGKOgdslhm+rg/6qN8rAH318S0JRT/akyJKNxGnuqim2FyNcR7sHcg' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },
+  'music.js': { v: '44d1f8e583', i: 'sha384-IeLAL0GzYmr5Ik6Vi45wj1GZqwRJ4/BXXRxRvs+kVR4kYRnMcU00X1o0TWDm3MnW' },
+  'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
   'style.css': { v: '51f7049707', i: 'sha384-kJOG6NNUHLGj40hPziczX+aQV2bsmMr9imnIMSnqRiHo4zFtoNIGe3W1M/AsIUV3' },
   'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },

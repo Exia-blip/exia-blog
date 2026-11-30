@@ -54,7 +54,7 @@ t('表格溢出：真溢出才挂 overflowing，且右缘渐隐挂在这个类�
   assert.ok(/scrollWidth\s*-\s*wrap\.clientWidth\s*>\s*4/.test(app),
     'app.js 没有按 scrollWidth 判是否真溢出');
   assert.ok(srcHits(app, /querySelectorAll\('\.md \.table-wrap'\)/) === 1, 'bindTableScroll 的扫描目标不见了');
-  assert.ok(/bindTableScroll\(document\)/.test(post), 'post.html 没有调用 bindTableScroll');
+  assert.ok(/bindTableScroll\(document(?:,\s*\w+)?\)/.test(post), 'post.html 没有调用 bindTableScroll');
 });
 
 t('横幅：标签页/栏目页取本页首篇，不再只看首页', () => {
@@ -129,7 +129,7 @@ t('P1-8 行内代码：窄屏只在放不下时才折，且断点各自完整', 
   assert.ok(mobile, '找不到窄屏 .md code 的基础规则');
   assert.ok(!/\.md code \{[^}]*overflow-wrap:\s*anywhere/.test(mobile[0]), '基础规则又变成 anywhere 了');
   assert.ok(/export function bindInlineCode/.test(app), 'app.js 没有 bindInlineCode');
-  assert.ok(srcHits(post, /bindInlineCode\(document\)/) === 1, 'post.html 没有调用 bindInlineCode');
+  assert.ok(srcHits(post, /bindInlineCode\(document(?:,\s*\w+)?\)/) === 1, 'post.html 没有调用 bindInlineCode');
 }, 'P-119');
 
 t('P1-9 卡片：摘要节点恒出，标题与摘要各留两行高度', () => {
