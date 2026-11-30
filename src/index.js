@@ -1700,16 +1700,19 @@ function postCard(p, i = 0, q = '') {
     p.category ? `<span class="card-cat">${hl(p.category_name || catName(p.category), q)}</span>` : '',
     ...(p.tags || []).slice(0, 2).map((t) => `<span class="card-tag">#${hl(t, q)}</span>`),
   ].join('');
-  return `<a class="post-card" href="/p/${encodeURIComponent(p.slug)}"><div class="card-cover">${cover}</div><div class="card-body">${
-    kicker ? `<div class="card-kicker">${kicker}</div>` : ''
-  }<h2>${hl(p.title, q)}${p.is_private ? ' <span class="tiny muted">私密</span>' : ''}</h2>${
+  /* 卡片里三段话的顺序对齐 demo（.skeletonCard）：小字元信息 → 标题 → 标签+日期。
+     以前是「标签+日期 → 标题 → 元信息」，同样三份数据，读起来的重心不同：
+     demo 把「几号发的」摆在标题下面单独一行、右对齐，把「读多久」提到上面当引子。 */
+  return `<a class="post-card" href="/p/${encodeURIComponent(p.slug)}"><div class="card-cover">${cover}</div><div class="card-body"><div class="card-meta"><span>${p.reading} 分钟</span>${
+    p.words ? `<span>${p.words} 字</span>` : ''
+  }${p.comments ? `<span>${p.comments} 条评论</span>` : ''}</div><h2>${hl(p.title, q)}${
+    p.is_private ? ' <span class="tiny muted">私密</span>' : ''
+  }</h2>${
     /* 摘要节点恒出：以前只给有摘要的文章渲染，缺摘要的卡就短两行，
        grid 把那一行拉齐、封面被拉高 —— 一行里三种卡片高度。
        空串留在里面，占位交给 CSS（见 style.css 的 min-height 注释）。 */
     `<p class="excerpt">${p.excerpt ? hl(p.excerpt, q) : ''}</p>`
-  }<div class="card-meta"><span>${esc(fmtDay(p.published_at || p.created_at))}</span><span>${p.reading} 分钟</span>${
-    p.words ? `<span>${p.words} 字</span>` : ''
-  }${p.comments ? `<span>${p.comments} 条评论</span>` : ''}</div></div></a>`;
+  }<div class="card-kicker">${kicker}<span class="card-date">${esc(fmtDay(p.published_at || p.created_at))}</span></div></div></a>`;
 }
 
 function pagerHtml(page, pages, total, base, extra = '') {
@@ -2116,7 +2119,12 @@ function renderListBars(body, catData, tags, url) {
     ).join('');
     /* 不再输出 <span class="bar-label">栏目</span>：首页那条 CSS 一直把它 display:none，
        印出去的只是一个不显示的标签。整条链（SSR 输出 / CSS 隐藏）一起删。 */
-    out = out.replace('<!--CATBAR-->', `<a class="tag" href="/"${hl(!curCat && !curTag)}>全部</a>${rows}`);
+    /* demo 的 categoryBar 右端有个「更多」直通分类总览页（catalogMore）。
+       粘在条尾而不是塞进 chip 序列里：它不是筛选态，点击不改变当前列表。 */
+    out = out.replace(
+      '<!--CATBAR-->',
+      `<a class="tag" href="/"${hl(!curCat && !curTag)}>全部</a>${rows}<a class="catbar-more" href="/categories">更多 →</a>`
+    );
   }
   if (needHeroTiles) {
     /* 首页首屏的三块分类砖：与 demo 的 categoryGroup 同形，前三栏固定，

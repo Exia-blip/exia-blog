@@ -39,8 +39,13 @@
         <img class="hf-img" src="/og-default.jpg" alt="" width="640" height="360" loading="eager" decoding="async">
         <span class="hf-mask"></span>
         <span class="hf-tag">最新</span>
-        <span class="hf-title" id="hf-title">从最新一篇开始</span>
-        <span class="hf-sub">Theme · Exia</span>
+        <!-- 竖排三件套对齐 demo 右卡：小标签 → 大标题 → 右下角「更多推荐」胶囊。
+             服务端只替换 .hf-img 的 src 与 .hf-title 的文字，外面包一层不影响它对位。 -->
+        <span class="hf-body">
+          <span class="hf-sub">Theme · Exia</span>
+          <span class="hf-title" id="hf-title">从最新一篇开始</span>
+          <span class="hf-more">更多推荐 <i aria-hidden="true">→</i></span>
+        </span>
       </a>
       <nav class="hero-cats" aria-label="栏目入口"><!--HEROTILES--></nav>
     </div>
@@ -296,15 +301,15 @@ function card(p) {
   <a class="post-card" href="/p/${encodeURIComponent(p.slug)}">
     <div class="card-cover"><img class="thumb" src="${esc(p.cover || autoThumb(p))}" alt="" loading="lazy" decoding="async" width="640" height="360"></div>
     <div class="card-body">
-      ${kicker ? `<div class="card-kicker">${kicker}</div>` : ''}
-      <h2>${hl(p.title, currentQ)}${p.is_private ? ' <span class="tiny muted">私密</span>' : ''}</h2>
-      <!-- 摘要节点恒出，和 SSR 同口径：缺摘要的卡少两行，同行会被 grid 拉齐、封面变高 -->
-      <p class="excerpt">${p.excerpt ? hl(p.excerpt, currentQ) : ''}</p>
+      <!-- 顺序与 SSR 一致：元信息 → 标题 → 标签+日期（对齐 demo 的骨架卡） -->
       <div class="card-meta">
-        <span>${fmtDate(p.published_at || p.created_at)}</span>
         <span>${p.reading} 分钟</span>
         ${p.comments ? `<span>${p.comments} 条评论</span>` : ''}
       </div>
+      <h2>${hl(p.title, currentQ)}${p.is_private ? ' <span class="tiny muted">私密</span>' : ''}</h2>
+      <!-- 摘要节点恒出，和 SSR 同口径：缺摘要的卡少两行，同行会被 grid 拉齐、封面变高 -->
+      <p class="excerpt">${p.excerpt ? hl(p.excerpt, currentQ) : ''}</p>
+      <div class="card-kicker">${kicker}<span class="card-date">${fmtDate(p.published_at || p.created_at)}</span></div>
     </div>
   </a>`;
 }

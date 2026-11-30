@@ -367,6 +367,10 @@ main:focus { outline: none; }
 
 /* min-height 让分类栏在接口回来前也占着位，避免内容整体往上一跳 */
 .tagbar { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 26px; align-items: center; min-height: 26px; }
+/* 分类条右端的「更多 →」：margin-left:auto 把它顶到尽头，与 demo 的 catalogMore 同位置。
+   窄屏那条横滑规则里 flex-wrap 变 nowrap，它跟着滚走，不占固定位。 */
+.catbar-more { margin-left: auto; flex: none; color: var(--muted); font-size: 12.5px; text-decoration: none; }
+.catbar-more:hover { color: var(--accent); }
 
 /* 窄屏：分类改成单行横滑。
    栏目一多换行要占掉两三排，首屏被压得一篇正文都看不见 ——
@@ -2407,12 +2411,18 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 
 :root[data-theme="anzhiyu"] .hero-feature {
   grid-column: 2; grid-row: 1 / span 2; min-height: 0; border-radius: 16px;
-  background: var(--bg-soft);
+  background: var(--bg-soft); display: flex; align-items: flex-end;
 }
-.hf-sub {
-  position: absolute; left: 18px; top: 16px; padding: 3px 10px; border-radius: 999px;
-  background: rgba(255, 255, 255, .2); color: #fff; font-size: 11px; backdrop-filter: blur(6px);
+/* 三件套在底部竖排（小标签 → 标题 → 更多推荐），不再用三条 absolute 各自定位：
+   标题一长就压住标签，而这三种内容的长度都不可控。 */
+.hf-body { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 5px; padding: 18px; width: 100%; }
+.hf-sub { color: rgba(255, 255, 255, .88); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.hf-more {
+  align-self: flex-end; margin-top: 4px; padding: 5px 12px; border-radius: 999px;
+  background: linear-gradient(135deg, #fb7185, #f43f5e); color: #fff;
+  font-size: 12px; font-weight: 600; box-shadow: 0 8px 18px -10px rgba(244, 63, 94, .85);
 }
+.hf-more i { font-style: normal; }
 .hero-cats { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .hero-cat {
   position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px;
@@ -2440,8 +2450,18 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   .hb-ico.i4 { right: 18px; top: 22px; }
 }
 @media (max-width: 640px) {
-  /* 旧版手机把推荐卡藏掉；demo 的拼图首屏在手机上也保留这一块 */
-  :root[data-theme="anzhiyu"] .hero-feature { display: block; }
+  /* 旧版手机把推荐卡藏掉；demo 的拼图首屏在手机上也保留这一块。
+     必须是 flex 不能是 block：三件套靠 align-items:flex-end 贴底，
+     换成 block 会整体跑到卡片顶部、和大标题撞在一起。 */
+  :root[data-theme="anzhiyu"] .hero-feature { display: flex; }
+  /* 首屏品牌卡在手机上横向只剩 340px：四块浮砖缩到 34px 并往右上收，
+     否则会压住「写字的地方」的后两个字。 */
+  .hb-ico { width: 34px; height: 34px; border-radius: 11px; font-size: 10px; }
+  .hb-ico.i1 { right: 84px; top: 18px; }
+  .hb-ico.i2 { right: 42px; top: 46px; }
+  .hb-ico.i3 { right: 100px; top: 68px; }
+  .hb-ico.i4 { right: 8px; top: 20px; }
+  :root[data-theme="anzhiyu"] .hero-brand h1 { font-size: 28px; }
   .hero-cats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   /* 圆角不跟着缩：14px 是安知鱼块里的档位，缩到 12 就是漂移 */
   .hero-cat { min-height: 64px; padding: 9px 10px; }
@@ -2529,7 +2549,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 :root[data-theme="anzhiyu"] .post-card h2 { font-size: 18.5px; letter-spacing: -0.015em; }
 /* demo 的首页卡只留分类 / 标题 / 日期，摘要收进文章页 */
 :root[data-theme="anzhiyu"] main.home .post-card .excerpt { display: none; }
-:root[data-theme="anzhiyu"] main.home .post-card .card-meta { margin-top: 10px; }
+:root[data-theme="anzhiyu"] main.home .post-card .card-meta { margin: 0 0 8px; }
 /* 精选条是本站自己的入口，demo 没有；首屏要让卡片直接接分类条 */
 :root[data-theme="anzhiyu"] main.home .picks { display: none; }
 :root[data-theme="anzhiyu"] .pagination .btn { border-radius: 999px; }
@@ -3328,6 +3348,8 @@ main.home .hero {
 .hero-feature.is-empty { background: var(--bg-soft); display: grid; place-items: center; }
 .hero-feature.is-empty .hf-img,
 .hero-feature.is-empty .hf-mask,
+.hero-feature.is-empty .hf-more,
+.hero-feature.is-empty .hf-sub,
 .hero-feature.is-empty .hf-tag { display: none; }
 /* 没有图就没有「压在图上」这回事，hf-title 回文档流居中。 */
 .hero-feature.is-empty .hf-title {
@@ -3336,7 +3358,7 @@ main.home .hero {
 }
 .hf-mask { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.66)); }
 .hf-tag { position: absolute; top: 14px; left: 14px; padding: 3px 10px; border-radius: 999px; background: var(--brand, var(--accent)); color: var(--on-brand, #fff); font-size: 12px; font-weight: 600; }
-.hf-title { position: absolute; left: 18px; right: 18px; bottom: 18px; color: #fff; font-size: 19px; font-weight: 700; line-height: 1.4; }
+.hf-title { color: #fff; font-size: 20px; font-weight: 700; line-height: 1.35; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
 
 /* ---- 主列 + 右栏 ---- */
 .home-shell { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
@@ -3412,6 +3434,10 @@ main.home .card-body { padding: 14px 16px; }
 /* kicker 用正文色会和标题抢第一眼（12px 全黑比 17px 粗体还先跳出来）。
    降成 muted + 一点点字距，做成真正的眉标。 */
 main.home .card-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+/* 卡片里的 kicker 在标题下面（demo 的标签行），间距得换边：否则「上面空 7px、下面贴死」。
+   .pick 里的 kicker 还留在原位，所以只改 .post-card 后代。 */
+main.home .post-card .card-kicker { margin: 10px 0 0; }
+main.home .card-kicker .card-date { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 main.home .card-cat { padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 main.home .card-tag { color: var(--muted); }
 main.home .post-card h2 { margin: 0 0 7px; font-family: var(--sans); font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }
@@ -3692,6 +3718,7 @@ main.desk .tax-cell { border-color: var(--line); }
     justify-content: center; min-width: 0; padding: 10px 12px;
   }
   main.home .card-kicker { margin-bottom: 4px; font-size: 11px; }
+  main.home .post-card .card-kicker { margin: 8px 0 0; }
   main.home .card-cat { padding: 1px 7px; }
   /* 标签在缩略图旁边会把标题挤成一列两三个字，而分类胶囊已经说了同一件事 */
   main.home .card-tag { display: none; }

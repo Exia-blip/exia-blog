@@ -121,8 +121,10 @@ export const TOK_EXCEPTION = Object.freeze({
        同夜再 +1 到 154：评论区翻页的 `.cmt-pager .page-info`（「评论 2 / 3 页」），
        也是文字色，与列表页 `.pagination .page-info` 同一个角色。
        11-30 到 159：首页换成 demo 拼图后新增 `.notice-bar`、`.hb-kicker`、
-       `.hb-site` 三处文字色，仍是文字，没有拿它当底/边框。 */
-    sites: 159,
+       `.hb-site` 三处文字色，仍是文字，没有拿它当底/边框。
+       同日到 161：卡片日期挪到标题下（`.card-kicker .card-date`）与分类条
+       「更多 →」（`.catbar-more`）各一处，都是次要文字色。 */
+    sites: 161,
   },
 });
 
