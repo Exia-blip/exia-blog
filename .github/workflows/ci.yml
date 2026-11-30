@@ -28,7 +28,7 @@ jobs:
           done
           echo "语法 OK"
 
-      - name: a11y 对比度断言（构建后扫 CSS 变量，14 组主题×明暗）
+      - name: a11y 对比度断言（构建后扫 CSS 变量，page + anzhiyu 共 4 组明暗）
         run: npm run check:a11y
 
       - name: CSS 体积预算（绝对值 + 基线不许涨超 10%）

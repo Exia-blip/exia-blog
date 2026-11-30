@@ -102,7 +102,9 @@ function collect(dirs) {
   for (const dir of dirs) {
     const abs = dir.startsWith('/') ? dir : join(ROOT, dir);
     /* public/ 下现在只有 style.css 一个主表（源在 src/，不进这个目录）。
-       这里量的必须是**产物**：量源等于把注释算进用户流量，闸门就白守了。 */
+       这里量的必须是**产物**：量源等于把注释算进用户流量，闸门就白守了。
+       2026-11-30 起没有 public/theme/（唯一主题内联在主表里），目录不存在就跳过。 */
+    if (!existsSync(abs)) continue;
     for (const name of readdirSync(abs).filter((n) => n.endsWith('.css')).sort()) {
       const path = join(abs, name);
       if (!statSync(path).isFile()) continue;

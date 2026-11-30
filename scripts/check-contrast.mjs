@@ -3,14 +3,15 @@
 // 无依赖。默认扫 public + public/theme（本站 CSS 的实际分布）；传参则只扫指定目录。
 //
 // 与 scripts/test-contrast.mjs 共用本文件的实现，避免两套 PAIRS 漂移。
-// 本站有 6 套主题 × 明暗 = 14 组变量，不能把 CSS 里所有 --xxx 塞进一个全局表
-// （后者覆盖前者 → 只测到最后一套主题，是假断言）。所以按选择器块分主题解析。
+// 现在只剩一套内联主题（anzhiyu）：有效的组是 page(默认) + anzhiyu，各明暗共 4 组。
+// 但解析仍按选择器块分主题做 —— 哪天再加第二套主题，这里不用改就能覆盖，
+// 把 CSS 里所有 --xxx 塞进一个全局表才是假的（后者覆盖前者 → 只测到最后一套）。
 //
 // 阈值：正文 4.5:1，大字 3:1。本站 --muted 用在 11.5~14.5px 的日期/标签/面包屑，
 // 属正文级，一律按 4.5 守。不列 --fg on --accent：全站无 background:var(--accent)，
 // 该组合不存在；做全排列只会产出无人维护的告警。
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,6 +80,10 @@ function readCss(dirs) {
   const out = [];
   for (const dir of dirs) {
     const abs = dir.startsWith('/') ? dir : join(ROOT, dir);
+    /* 2026-11-30 起只剩一套内联主题：public/theme/ 里的 css 全删了，
+       空目录不被 git 跟踪，CI 上直接 ENOENT 把整条检查链打断。
+       目录不存在 = 这套主题是内联的，跳过即可，不是缺陷。 */
+    if (!existsSync(abs)) continue;
     for (const f of readdirSync(abs).filter((n) => n.endsWith('.css')).sort()) {
       out.push({ file: join(dir, f), text: readFileSync(join(abs, f), 'utf8') });
     }
