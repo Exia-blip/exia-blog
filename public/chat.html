@@ -51,6 +51,10 @@
 .chat-count[data-over="1"]{color:var(--red)}
 .chat-tip{margin:0;padding:0 14px 12px;background:var(--bg-soft);color:var(--muted);font-size:12.5px}
 .chat-tip a{color:var(--accent)}
+/* 同一个坑（见 style.css 里 .chat-dot[hidden] 那段注释）：作者样式一旦给元素写了
+   display，UA 的 `[hidden]{display:none}` 就被顶掉。这两个现在都没声明 display，
+   属于「碰巧安全」—— .chat-tip 迟早会有人想改成 flex 排版，先写死兜底。 */
+.chat-jump[hidden],.chat-tip[hidden]{display:none}
 
 .chat-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);z-index:60;max-width:86vw;padding:9px 15px;border-radius:99px;background:var(--fg);color:var(--bg);font-size:13px;opacity:0;pointer-events:none;transition:opacity var(--t),transform var(--t)}
 .chat-toast[data-on="1"]{opacity:1;transform:translate(-50%,0)}

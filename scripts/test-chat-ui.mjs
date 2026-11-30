@@ -286,6 +286,15 @@ t('B-12 红点的 hidden 必须压过 .chat-dot 的 display（否则空药丸常
   assert.match(CSS, /\.chat-dot\[hidden\]\s*\{\s*display:\s*none/, '没有 .chat-dot[hidden] 规则：hidden 会被 .chat-dot 的 display 顶掉');
 });
 
+t('B-13 页面内被 hidden 切换的另外两个元素也写了兜底（现在是「碰巧安全」）', () => {
+  /* .chat-jump 是 <button>、.chat-tip 是 <p>，目前都没有声明 display，所以
+     UA 的 [hidden]{display:none} 还压得住。但只要有人给 .chat-tip 加一句
+     display:flex 做排版，登录后那句提示就再也隐藏不掉 —— 这种「现在对、以后错」
+     的状态必须靠一条规则封住，不能靠记性。 */
+  const style = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>'));
+  assert.match(style, /\.chat-jump\[hidden\][^{]*\.chat-tip\[hidden\]\s*\{\s*display:\s*none/, 'chat.html 里没有给 .chat-jump / .chat-tip 写 [hidden] 兜底');
+});
+
 let pass = 0;
 for (const [name, fn] of cases) {
   try {
