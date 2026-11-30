@@ -188,7 +188,7 @@ export async function mountHeader(active = '') {
     return user;
   }
 
-  const { buttonHTML, initSwitcher } = await import('/theme.js');
+  const { initSwitcher } = await import('/theme.js');
   if (!host) return null;
 
   const siteDesc = (s.desc || '').trim();
@@ -220,7 +220,6 @@ export async function mountHeader(active = '') {
           .join('')}
         ${active === 'tag' ? `<span class="active" aria-current="page">#${esc(new URLSearchParams(location.search).get('t') || '')}</span>` : ''}
         <span id="nav-user">${user ? userNav(user, active) : '<a href="/login">登录</a>'}</span>
-        ${buttonHTML}
       </nav>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path class="nt-a" d="M4 7h16"/><path class="nt-b" d="M4 12h16"/><path class="nt-c" d="M4 17h16"/></svg></button>
     </div>

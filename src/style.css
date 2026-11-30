@@ -2485,12 +2485,11 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   color: var(--accent);
 }
 
-/* 文章卡片：横向大图 + 悬停上浮 */
+/* 文章卡片：大封面在上 + 双列，对齐安知鱼 demo 的卡片组 */
 :root[data-theme="anzhiyu"] .post-list { gap: 18px; }
 :root[data-theme="anzhiyu"] .post-card {
-  padding: 14px;
-  gap: 20px;
-  align-items: center;
+  display: block;
+  padding: 0;
   border: 0;
   border-radius: 20px;
   background: var(--card);
@@ -2502,26 +2501,14 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   transform: translateY(-5px);
   box-shadow: 0 8px 20px -10px rgba(66, 90, 239, .22), 0 26px 46px -28px rgba(66, 90, 239, .55);
 }
-:root[data-theme="anzhiyu"] .post-card .thumb {
-  width: 232px; height: 148px; flex: 0 0 232px;
-  border-radius: 14px;
+:root[data-theme="anzhiyu"] main.home .post-card .thumb {
+  width: 100%; height: 100%; flex: none; border-radius: 0;
   transition: transform .4s cubic-bezier(.4, 0, .2, 1);
-}
-/* 没封面的文章补一块渐变占位，卡片高度与封面卡对齐 */
-:root[data-theme="anzhiyu"] .post-card:not(:has(.thumb))::before {
-  content: '';
-  flex: 0 0 232px;
-  height: 148px;
-  border-radius: 14px;
-  background:
-    radial-gradient(120px 90px at 30% 20%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--card)), color-mix(in srgb, #b06bff 16%, var(--card)));
 }
 :root[data-theme="anzhiyu"] .post-card:hover .thumb { transform: scale(1.045); }
 /* 自动生成的封面是一层浅色渐变，直接放在深色卡片上会发白发飘。
    压一档亮度、补一道极淡的内描边，让它落回卡片里而不是浮在上面。 */
-:root[data-theme="anzhiyu"][data-mode="dark"] .post-card .thumb,
-:root[data-theme="anzhiyu"][data-mode="dark"] .post-card:not(:has(.thumb))::before {
+:root[data-theme="anzhiyu"][data-mode="dark"] .post-card .thumb {
   filter: brightness(.9) saturate(.96);
   outline: 1px solid rgba(255, 255, 255, .07);
   outline-offset: -1px;
@@ -2579,13 +2566,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   :root[data-theme="anzhiyu"] header.site .inner::after { display: none; }
 }
 @media (max-width: 640px) {
-  :root[data-theme="anzhiyu"] .post-card .thumb {
-    width: 104px; height: 84px; flex: 0 0 104px; border-radius: 11px;
-  }
-  :root[data-theme="anzhiyu"] .post-card:not(:has(.thumb))::before {
-    flex: 0 0 104px; width: 104px; height: 84px; border-radius: 11px;
-  }
-  :root[data-theme="anzhiyu"] .post-card { padding: 12px; gap: 13px; border-radius: 16px; }
+  :root[data-theme="anzhiyu"] .post-card { border-radius: 16px; }
   :root[data-theme="anzhiyu"] .post-card:hover { transform: none; }
   :root[data-theme="anzhiyu"] article { padding: 4px 20px 26px; border-radius: 18px; }
   :root[data-theme="anzhiyu"] .post-head h1 { font-size: 26px; }
@@ -3506,6 +3487,25 @@ main.home .sk-card { overflow: hidden; border-radius: 10px; }
 .aw-links { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .aw-links a { padding: 5px 13px; border-radius: 999px; background: var(--bg-soft); color: var(--fg-soft); font-size: 12px; }
 .aw-links a:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* 安知鱼：作者卡整块蓝紫渐变，白字（demo 的侧栏签名卡） */
+:root[data-theme="anzhiyu"] .author-widget {
+  padding-top: 22px;
+  border-color: transparent;
+  color: #fff;
+  background: linear-gradient(155deg, #425aef, #7b5cff 62%, #9b6bff);
+}
+:root[data-theme="anzhiyu"] .aw-cover { display: none; }
+:root[data-theme="anzhiyu"] .aw-avatar {
+  margin: 0 auto 10px;
+  border-color: rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
+}
+:root[data-theme="anzhiyu"] .aw-name { color: #fff; }
+:root[data-theme="anzhiyu"] .aw-desc { color: rgba(255, 255, 255, .82); }
+:root[data-theme="anzhiyu"] .aw-links a { background: rgba(255, 255, 255, .18); color: #fff; }
+:root[data-theme="anzhiyu"] .aw-links a:hover { background: #fff; color: #425aef; }
 .wg-title { margin: 0 0 10px; font-family: var(--sans); font-size: 14px; font-weight: 700; }
 .side-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .side-tag { padding: 3px 9px; border-radius: 6px; background: var(--bg-soft); color: var(--muted); font-size: 12px; }

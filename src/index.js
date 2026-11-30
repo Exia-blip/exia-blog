@@ -1511,8 +1511,6 @@ const NAV = [
   { href: '/about', label: '关于', key: 'about' },
 ];
 
-const THEME_BTN = `<button class="theme-btn" data-theme-btn type="button" aria-label="切换风格" aria-expanded="false" title="切换风格"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 2.2 2.2 0 0 0 1.7-3.6 2.2 2.2 0 0 1 1.7-3.6H18A3 3 0 0 0 21 10.8 9 9 0 0 0 12 3Z"/><circle cx="8" cy="9.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="7" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="9.4" r="1.1" fill="currentColor" stroke="none"/></svg></button>`;
-
 /* ---------- 全站页脚 ----------
    只在读者页注入（injectTheme 里用 isPagePath 判断），后台/登录页不带。
    站名取站点设置，GitHub 是作者主页常量；明暗三按钮复用主题系统的
@@ -1588,7 +1586,7 @@ function renderHeader(site, path) {
     <div class="inner">
       <a class="brand" href="/">${avatar}<span class="brand-name">${esc(name)}<span class="dot">.</span></span></a>
       ${desc && path !== '/' ? `<span class="brand-desc" title="${esc(desc)}">${esc(desc)}</span>` : ''}
-      <nav class="top" id="site-nav">${links}${extra.join('')}<span id="nav-user"><a href="/login">登录</a></span>${THEME_BTN}</nav>
+      <nav class="top" id="site-nav">${links}${extra.join('')}<span id="nav-user"><a href="/login">登录</a></span></nav>
       ${NAV_TOGGLE}
     </div>
   </header>`;
