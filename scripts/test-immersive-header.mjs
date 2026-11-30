@@ -85,6 +85,16 @@ t('CSS 过渡 ≤200ms（不拖泥带水）', () => {
   assert.ok(ms.every((v) => v <= 200), `过渡时长 ${ms.join('/')}ms 超过 200ms`);
 });
 
+t('CSS 关掉文章页滚动锚定（防 sticky 位移把 scrollY 推一个头栏高度）', () => {
+  for (const [label, text] of [['源', cssSrc], ['产物', css]]) {
+    assert.match(
+      text,
+      /html:has\(\.post-body\)\s*\{\s*overflow-anchor:\s*none/,
+      `${label}里没有把文章页的滚动锚定关掉`
+    );
+  }
+});
+
 t('CSS reduced-motion：直接 display 切换，不做 transform 过渡', () => {
   const at = css.lastIndexOf('@media (prefers-reduced-motion: reduce)');
   assert.ok(at >= 0, '没有 prefers-reduced-motion 分支');

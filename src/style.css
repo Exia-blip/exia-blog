@@ -3786,7 +3786,13 @@ main.desk .tax-cell { border-color: var(--line); }
    JS 只在 .post-body 存在时给 header.site 挂 immersive / immersive-hidden；
    下滚收起、上滚恢复，顶部全显。写 transform 而不改 position/height：
    sticky 头栏仍占着文档流的位置，收起时正文不会跟着跳一截。
-   transition 180ms（克制档），will-change 只挂在收起态，不常驻提层。 */
+   transition 180ms（克制档），will-change 只挂在收起态，不常驻提层。
+
+   坑：sticky 头栏 translateY(-100%) 会被 Chromium 滚动锚定当成「内容整体上移」，
+   反过来把 scrollY 推一个头栏高度（实测 60px），于是滞回区里滚 390 会跳到 447，
+   back-top 被误触发、check-scroll-ui 的滞回断言挂掉。正文图都有 width/height，
+   关掉文章页的滚动锚定不会换来跳版；首页/归档/后台没有 .post-body，不受影响。 */
+html:has(.post-body) { overflow-anchor: none; }
 header.site.immersive {
   transition: transform .18s ease, opacity .18s ease;
 }

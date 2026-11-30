@@ -3156,6 +3156,7 @@ main.desk .tax-cell { border-color: var(--line); }
   main.home .post-card, .hero-btn, .hero-feature { -webkit-tap-highlight-color: transparent; }
 }
 
+html:has(.post-body) { overflow-anchor: none; }
 header.site.immersive {
   transition: transform .18s ease, opacity .18s ease;
 }

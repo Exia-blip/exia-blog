@@ -9,7 +9,7 @@ export const ASSET_HASH = {
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },
-  'style.css': { v: 'a291b26153', i: 'sha384-hW7l3UbA5F+/+f12tr5sccL7WkHD8BUpFAwCjOn64HXkCHrta9LtGyIwUsZRsXwI' },
+  'style.css': { v: 'f63a9ab7e8', i: 'sha384-FDJ4QH16o/b992yFHzduKq1qs4nqGs5nx4Bi70vFPm+XT3Of8I28wm3ef7FMkWl4' },
   'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };
