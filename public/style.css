@@ -221,6 +221,7 @@ nav.top .active, nav.top [aria-current="page"] { color: var(--accent); backgroun
 .btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, var(--line)); }
 .btn.sm { padding: 5px 11px; font-size: 12.5px; border-radius: 6px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn[hidden], .si-box[hidden], .ts-wrap[hidden] { display: none; }
 
 input[type="text"], input[type="url"], input[type="email"], textarea, select {
   width: 100%;
@@ -1142,6 +1143,8 @@ body.editor-page, body.stat-page {
   transition: border-color .15s, background .15s;
 }
 .stat-page .adm-fr-op:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.adm-hist-preview[hidden], .adm-fr-edit[hidden] { display: none; }
 
 .stat-page .adm-cmt-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

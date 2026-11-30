@@ -257,6 +257,13 @@ nav.top .active, nav.top [aria-current="page"] { color: var(--accent); backgroun
 .btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, var(--line)); }
 .btn.sm { padding: 5px 11px; font-size: 12.5px; border-radius: 6px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* .btn 是这条纪律里唯一**真踩了**的一处：它自带 display:inline-flex，
+   而 friends 页那个「取消」按钮就是 <button class="btn" hidden> 起步的 ——
+   hidden 从来没生效过，登录后打开友链页「取消」一直挂在那儿。
+   另两个（编辑器的系列简介块、评论区的 Turnstile 槽）现在都没声明 display，
+   属于「碰巧安全」，一起写死，免得以后谁给它们加 display 时又踩一次。
+   细则见 scripts/check-hidden.mjs。 */
+.btn[hidden], .si-box[hidden], .ts-wrap[hidden] { display: none; }
 
 input[type="text"], input[type="url"], input[type="email"], textarea, select {
   width: 100%;
@@ -1327,6 +1334,12 @@ body.editor-page, body.stat-page {
   transition: border-color .15s, background .15s;
 }
 .stat-page .adm-fr-op:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* 后台两处用 hidden 切换的块（历史版本预览 textarea、友链行内编辑表单）。
+   它们现在都没声明 display，靠 UA 的 [hidden]{display:none} 还压得住 ——
+   属于「碰巧安全」：谁哪天给 .adm-hist-preview 加一句 display:block，
+   预览就再也收不起来，而且没有任何报错。同 .chat-dot 那条（见页脚段）。 */
+.adm-hist-preview[hidden], .adm-fr-edit[hidden] { display: none; }
 
 /* 评论审核：开关行 + 待审行 + 内容预览 + 通过/驳回（绿/红描边）+ 空态 */
 .stat-page .adm-cmt-toggle {
