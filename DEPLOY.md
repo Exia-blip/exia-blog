@@ -3,6 +3,80 @@
 每次改完照此跑。`npm run deploy` 已把第 1、3、4 步硬化进发版路径（自动跑、失败即停），
 第 2 步是独立项（CI 跑，本地夹具偶有问题），第 5 步按需。
 
+## 0. CI 变红：自动定位与修复判据（人工复核也照此）
+
+`.github/workflows/ci.yml` 有两个 job：`check`（单测 + a11y / size / PITFALLS 对账）和
+`browser`（起本地 Worker + D1 夹具跑页面级断言）。**红叉不等于当前代码坏**：先对 run 号与
+commit，再按本节判据走。自动化 `CI 变红自动定位并修复（exia-blog）`
+（id `2d0ad255-c2e8-4b2c-b666-2bd801d9e2cf`，每小时，工作目录仓库根）按同一套判据执行；
+**改判据时本节与自动化 prompt 必须同步改，别只改一边。**
+
+### 取证：只看失败 run，不回显 token
+
+```bash
+creds=$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git credential fill 2>/dev/null)
+tok=$(printf '%s\n' "$creds" | sed -n 's/^password=//p')   # 只在 shell 变量里用
+curl -sL -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/Exia-blip/exia-blog/actions/runs?per_page=10" \
+  | python -c "import sys,json; d=json.load(sys.stdin); [print(r['id'],r['conclusion'],r['head_sha'][:7],r['display_title'][:60]) for r in d.get('workflow_runs',[])]"
+# 找 conclusion=failure 的最新 run，再展开它的失败 job 与日志：
+curl -sL -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/Exia-blip/exia-blog/actions/runs/<run>/jobs" \
+  | python -c "import sys,json; d=json.load(sys.stdin); [print(j['id'],j['name'],j['conclusion']) for j in d.get('jobs',[])]"
+curl -sL -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/Exia-blip/exia-blog/actions/jobs/<job>/logs" \
+  | grep -E 'FAIL|失败 [0-9]+ 组|AssertionError|##\[error\]'
+```
+
+token 来自本机 Git Credential Manager，**只进 shell 变量**：不 `echo`、不写文件、不进日志。
+日志端点返回 `403 Must have admin rights` 是凭据权限不足，不是「断言过了」；返回 `302`
+是正常的签名跳转，`curl` 要带 `-L`。最近 10 条没有 failure 就收工，不往前翻历史红。
+
+### 判据 A：判据错还是真 bug
+
+| 问一句 | 判据错 → 改断言 | 真 bug → 改产品代码 |
+|---|---|---|
+| 失败项的输入还是用户能感知的事实吗？ | Turnstile `hidden` 字段被算成缺 label；默认主题已有独立 CSS 却仍按「内联 paper」判 | 搜索首屏 `<mark>` 0 个、空态是裸文本；打印态 fixed 画布没摘 |
+| 判据验的是集合还是第一个？ | 只比 `style.css`、不比所有 stylesheet；只认一条 103 preload | 新增合法资源（glass.js / Turnstile 域名）后，「无第三方源」这类全称否定必然假红 |
+| 收紧后变红，是不是第一次照到以前没测的路径？ | — | 系列页直出缺主题 CSS：旧判据绿，新判据红，**不能回退判据** |
+| 验的是关系还是硬编码取值？ | 写死旧域 / 写死 `paper` / 写死「只有 paper 不发 link」 | canonical 与 `SITE_ORIGIN` 相等、卡片数与 `/api/posts` 相等 |
+
+**默认怀疑真 bug，别先放松判据。** 放松之前必须能说清「输入集合变了，旧输入不再代表用户看到的东西」。
+
+### 判据 B：修完要留下可复验的痕迹
+
+1. **注入验证**：先弄坏（改坏判据输入或回退产品代码）→ 新判据必须红、旧判据仍绿；再恢复 → 全绿。
+   没有这一步不算修好（P-133 三种假绿：空集恒真 / 判据更弱 / 判据输入来自它自己那步的产物）。
+2. **最小改动**：只改失败断言直接相关的文件，不顺手重构。
+3. **验关系不验取值**：换域只改 `SITE_ORIGIN`，脚本统一读 `scripts/site-origin.mjs`；
+   主题白名单从 `THEME_IDS` / `INLINE_THEMES` 派生，不写死 id。
+4. **外部/环境不硬改代码**：GitHub/CF/Porkbun 配置、网络、runner 问题 → 写清阻塞点退出，
+   不靠改断言让它变绿。
+5. **改完的连锁动作**：CSS 改动跑 `npm run build:sri` 并绕缓存；`md.js` / `clean.js` / `cover.js`
+   改动跑 `backfill:html -- --all`。
+6. **单次只处理最近一次失败**，不循环修历史红，不动无关脚本。
+
+### 判据 C：验证与提交
+
+| 红的 job | 本地必跑 |
+|---|---|
+| `check` | `npm test`（含 `check:pitfalls`）；主题/契约相关再加 `test-theme-contract` |
+| `browser` | `npm run check:browser`（6 组），并单独复跑日志里点名的那个 `check-*.mjs` |
+| 两个都红 | 两组都跑，全绿才算修完 |
+
+**全绿才提交**：`git commit -m "fix: 自动修复 CI <失败断言摘要>"` + `git push`。
+**只提交，不部署、不发版**（发版走第 3、4 步的既有闸门）。回报里给出 run id、失败断言、
+根因归类、改动文件、验证结果、commit 号。
+
+### 历史两次红的判例（照这个归类）
+
+| 失败 | 归类 | 修法 |
+|---|---|---|
+| `c9db018` → `TC-06` 默认主题骨架上限 | 判据错：默认从内联 paper 变独立 tessera，判据仍假定「默认 = 内联」 | `d13e310` 接受独立皮肤作为默认首屏兜底 |
+| `c9db018` → `8088145` 共 7 次 `check-ux`：`mark` 0 处、空态无关键词/出口 | 真 bug：搜索 SSR 只搬了查询没搬呈现 | `739eb12`（P-140）补服务端 `hl()` 与 `.empty-search` |
+
+两次都在 `739eb12` 之后转绿；本地 `npm run check:browser` 6 组全过可复现。
+
 ## 1. 本地单测（部署前 · 自动）
 ```bash
 npm test
