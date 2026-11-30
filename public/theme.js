@@ -1,16 +1,8 @@
-// 风格（主题）系统：8 套预设 × 浅/深/跟随系统
+// 风格（主题）系统：1 套预设 × 浅/深/跟随系统
 // 偏好在 localStorage，站点默认值由服务端注入 window.__THEME_DEFAULT__
 
 export const THEMES = [
-  { id: 'paper', name: '蓝白', desc: '蓝白 · 卡片蓝紫', sw: ['#f7f9fe', '#eef2fb', '#3b5bdb'] },
-  { id: 'ink', name: '水墨', desc: '纸白 · 墨线衬线', sw: ['#fdfcfa', '#e3ded4', '#1c1917'] },
-  { id: 'forest', name: '苔原', desc: '米绿 · 林深处', sw: ['#f6f8f2', '#dee6d3', '#2f7a4a'] },
-  { id: 'ocean', name: '静海', desc: '冷白 · 靛蓝', sw: ['#f4f7fb', '#dce5f0', '#2a5aa8'] },
-  { id: 'plum', name: '暮紫', desc: '淡紫 · 梅色', sw: ['#faf7fc', '#e9e0ef', '#7d3f91'] },
-  { id: 'mono', name: '终端', desc: '灰阶 · 等宽字', sw: ['#f4f4f5', '#d9d9de', '#0a7d4b'] },
-  { id: 'edge', name: '基建', desc: '纯白 · 锚橙发丝线', sw: ['#ffffff', '#e2e6ec', '#f6821f'] },
-  { id: 'editorial', name: '编辑部', desc: '深蓝灰 · 暖金衬线', sw: ['#111820', '#202B35', '#C6A77A'] },
-  { id: 'tessera', name: '玻璃', desc: '雾蓝 · 描边卡与碎片', sw: ['#f7f9fe', '#e3e8f7', '#425aef'] },
+  { id: 'anzhiyu', name: '安知鱼', desc: '蓝紫 · 悬浮胶囊与大圆角卡', sw: ['#f7f9fe', '#e3e8f4', '#425aef'] },
 ];
 
 export const MODES = [
@@ -50,7 +42,7 @@ function flashTransition() {
      风格不换明暗）时就没有过渡事件。留一个定时兜底，比 .28s 略长，确保 class 一定被摘掉。 */
   animTimer = setTimeout(done, 400);
 }
-const DEFAULT = () => (window.__THEME_DEFAULT__ && window.__THEME_DEFAULT__.theme) || 'paper';
+const DEFAULT = () => (window.__THEME_DEFAULT__ && window.__THEME_DEFAULT__.theme) || 'anzhiyu';
 const DEFAULT_MODE = () => (window.__THEME_DEFAULT__ && window.__THEME_DEFAULT__.mode) || 'auto';
 
 export function isValidTheme(id) {
@@ -141,7 +133,7 @@ function syncThemeColor() {
 
 /** 应用主题；persist=false 时只改不存（用于"跟随系统"下响应系统变化） */
 export function apply(theme, mode, persist = true) {
-  if (!isValidTheme(theme)) theme = 'paper';
+  if (!isValidTheme(theme)) theme = 'anzhiyu';
   if (!isValidMode(mode)) mode = 'auto';
 
   const run = () => {

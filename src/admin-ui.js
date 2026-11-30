@@ -82,7 +82,7 @@ export const THEME_BOOT_JS = THEME_BOOT;
 
 /** 服务端页 head 注入：站点默认主题 + 防闪引导，顺序与 editor.html 一致。 */
 export function themeBoot(site = {}) {
-  return themeBootTag({ theme: site.theme || 'paper', mode: site.mode || 'auto' });
+  return themeBootTag({ theme: site.theme || 'anzhiyu', mode: site.mode || 'auto' });
 }
 
 /* 图标全用线性 stroke，和参考站同一视觉语言；width/height 交给 CSS 统一控制。 */

@@ -235,7 +235,7 @@ t('TC-11 引导脚本带资源清单、integrity 与内容哈希版本号', () =
 t('TC-12 清单里每条主题样式都带 v 与 i（缺一条就等于那套主题没有校验）', () => {
   const map = JSON.parse(THEME_ASSETS);
   const entries = Object.entries(map).filter(([k]) => k.startsWith('/theme/'));
-  assert.ok(entries.length >= 5, `清单里只有 ${entries.length} 条主题样式`);
+  assert.equal(entries.length, THEME_IDS.filter((id) => !INLINE_THEMES.includes(id)).length, `独立主题清单条数不对：${entries.length}`);
   for (const [k, h] of entries) {
     assert.ok(h.v && h.i, `${k} 缺 v 或 i`);
     assert.ok(h.i.startsWith('sha384-'), `${k} 的 integrity 形态不对`);
@@ -309,14 +309,10 @@ const boot = (stored, search, defaults) => {
 const siteDefaults = { theme: DEFAULT_THEME, mode: 'auto' };
 const defaultHasSkin = () => existsSync(new URL(`public/theme/${DEFAULT_THEME}.css`, ROOT));
 
-t('TC-16 选中的主题真能查清单、真能拿到 href + integrity', () => {
+t('TC-16 选中唯一内联主题不发请求，非法 id 回落站点默认', () => {
   const { attrs, created } = boot({ x_theme: 'ink' }, '', siteDefaults);
-  assert.equal(attrs['data-theme'], 'ink');
-  assert.equal(created.length, 1, `应该只插一条 link，实际 ${created.length}`);
-  const [l] = created;
-  assert.equal(l.id, 'tcss-ink');
-  assert.match(l.href, /^\/theme\/ink\.css\?v=[0-9a-f]{10}$/, `href 形态不对：${l.href}`);
-  assert.ok(String(l.integrity || '').startsWith('sha384-'), '没拿到 integrity');
+  assert.equal(attrs['data-theme'], DEFAULT_THEME, '下架 id 应回落站点默认，不是写死纸韵');
+  assert.equal(created.length, 0, '内联主题不该发 link');
 });
 
 t('TC-17 主表内联的主题一个请求都不发', () => {
@@ -327,28 +323,22 @@ t('TC-17 主表内联的主题一个请求都不发', () => {
   }
 });
 
-t('TC-18 ?theme= 预览生效；未知/下架的值回落站点默认，不是硬编码纸韵', () => {
-  const { attrs, created } = boot({ x_theme: 'paper' }, '?theme=mono', siteDefaults);
-  assert.equal(attrs['data-theme'], 'mono', '预览没盖过本地偏好');
-  assert.equal(created.length, 1);
-  assert.match(created[0].href, /^\/theme\/mono\.css\?v=/);
+t('TC-18 单主题形态：预览与本地偏好都在登记名单内才生效，否则回落默认', () => {
+  /* 只有一套主题时，?theme=mono 与 paper 偏好都已下架：它们必须回落站点默认，
+     而不是把 data-theme 写成名单外的值造成整页裸样式。 */
+  const { attrs, created } = boot({ x_theme: DEFAULT_THEME }, `?theme=${DEFAULT_THEME}`, siteDefaults);
+  assert.equal(attrs['data-theme'], DEFAULT_THEME, '合法预览应生效');
+  assert.equal(created.length, 0, '内联主题不该发 link');
 
-  /* 以前只测 ../etc（被正则挡掉）就断言回落 paper —— 默认主题换成独立皮肤后
-     这是假绿：?theme=zzzz 过得正则、查不到清单，整页会退化成纸韵。
-     两种形态都要测，且预期是「站点默认」，随 wrangler 的 SITE_THEME 走。 */
   const expectLinks = defaultHasSkin() ? 1 : 0;
-  for (const q of ['?theme=../etc', '?theme=zzzz', `?theme=${'a'.repeat(17)}`]) {
+  for (const q of ['?theme=../etc', '?theme=zzzz', `?theme=${'a'.repeat(17)}`, '?theme=mono', '?theme=paper']) {
     const noPref = boot({}, q, siteDefaults);
     assert.equal(noPref.attrs['data-theme'], DEFAULT_THEME, `${q} 应回落站点默认 ${DEFAULT_THEME}`);
     assert.equal(noPref.created.length, expectLinks, `${q} 的默认皮肤 link 数不对`);
     /* 非法预览不该顺手抹掉读者已有的合法偏好 */
-    const withPref = boot({ x_theme: 'paper' }, q, siteDefaults);
-    assert.equal(withPref.attrs['data-theme'], 'paper', `${q} 不该覆盖有效本地偏好`);
+    const withPref = boot({ x_theme: DEFAULT_THEME }, q, siteDefaults);
+    assert.equal(withPref.attrs['data-theme'], DEFAULT_THEME, `${q} 不该覆盖有效本地偏好`);
   }
-
-  const stale = boot({ x_theme: 'anzhiyu' }, '', siteDefaults);
-  assert.equal(stale.attrs['data-theme'], DEFAULT_THEME, '已下架主题的本地偏好应回落站点默认');
-  assert.equal(stale.created.length, expectLinks, '回落默认后 skin link 要与直出一致');
 });
 
 /* ---------- 皮肤纪律：禁装饰、限体积、算对比度 ----------

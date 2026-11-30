@@ -458,40 +458,6 @@
   }
   initMermaid();
 
-  /* ---------------- 玻璃碎片背景 ----------------
-     只有「玻璃」这一套主题要它，所以不编进 boot.js 本体 —— 其余八套的读者一个字节都不用下。
-     动态插 <script> 而不是 import()：模块导入没法带 integrity，而 SRI 是这个站的硬约束。
-     加载后 glass.js 自己盯 data-theme：切走拆画布、切回来重建，这里只负责「首次进入时把它拉下来」。 */
-  function initGlassBg() {
-    var H = window.__ASSET_H__ || {};
-    var a = H['/glass.js'] || {};
-    var asked = false;
-    function ensure() {
-      if (asked) return;
-      if (document.documentElement.getAttribute('data-theme') !== 'tessera') return;
-      asked = true;
-      var s = document.createElement('script');
-      s.src = '/glass.js' + (a.v ? '?v=' + a.v : '');
-      /* 动态插进来的脚本浏览器默认就是 async，显式写出来：
-         一是语义清楚，二是 perf-vitals 从渲染后的 DOM 扫 <script> 时
-         不会把它当成 HTML 里的阻塞脚本误报。 */
-      s.async = true;
-      if (a.i) s.integrity = a.i; // 同源资源不加 crossorigin，加了会被 CORS 拦死
-      s.onerror = function () {
-        asked = false;
-      };
-      document.head.appendChild(s);
-    }
-    ensure();
-    try {
-      new MutationObserver(ensure).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-theme'],
-      });
-    } catch (e) {}
-  }
-  initGlassBg();
-
   if (document.querySelector('.post-body')) {
     watchRead();
     watchImgs();

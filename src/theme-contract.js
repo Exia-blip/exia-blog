@@ -120,15 +120,14 @@ export const TOK_EXCEPTION = Object.freeze({
        （原来吃继承的 --fg，12px 全黑比 17px 标题还先跳出来），仍是文字色。
        同夜再 +1 到 154：评论区翻页的 `.cmt-pager .page-info`（「评论 2 / 3 页」），
        也是文字色，与列表页 `.pagination .page-info` 同一个角色。 */
-    sites: 154,
+    sites: 156,
   },
 });
 
 /** 没有独立 CSS 文件的主题：变量与骨架都编在主样式表里。
-    只剩纸韵一套 —— 它是裸 `:root`，同时是脚本没跑起来时的兜底色。
-    安知鱼（anzhiyu）已下架：它的 45 条规则原本独占主表 400 行，
-    默认主题一换成纸韵，这些规则就成了每个读者都要下载、却没人命中的字节。 */
-export const INLINE_THEMES = ['paper'];
+    只剩安知鱼一套 —— 它的变量块与骨架都在主表，脚本没跑起来时
+    由裸 `:root` 兜底（纸韵的色值留在那里，但不再是可选主题）。 */
+export const INLINE_THEMES = ['anzhiyu'];
 
 /**
  * 允许用磨砂玻璃（backdrop-filter）的主题白名单。
@@ -140,7 +139,7 @@ export const INLINE_THEMES = ['paper'];
  * ② 名单内的也只许写在部件块，变量块里写模糊等于让 --bg 自己糊掉。
  * 渐变依旧全禁 —— 纯色分区是全部主题的共同地基，不因一套主题开口子。
  */
-export const GLASS_THEMES = ['tessera'];
+export const GLASS_THEMES = [];
 
 /** 主题 id 的合法形态。这个值会拼进 /theme/<id>.css 的 href，也是 ?theme= 的白名单。 */
 export const THEME_ID_RE = /^[a-z0-9]{2,16}$/;

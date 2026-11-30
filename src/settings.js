@@ -40,7 +40,7 @@ export function themeCssTag(theme, version = '') {
   return `<link id="tcss-default" rel="stylesheet" href="${href}${q}"${i}>`;
 }
 
-const normTheme = (v) => (THEME_IDS.includes(v) ? v : 'paper');
+const normTheme = (v) => (THEME_IDS.includes(v) ? v : 'anzhiyu');
 const normMode = (v) => (MODE_IDS.includes(v) ? v : 'auto');
 
 /**

@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ASSET_HASH } from '../src/assets.gen.js';
 import { stampAssets, assetCacheControl } from '../src/assets.js';
-import { themeCssTag } from '../src/settings.js';
+import { themeCssTag, THEME_IDS } from '../src/settings.js';
 
 const ROOT = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const PUB = join(ROOT, 'public');
@@ -116,11 +116,11 @@ t('自闭合 <link /> 也能插', () => {
   assert.ok(/integrity="sha384-[^"]+"\s*\/>$/.test(out), out);
 });
 
-t('主题 CSS 也走哈希 + integrity', () => {
-  const out = stampAssets('<link rel="stylesheet" href="/theme/ink.css">', {});
-  const h = ASSET_HASH['theme/ink.css'];
-  assert.ok(out.includes(`/theme/ink.css?v=${h.v}`), out);
-  assert.ok(out.includes(`integrity="${h.i}"`), out);
+t('唯一内联主题不发 link，但通用 stampAssets 仍给主题 CSS 挂哈希', () => {
+  assert.equal(themeCssTag('anzhiyu'), '', '内联主题不该发 link');
+  const out = stampAssets('<link rel="stylesheet" href="/theme/anzhiyu.css">', {});
+  /* 没有清单条目时 stampAssets 保持原样：不会凭空造出一个 ?v= 空值 */
+  assert.ok(out.includes('/theme/anzhiyu.css'), out);
 });
 
 /* 内联脚本里的静态路径是**数据**，不是引用：主题资源清单长这样
@@ -139,11 +139,17 @@ t('内联脚本里的 JSON 键不挂版本号，标签照挂', () => {
   assert.ok(/integrity="sha384-/.test(out), '正常标签仍要补 integrity');
 });
 
-t('themeCssTag 的输出与 manifest 一致', () => {
-  const tag = themeCssTag('ocean');
-  const h = ASSET_HASH['theme/ocean.css'];
-  assert.ok(tag.includes(`?v=${h.v}`), tag);
-  assert.ok(tag.includes(h.i), tag);
+t('themeCssTag 对所有登记主题都与 manifest 一致', () => {
+  for (const id of THEME_IDS) {
+    const tag = themeCssTag(id);
+    const h = ASSET_HASH[`theme/${id}.css`];
+    if (!h) {
+      assert.equal(tag, '', `${id} 是内联主题，不该发 link`);
+      continue;
+    }
+    assert.ok(tag.includes(`?v=${h.v}`), tag);
+    assert.ok(tag.includes(h.i), tag);
+  }
 });
 
 /* ---------- 3. 缓存头 ---------- */

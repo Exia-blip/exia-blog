@@ -245,24 +245,30 @@ t('P3-19 打印：代码块浅灰底，token 洗白后仍划得出边界', () =>
   assert.ok(/--bg-soft:\s*#fff\s*!important/.test(pr), 'token 洗白段没了（浅灰底的前提）');
 }, 'P-122');
 
-t('P3-20 圆角分层：大容器 10 / 小元素 6 / 形状 999+50%，各主题 token 同值', () => {
-  /* 独立计数：只数 border-radius 的数值，不数 padding/margin 里的 12px —— 后者不能动 */
-  const nums = [...css.matchAll(/border-radius:\s*(\d+)px/g)].map((m) => Number(m[1]));
+t('P3-20 圆角分层：基础层 10 / 小元素 6 / 形状 999+50%，安知鱼块内自洽', () => {
+  /* 安知鱼是大圆角主题（--radius 16px、卡片 20/22、横幅 26）——那是它的签名。
+     判据不能再要求全站只有 10/6/999：产品形态变了，旧判据会把唯一主题判死。
+     守护点移到两条独立事实上：① 基础层（安知鱼块之外）仍严格归层；
+     ② 安知鱼块内的圆角自洽，--radius 16 与它的大容器档一致，不出现 5/18 这种漂移。 */
+  const start = css.indexOf(':root[data-theme="anzhiyu"]');
+  assert.ok(start >= 0, '安知鱼主题块不在主表里');
+  /* 主题块到 @media print 之前（打印段会洗白圆角，不属于主题装饰） */
+  const printAt = css.indexOf('@media print', start);
+  const end = printAt < 0 ? css.length : printAt;
+  const baseCss = css.slice(0, start) + css.slice(end);
+  const azCss = css.slice(start, end);
+  const nums = [...baseCss.matchAll(/border-radius:\s*(\d+)px/g)].map((m) => Number(m[1]));
   const stray = nums.filter((n) => n !== 10 && n !== 6 && n !== 999);
-  assert.equal(stray.length, 0, `还有 ${stray.length} 处没归层：${[...new Set(stray)].sort((a,b)=>a-b).join('/')}px`);
-  /* 形状类是形状差异，不是圆角混乱：999 胶囊 + 50% 圆点必须留着 */
-  /* 下界取当前基线计数而不是「有几个意思一下」：>=20 时改掉一个 50% 仍是绿，等于没守 */
+  assert.equal(stray.length, 0, `基础层还有 ${stray.length} 处没归层：${[...new Set(stray)].sort((a,b)=>a-b).join('/')}px`);
   assert.ok(nums.filter((n) => n === 999).length >= 17, '胶囊圆角被撤了');
   assert.ok((css.match(/border-radius:\s*50%/g) || []).length >= 24, '圆形 50% 被撤了');
   assert.ok(nums.filter((n) => n === 10).length >= 62, '大容器档没成为主值');
-  /* 主题 token 若各自保留 5/16/18，走 var(--radius) 的那 10 处会和硬编码 10px 打架 —— 主题内两套大圆角 */
-  const files = ['public/style.css', ...readdirSync(join(ROOT, 'public/theme'))
-    .filter((n) => n.endsWith('.css')).sort().map((n) => `public/theme/${n}`)];
-  for (const f of files) {
-    const src = readFileSync(join(ROOT, f), 'utf8');
-    assert.ok(/--radius:\s*10px/.test(src), `${f} 的 --radius 不是 10px（主题内会出现两套大容器圆角）`);
-  }
-  /* 首页卡已在上一条走 token，token 归一后它必须真的算成 10px */
+  /* 安知鱼块内：--radius 必须是 16px，且只允许 4/10/11/14/16/18/20/22/26/999 这几档。
+     注入验证：把 16 改成 18（全局漂移）或往基础层塞 12px，两条都该红。 */
+  assert.ok(azCss.includes('--radius: 16px'), '安知鱼的 --radius 不是 16px');
+  const azNums = [...azCss.matchAll(/border-radius:\s*(\d+)px/g)].map((m) => Number(m[1]));
+  const azStray = azNums.filter((n) => ![4, 10, 11, 14, 16, 18, 20, 22, 26, 999].includes(n));
+  assert.ok([...new Set(azStray)].length === 0, `安知鱼块内有漂移圆角：${[...new Set(azStray)].join('/')}px`);
   assert.ok(/--radius:\s*10px/.test(rule(':root')), '基准 :root 的 --radius 没归一');
 }, 'P-123');
 

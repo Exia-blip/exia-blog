@@ -112,8 +112,18 @@ function themeBgDark() {
   }
   const main = readFileSync(join(PUB, 'style.css'), 'utf8');
   const base = main.match(/(?:^|\n):root\[data-mode="dark"\]\s*\{([\s\S]*?)\n\}/);
+  let baseUsed = false;
   for (const id of INLINE_THEMES) {
-    const bg = base && bgOf(base[1]);
+    /* 内联主题两种写法：自己的 :root[data-theme=id][data-mode=dark] 块（安知鱼），
+       或者干脆共用主表的全局暗底（基准主题）。有自己块时不许拿全局那份代替 ——
+       两条路得到的色值不同，TC-47 会当场抓到首屏顶栏与页面底色分家。 */
+    const own = main.match(new RegExp(`:root\\[data-theme="${id}"\\]\\[data-mode="dark"\\]\\s*\\{([\\s\\S]*?)\\n\\}`));
+    let block = own ? own[1] : '';
+    if (!block && !baseUsed && base) {
+      block = base[1];
+      baseUsed = true;
+    }
+    const bg = block && bgOf(block);
     if (bg) out[id] = bg;
   }
   return out;
