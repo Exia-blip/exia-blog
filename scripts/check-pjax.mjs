@@ -131,10 +131,27 @@ try {
   }));
   check('后退回到首页且内容真的回来了', back.home === true && back.mark === 'alive', `home=${back.home} mark=${back.mark} gen=${back.gen}`);
 
-  /* 带 query 的地址：必须走原生整页（Pjax 接管会把两页塞进同一条历史） */
+  /* 带 query 的地址：必须走原生整页（Pjax 接管会把两页塞进同一条历史）。
+     靶子不写死页码：优先取服务端真出的下一页链接（关系：rel="next"）；
+     CI 夹具只有两篇、不足每页 10 篇，pagerHtml() 按设计返回空串，
+     这时注入一条同形的带 query 的 <a> 当靶子 —— 被验的是 canPjax()
+     对 query 的放行，不是分页控件本身。 */
+  const probeSel = 'a[data-pjax-query-probe="1"]';
+  await page.evaluate(() => {
+    const real = document.querySelector('nav.pagination a[rel="next"]');
+    if (real) {
+      real.setAttribute('data-pjax-query-probe', '1');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = '/?page=2';
+    a.textContent = '下一页 →';
+    a.setAttribute('data-pjax-query-probe', '1');
+    document.body.appendChild(a);
+  });
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }),
-    page.click('a[href="/?page=2"]'),
+    page.evaluate((sel) => document.querySelector(sel).click(), probeSel),
   ]);
   const paged = await page.evaluate(() => ({
     mark: window.__pjaxMark,
