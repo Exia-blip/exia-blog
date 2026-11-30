@@ -463,6 +463,35 @@
     watchImgs();
   }
 
+  /* ---------------- Service Worker（PWA 离线 + 可安装） ----------------
+     放在 boot.js：它本来就全站加载、且不挂模块依赖 —— SW 注册挂了不该连累任何页面逻辑。
+
+     三条判断都有具体原因：
+     1) 只在安全上下文注册。SW 在 http 的非 localhost 上直接不可用，注册会抛；
+        localhost / 127.0.0.1 是浏览器特例，本地要能验，所以放行。
+     2) 等 load 之后再注册。它要抢网络和缓存，首屏不该跟它排队。
+     3) 只有「之前已经有 controller」时才 reload。第一次访问安装完 SW 会立刻
+        claim 当前页，此时 controllerchange 也会触发 —— 不判这一下，首访就会
+        白刷一次。有旧的 controller 才说明这是「新版本接管」，刷一次是对的。 */
+  if ('serviceWorker' in navigator) {
+    var host = location.hostname;
+    var secure = location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
+    if (secure) {
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloading) return;
+        reloading = true;
+        location.reload();
+      });
+      var reg = function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      };
+      if (document.readyState === 'complete') window.setTimeout(reg, 1200);
+      else window.addEventListener('load', function () { window.setTimeout(reg, 1200); }, { once: true });
+    }
+  }
+
   if (document.readyState === 'complete') scheduleTrack();
   else window.addEventListener('load', scheduleTrack, { once: true });
 })();

@@ -5,7 +5,7 @@ export const ASSET_HASH = {
   'accent-from-cover.js': { v: '942dd86c73', i: 'sha384-R0ZrPdDDTbWS+gE4Uc/zSt1mBoPAdRo4to6o1kHaPI2Js1FNHcm/wOKULGl5q3do' },
   'app.js': { v: '7234282ac7', i: 'sha384-Vi5TSRbe/3gQslWF2iB8qMB3g7V9TFWiLEybqxKtUp+lLXkcW7TDGtZTLNbwgiuG' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
-  'boot.js': { v: '01956cba31', i: 'sha384-HBkR6v0RAqcZuzTEUq/AclQFoVoal510gO9NSk+rapSaAWZ+ZlxtycWK44pU8B7v' },
+  'boot.js': { v: '419fa05d24', i: 'sha384-a+QojmtHhJsD+IAKs73WP1pTQjh2PtDtvmkfzyQnxfe9N/pBMi6+qJAa7oED/gdS' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: 'df82152a9d', i: 'sha384-A3lOG3f+LLp59TfT44W10oVZGE+h+s9Yl5/xBZhE80fk8zuyMXhMOcpF+aMGpe8u' },
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },

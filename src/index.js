@@ -55,6 +55,7 @@ import { reviewPage } from './review.js';
 import { postCacheGet, postCacheSet, postCacheDrop, postCacheStats } from './postcache.js';
 import { assetVersion, assetCacheControl, stampAssets } from './assets.js';
 import { ASSET_HASH } from './assets.gen.js';
+import { SW_PATH, buildServiceWorker } from './sw.js';
 import { getSeriesMeta } from './series-meta.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -2800,6 +2801,29 @@ async function serveLlms(env, request) {
   });
 }
 
+/* Service Worker 在请求时拼出来，不落成 public/sw.js 静态文件：
+   缓存名要跟着这次部署变，预缓存清单要带每个文件的内容哈希 ——
+   两者都只在运行时（assetVersion / ASSET_HASH）才知道。
+   响应头三件套各有原因：
+   · no-cache —— SW 脚本绝对不能长缓存，否则新版本永远装不上；
+   · service-worker-allowed: / —— 显式声明作用域，别让它缩在 /sw.js 那一级；
+   · 不带 CSP —— 这是 JS 不是 HTML，CSP 管不着它，加了只是浪费头字节。 */
+async function serveServiceWorker(env) {
+  const s = await getSite(env);
+  const body = buildServiceWorker({
+    version: assetVersion(env),
+    assets: ASSET_HASH,
+    siteName: s.name || 'Exia Blog',
+  });
+  return new Response(body, {
+    headers: {
+      'content-type': 'application/javascript; charset=utf-8',
+      'cache-control': 'no-cache',
+      'service-worker-allowed': '/',
+    },
+  });
+}
+
 async function serveManifest(env, request) {
   const s = await getSite(env);
   const data = {
@@ -3021,6 +3045,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return serveRobots(env, request);
   if (path === '/llms.txt') return await serveLlms(env, request);
   if (path === '/manifest.webmanifest') return await serveManifest(env, request);
+  if (path === SW_PATH) return await serveServiceWorker(env);
   if (path === '/admin') return await dashboardPage(env, request);
   if (path === '/admin/review') return await reviewPage(env, request);
   if (path === '/admin/stats') return await statsPage(env, request);

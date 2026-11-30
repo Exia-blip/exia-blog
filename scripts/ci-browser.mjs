@@ -34,6 +34,9 @@ const CHECKS = [
   // 结构化 DOM 断言必须打真实 SSR 页面：public/index.html 是模板，
   // aria-current 由服务端填充，拿模板跑会假红。
   { name: 'DOM 基线（h1 / CLS / 语义 / 无外链）', script: 'check-dom.mjs', args: [`${BASE}/`] },
+  // SW 放最后：它会注册/注销 Service Worker、写又清浏览器缓存，
+  // 跑在别的检查前面等于给它们换一层网络栈。它自己收尾时也会清干净。
+  { name: 'Service Worker（注册 / 预缓存 / 断网）', script: 'check-sw.mjs', args: [BASE] },
 ];
 
 const run = (script, args, env = {}) =>
