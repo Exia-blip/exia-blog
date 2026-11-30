@@ -1611,6 +1611,7 @@ html.theme-transition, html.theme-transition * {
 .ava-drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ava-drop.busy { opacity: .5; pointer-events: none; }
 .ava-drop img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ava-drop [hidden] { display: none; }
 .ava-note { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 .ava-note small { display: block; margin-top: 2px; opacity: .82; }
 #site-avatar { width: 100%; min-width: 0; font-size: 13px; }

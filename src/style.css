@@ -1856,6 +1856,11 @@ html.theme-transition, html.theme-transition * {
 .ava-drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .ava-drop.busy { opacity: .5; pointer-events: none; }
 .ava-drop img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 上面那句 display:block 把 <img id="ava-img" hidden> 的 hidden 顶掉了 ——
+   没设头像时那张空 img 照样占掉网格第一行（52px 的框里高 16px），
+   「＋」被顶到下半格而不是居中。用后代选择器收口：框里现在和以后所有
+   靠 hidden 切换的（img / 放大图标 / 状态）一并生效，不用每加一个元素回来补一条。 */
+.ava-drop [hidden] { display: none; }
 .ava-note { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 .ava-note small { display: block; margin-top: 2px; opacity: .82; }
 #site-avatar { width: 100%; min-width: 0; font-size: 13px; }

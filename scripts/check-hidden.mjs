@@ -28,23 +28,30 @@ const CSS = read('src/style.css');
 const CHAT_HTML = read('public/chat.html');
 const MUSIC = read('public/music.js');
 
-/* cls：被切换的类名；file：兜底规则该在哪份样式里；from：谁在切它（人读用） */
+/* sel：该有的那条兜底规则（选择器片段，允许合并写 .a[hidden], .b[hidden]）；
+   file：它该住在哪份样式里；from：谁在切它（人读用）。
+   注意有两处切的是**没有类名**的元素（#ava-img 用 .ava-drop 后代收口），
+   所以这张表的键是选择器片段，不是类名。 */
 const SWITCHED = [
-  { cls: 'lb', file: 'css', from: 'public/app.js 灯箱容器（wrap.hidden）' },
-  { cls: 'lb-nav', file: 'css', from: 'public/app.js 灯箱上/下一张（prev/next.hidden）' },
-  { cls: 'search-clear', file: 'css', from: 'public/app.js 搜索清空按钮' },
-  { cls: 'field-error', file: 'css', from: 'public/editor.html 表单错误行' },
-  { cls: 'chat-dot', file: 'css', from: 'public/chat-badge.js 未读红点（el.hidden）' },
-  { cls: 'adm-hist-preview', file: 'css', from: 'src/admin-pages.js 历史版本预览（pv.hidden）' },
-  { cls: 'adm-fr-edit', file: 'css', from: 'src/admin-pages.js 友链行内编辑（form.hidden）' },
+  { sel: '.lb[hidden]', file: 'css', from: 'public/app.js 灯箱容器（wrap.hidden）' },
+  { sel: '.lb-nav[hidden]', file: 'css', from: 'public/app.js 灯箱上/下一张（prev/next.hidden）' },
+  { sel: '.search-clear[hidden]', file: 'css', from: 'public/index.html 搜索清空按钮（qClear.hidden）' },
+  { sel: '.field-error[hidden]', file: 'css', from: 'public/editor.html 表单报错槽（slot.hidden）' },
+  { sel: '.chat-dot[hidden]', file: 'css', from: 'public/chat-badge.js 未读红点（el.hidden）' },
+  { sel: '.adm-hist-preview[hidden]', file: 'css', from: 'src/admin-pages.js 历史版本预览（pv.hidden）' },
+  { sel: '.adm-fr-edit[hidden]', file: 'css', from: 'src/admin-pages.js 友链行内编辑（form.hidden）' },
   /* 真踩过：.btn 自带 display:inline-flex，friends 页的「取消」按钮
      （<button class="btn" hidden>）从加载起就一直可见，hidden 完全没生效。 */
-  { cls: 'btn', file: 'css', from: 'public/friends.html 取消编辑按钮（cancelBtn.hidden）' },
-  { cls: 'si-box', file: 'css', from: 'public/editor.html 系列简介块（box.hidden）' },
-  { cls: 'ts-wrap', file: 'css', from: 'public/post.html Turnstile 槽（slot.hidden）' },
-  { cls: 'chat-jump', file: 'chat', from: 'public/chat.js 新消息按钮（jump.hidden）' },
-  { cls: 'chat-tip', file: 'chat', from: 'public/chat.js 登录提示（tip.hidden）' },
-  { cls: 'mu-panel', file: 'music', from: 'public/music.js 播放面板（panel.hidden）' },
+  { sel: '.btn[hidden]', file: 'css', from: 'public/friends.html 取消编辑按钮（cancelBtn.hidden）' },
+  { sel: '.si-box[hidden]', file: 'css', from: 'public/editor.html 系列简介块（box.hidden）' },
+  { sel: '.ts-wrap[hidden]', file: 'css', from: 'public/post.html Turnstile 槽（slot.hidden）' },
+  /* 真踩过 #2：.ava-drop img 是 display:block，编辑器里那张空头像 img 的
+     hidden 一直被顶掉 —— 没设头像时「＋」被挤到旁边而不是取而代之。
+     切的是无类名的 #ava-img / #ava-ph，所以用后代选择器收口。 */
+  { sel: '.ava-drop [hidden]', file: 'css', from: 'public/editor.html 站点头像预览（img.hidden / ph.hidden）' },
+  { sel: '.chat-jump[hidden]', file: 'chat', from: 'public/chat.js 新消息按钮（jump.hidden）' },
+  { sel: '.chat-tip[hidden]', file: 'chat', from: 'public/chat.js 登录提示（tip.hidden）' },
+  { sel: '.mu-panel[hidden]', file: 'music', from: 'public/music.js 播放面板（panel.hidden）' },
 ];
 
 const SRC = { css: CSS, chat: CHAT_HTML, music: MUSIC };
@@ -56,17 +63,22 @@ const check = (id, name, cond, detail = '') => {
 };
 
 /* 空集恒真守一道：表被清空/正则写坏时，「每条都通过」毫无意义 */
-check('H-00', `切换点至少登记了 10 处（当前 ${SWITCHED.length}）`, SWITCHED.length >= 13, '');
+check('H-00', `切换点至少登记了 13 处（当前 ${SWITCHED.length}）`, SWITCHED.length >= 13, '');
 
-for (const { cls, file, from } of SWITCHED) {
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+for (const { sel, file, from } of SWITCHED) {
   const src = SRC[file];
-  /* 允许写成 `.a[hidden], .b[hidden] { display: none }` 这类合并规则，
-     所以只要求「类名 + [hidden]」出现，且该文件里存在一条 display:none 的兜底块。 */
-  const has = new RegExp(`\\.${cls.replace(/[-]/g, '\\-')}\\[hidden\\]`).test(src);
-  const rule = new RegExp(
-    `\\.${cls.replace(/[-]/g, '\\-')}\\[hidden\\][^{]*\\{[^}]*display:\\s*none`
-  ).test(src);
-  check('H-01', `${cls}[hidden] 有兜底规则`, rule, rule ? '' : has ? '有选择器但没有 display:none' : `缺失（${LABEL[file]}；切它的是 ${from}）`);
+  /* 允许合并写 `.a[hidden], .b[hidden] { display: none }`：
+     所以不要求选择器紧贴花括号，中间可以还并着别的选择器。 */
+  const rule = new RegExp(`${escRe(sel)}[^{]*\\{[^}]*display:\\s*none`).test(src);
+  const listed = src.includes(sel);
+  check(
+    'H-01',
+    `${sel} 有兜底规则`,
+    rule,
+    rule ? '' : listed ? '有选择器但没有 display:none' : `缺失（应在 ${LABEL[file]}；切它的是 ${from}）`
+  );
 }
 
 /* 反向：写了兜底却没人切，说明表过期了（元素删了/改名了）。
@@ -79,8 +91,11 @@ const SWITCHERS = [
   read('src/admin-pages.js'),
   read('src/index.js'),
 ].join('\n');
-const dead = SWITCHED.filter(({ cls }) => !SWITCHERS.includes(cls));
-check('H-02', '兜底对应的类名在切换方源码里还找得到', dead.length === 0, dead.map((d) => d.cls).join(', '));
+/* 从选择器片段里抽第一个类名核对（`.ava-drop [hidden]` 抽 ava-drop）。 */
+const dead = SWITCHED.map((x) => ({ ...x, name: (x.sel.match(/\.([a-z0-9-]+)/i) || [])[1] })).filter(
+  (x) => x.name && !SWITCHERS.includes(x.name)
+);
+check('H-02', '兜底对应的类名在切换方源码里还找得到', dead.length === 0, dead.map((d) => d.sel).join(', '));
 
 if (bad) {
   console.log(`\n✗ ${bad} 项失败`);
