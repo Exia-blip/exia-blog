@@ -313,9 +313,10 @@ const dark = await darkPage.evaluate(() => {
   };
 });
 check('深色模式已生效', dark.mode === 'dark', dark.mode);
-/* 2026-11-30：安知鱼的封面在深色下压到 0.9 / 饱和 0.96（不是 0.7 —— 0.7 会把
-   自动生成的浅色渐变封面洗成一块炭，文字还没白就只剩一团）。判据跟着实际档位走。 */
-check('深色封面压暗到 0.9x', /brightness\(0?\.9\)/.test(dark.card), dark.card);
+/* 2026-11-30：安知鱼段曾把通用档覆盖成 0.9；那条的动机是怕 0.7 把自动生成的浅色
+   渐变封面洗成炭，但 0.9 实测压不住（白底封面在深色下仍刺眼）。删掉主题覆盖后
+   通用档 0.78 / 饱和 0.88 生效。写死这一档：主题哪天又把 filter 盖回去，断言必须红。 */
+check('深色封面压暗到通用档 0.78x', /brightness\(0?\.78\)/.test(dark.card), dark.card);
 check('深色横幅压暗但不过度', /brightness\(0?\.8/.test(dark.hero), dark.hero);
 await darkPage.close();
 

@@ -2205,7 +2205,9 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
    之前按「1316 可用、余 12」算，漏掉了白卡那 68 —— 实测 1440 上正文只有 604，
    1920 上 652，`minmax(0, 660px)` 一直在被压缩（check-desktop 的「正文仍 660」抓的就是这个）。
    正确容器 = 1304 + 68 + 44 = 1416，所以 1400 档直接放到 1416（1440 视口两侧各余 12）。
-   1280 一档仍让右栏落到正文下面：缩正文列宽被 T-11 锁着，压目录到 200 会掉字。 */
+   1280 一档仍让右栏落到正文下面：缩正文列宽被 T-11 锁着，压目录到 200 会掉字。
+   更宽也沿用 1416，不再另写 1600 档：--frame 到 1600 是 1408 < 1416，
+   原来那句 max(var(--frame),1416px) 恒等于 1416，是纯冗余。 */
 @media (min-width: 1400px) {
   main.wrap-post { max-width: 1416px; }
   .post-article { grid-template-columns: 232px minmax(0, 660px) 300px; gap: 56px; }
@@ -2215,12 +2217,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
     align-self: start; position: sticky; top: 84px;
   }
   .post-toc { justify-self: start; width: 232px; }
-}
-
-/* 更宽沿用 1416（= 三列 1304 + 白卡 68 + 容器 44）。取 max 是防 --frame 哪天小于它
-   又把正文压回去 —— 上一版就是掉进了「跟着 --frame 走」的坑。 */
-@media (min-width: 1600px) {
-  main.wrap-post { max-width: max(var(--frame), 1416px); }
 }
 
 /* 标题锚点：hover 才出现，平时不占视觉重量；负 margin 让它挂在正文左侧留白里 */
@@ -2323,14 +2319,12 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   background-attachment: fixed;
 }
 
-/* 首页放宽，卡片才有安知鱼那种横向大图的余地 */
-:root[data-theme="anzhiyu"] .wrap.home { max-width: 1080px; }
-
-/* 宽屏双列：1080 单列时 1920 屏幕两侧各空 420px，整页像一条窄带。
-   拆成两列后内容铺满 1240，同一屏多看一篇，左右也不再空荡。
-   只放宽首页 —— 归档/分类页是一行一条的时间线，双列会读串行。 */
+/* 宽屏双列：1080 单列时 1920 屏幕两侧各空一大片，整页像一条窄带。
+   拆成两列后内容铺满 --frame，同一屏多看一篇，左右也不再空荡。
+   首页宽度不再按主题另写 1080/1240/1340：三档都跟 --frame 走，
+   与归档/导航/页脚共用一条基线；只有双列排布是首页独有的
+   （归档/分类是一行一条的时间线，双列会读串行）。 */
 @media (min-width: 1180px) {
-  :root[data-theme="anzhiyu"] .wrap.home { max-width: 1240px; }
   main.wrap.home .post-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2349,7 +2343,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   }
 }
 @media (min-width: 1500px) {
-  :root[data-theme="anzhiyu"] .wrap.home { max-width: 1340px; }
   main.wrap.home .post-list { gap: 22px; }
 }
 
