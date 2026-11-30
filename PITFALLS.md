@@ -1529,6 +1529,16 @@
 
 ---
 
+## P-145 按类名收敛的盘点，天生看不见无类名的元素
+
+- **现象**：hidden 兜底盘了两轮，登记表 14 条逐条都有规则、判据全绿，可编辑器里 `<img id="ava-img" alt="" hidden>` 照样露着 —— 52×52 的 `.ava-drop` 网格里，那张空 img 占掉第一行 50×16，「＋」被顶到下半格（实测 y=25，居中应为 y=17）。
+- **根因**：盘点方法是「grep 类名 → 逐个回查样式」，而 `#ava-img` **没有 class 只有 id**，从清单的最源头就不存在。「表里 14 条都有兜底」这句话对它是无效命题 —— 判据的作用域小于事实的作用域，全绿只等于「我查过的那部分绿」。同一族的错误还有 H-02 的「反向核对按类名 grep」：无类名元素既进不来、也核对不了。
+- **复现**：`grep -rn '\.hidden' public/ src/` 之后按类名分组，`#ava-img` 不会出现；改成按**属性读写**宽口径扫（`.hidden =` / `hidden>` / `setAttribute('hidden')`），它立刻冒出来。浏览器里量：修前 `hidden:true` 但 `computed display:"block"`、`＋` 在 y=25；修后 `display:"none"`、`＋` 回到 y=17。
+- **断言**：`scripts/hidden-guard.mjs` 用两条通道自动发现，都不以类名为入口 —— A 通道直接解析 HTML 标签上的 `hidden` 属性（元素有没有 class 无所谓），B 通道回溯 JS 里的 `.hidden =` 到 `$('id')` / `getElementById` / `querySelector` / `createElement+className`。`--check` 挂在 `npm test`。改坏复验：删掉 `.ava-drop [hidden]` → 报 `补 #ava-img[hidden]`（被 `.ava-drop img` 顶掉）并 EXIT=1；恢复即绿。
+- **出处**：`scripts/hidden-guard.mjs`（`parseHtml` 的 hidden 属性通道、`resolveVar` 的变量回溯、`subjectMatches` 的权重判定）、`public/editor.html`（`#ava-img`）、`src/style.css`（`.ava-drop img{display:block}` 与 `.ava-drop [hidden]`）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：
