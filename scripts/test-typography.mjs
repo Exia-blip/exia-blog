@@ -195,7 +195,7 @@ const postFs = Number((postBody.body.match(/font-size:\s*(\d+(?:\.\d+)?)px/) || 
 assert.equal(bodyFs, 17, `全站正文基准 ${bodyFs}px ≠ 17px —— 首页与文章页会跳档`);
 assert.equal(postFs, bodyFs, `文章正文 ${postFs}px ≠ 全站基准 ${bodyFs}px —— 点进文章字号跳一下`);
 /* 16.5px 是安知鱼品牌名的字号，不是正文第二档：只许出现在 .brand 选择器上 */
-const fs165 = [...CSS.matchAll(/font-size://s*16//.5px/g)].map((m) => m.index);
+const fs165 = [...CSS.matchAll(/font-size:\s*16\.5px/g)].map((m) => m.index);
 assert.ok(fs165.every((i) => CSS.slice(Math.max(0, i - 120), i).includes('.brand')), '16.5px 漏出 .brand 选择器');
 ok(`T-13 全站正文单一基准 ${bodyFs}px：首页 body 与 .post-body 同源，无 16.5 残留`);
 
