@@ -2162,7 +2162,7 @@ function renderListBars(body, catData, tags, url) {
 
 /* ---------- 主题默认值注入（首访不闪） ---------- */
 /* 即刻条：静态壳的兜底文案与 hero 副标题逐字重复，40px 一整条等于没说。
-   SSR 换成「最近更新 · 日期」—— 放最新标题会和 hero-feature 卡、首卡三处重复同一篇；
+   SSR 换成「站点最近更新 · 日期」—— 放最新标题会和 hero-feature 卡、首卡三处重复同一篇；
    日期是首屏独有的速览信息，且链接到那篇文章。空站/越界页保留兜底。
    只改文本与 href，不动结构 —— 无 JS、禁脚本都照常显示。 */
 function renderNotice(body, listRes) {
@@ -2171,7 +2171,7 @@ function renderNotice(body, listRes) {
   const stamp = first && localDay(first.published_at || first.created_at);
   if (!stamp || !body.includes('id="notice-text"')) return body;
   return body
-    .replace(/(<span class="nb-t" id="notice-text"[^>]*>)[\s\S]*?(<\/span>)/, `$1最近更新 · ${esc(stamp)}$2`)
+    .replace(/(<span class="nb-t" id="notice-text"[^>]*>)[\s\S]*?(<\/span>)/, `$1站点最近更新 · ${esc(stamp)}$2`)
     .replace(/(<a class="nb-a" id="notice-link" href=")[^"]*/, `$1/p/${encodeURIComponent(first.slug)}`)
     .replace('aria-label="按时间归档"', 'aria-label="读最新一篇"');
 }

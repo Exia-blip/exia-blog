@@ -279,9 +279,9 @@ t('P3-20 圆角分层：基础层 10 / 小元素 6 / 形状 999+50%，安知鱼�
   assert.ok(/--radius:\s*10px/.test(rule(':root')), '基准 :root 的 --radius 没归一');
 }, 'P-123');
 
-/* 即刻条：静态壳的兜底文案和 hero 副标题逐字重复，SSR 必须换成最新一篇的标题。
+/* 即刻条：静态壳的兜底文案和 hero 副标题逐字重复，SSR 必须换成站点最近更新日期。
    两条分开验 —— 只验替换函数在不在，不改模板也会绿；只验模板有 id，SSR 漏了照样重复。 */
-t('即刻条：SSR 用最近更新日期与链接替换兜底文案', () => {
+t('即刻条：SSR 用站点最近更新日期与链接替换兜底文案', () => {
   const src = readFileSync(join(ROOT, 'src/index.js'), 'utf8');
   assert.ok(indexHtml.includes('id="notice-text"'), '模板没有即刻文案挂载点');
   assert.ok(indexHtml.includes('id="notice-link"'), '模板没有即刻链接挂载点');
@@ -289,7 +289,7 @@ t('即刻条：SSR 用最近更新日期与链接替换兜底文案', () => {
   assert.ok(/listRes\?\.data\?\.posts\?\.\[0\]/.test(src), '取错了文章：listQuery 的文章在 .data.posts，不在顶层');
   assert.ok(/renderNotice\(body, listRes\)/.test(src), 'renderNotice 没接进 injectTheme');
   assert.ok(
-    /最近更新 · \$\{esc\(stamp\)\}/.test(src) && /localDay\(first\.published_at/.test(src),
+    /站点最近更新 · \$\{esc\(stamp\)\}/.test(src) && /localDay\(first\.published_at/.test(src),
     '即刻条没有用最新文章的日期替换（还在印兜底文案或重复标题）'
   );
   assert.ok(/\/p\/\$\{encodeURIComponent\(first\.slug\)\}/.test(src), '即刻条链接没指向那篇文章');
