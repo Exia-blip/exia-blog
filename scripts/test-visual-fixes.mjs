@@ -279,5 +279,44 @@ t('P3-20 圆角分层：基础层 10 / 小元素 6 / 形状 999+50%，安知鱼�
   assert.ok(/--radius:\s*10px/.test(rule(':root')), '基准 :root 的 --radius 没归一');
 }, 'P-123');
 
+/* 即刻条：静态壳的兜底文案和 hero 副标题逐字重复，SSR 必须换成最新一篇的标题。
+   两条分开验 —— 只验替换函数在不在，不改模板也会绿；只验模板有 id，SSR 漏了照样重复。 */
+t('即刻条：SSR 用最近更新日期与链接替换兜底文案', () => {
+  const src = readFileSync(join(ROOT, 'src/index.js'), 'utf8');
+  assert.ok(indexHtml.includes('id="notice-text"'), '模板没有即刻文案挂载点');
+  assert.ok(indexHtml.includes('id="notice-link"'), '模板没有即刻链接挂载点');
+  assert.ok(/function renderNotice\s*\(/.test(src), '没有 renderNotice 替换函数');
+  assert.ok(/listRes\?\.data\?\.posts\?\.\[0\]/.test(src), '取错了文章：listQuery 的文章在 .data.posts，不在顶层');
+  assert.ok(/renderNotice\(body, listRes\)/.test(src), 'renderNotice 没接进 injectTheme');
+  assert.ok(
+    /最近更新 · \$\{esc\(stamp\)\}/.test(src) && /localDay\(first\.published_at/.test(src),
+    '即刻条没有用最新文章的日期替换（还在印兜底文案或重复标题）'
+  );
+  assert.ok(/\/p\/\$\{encodeURIComponent\(first\.slug\)\}/.test(src), '即刻条链接没指向那篇文章');
+});
+
+/* hero 装饰：手机端四块 icO 从散落的四个 right/top 收成右上角 2×2 簇。
+   判据落在「x 只有两个值、y 只有两个值」—— 散乱写法四个 right 各不同，
+   只验块数或尺寸会漏掉「缩了但仍撒在标题四周」。 */
+t('手机端 hero 装饰收成 2×2 紧凑簇', () => {
+  /* 640 断点在 CSS 里出现多次，必须找「含 .hb-ico.i1」的那一个，
+     否则量到的是前面别的 media 段里的桌面定位（148/80/176/28）。 */
+  const at = [...css.matchAll(/@media \(max-width: 640px\)\s*\{/g)]
+    .map((m) => m.index)
+    .find((i) => css.slice(i, css.indexOf('\n}', i)).includes('.hb-ico.i1'));
+  assert.ok(at !== undefined, '找不到手机段里的 .hb-ico 定位');
+  const seg = css.slice(at, css.indexOf('\n}', at));
+  const right = [...seg.matchAll(/\.hb-ico\.i\d\s*\{[^}]*right:\s*(\d+)px/g)].map((m) => Number(m[1]));
+  const top = [...seg.matchAll(/\.hb-ico\.i\d\s*\{[^}]*top:\s*(\d+)px/g)].map((m) => Number(m[1]));
+  assert.equal(right.length, 4, `手机段有 ${right.length} 块图标定位，应是 4`);
+  assert.equal(new Set(right).size, 2, `right 有 ${new Set(right).size} 个值，散成多列了：${right}`);
+  assert.equal(new Set(top).size, 2, `top 有 ${new Set(top).size} 个值，散成多行了：${top}`);
+  const xs = [...new Set(right)].sort((a, b) => a - b);
+  const ys = [...new Set(top)].sort((a, b) => a - b);
+  /* 块宽 30px：两列的 right 差、两行的 top 差都要 ≥30 才不重叠。 */
+  assert.ok(xs[1] - xs[0] >= 30, `两列 right 差 ${xs[1] - xs[0]}px，块会重叠`);
+  assert.ok(ys[1] - ys[0] >= 30, `两行 top 差 ${ys[1] - ys[0]}px，块会重叠`);
+});
+
 console.log(fails.length ? `\n✗ ${fails.length} 项视觉修复断言失败` : '');
 process.exit(fails.length ? 1 : 0);

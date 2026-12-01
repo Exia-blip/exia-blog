@@ -2113,11 +2113,11 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 @media (max-width: 640px) {
   :root[data-theme="anzhiyu"] .hero-feature { display: flex; }
-  .hb-ico { width: 34px; height: 34px; border-radius: 11px; font-size: 10px; }
-  .hb-ico.i1 { right: 84px; top: 18px; }
-  .hb-ico.i2 { right: 42px; top: 46px; }
-  .hb-ico.i3 { right: 100px; top: 68px; }
-  .hb-ico.i4 { right: 8px; top: 20px; }
+  .hb-ico { width: 30px; height: 30px; border-radius: 10px; font-size: 9px; }
+  .hb-ico.i1 { right: 38px; top: 18px; }
+  .hb-ico.i2 { right: 38px; top: 54px; }
+  .hb-ico.i3 { right: 4px; top: 18px; }
+  .hb-ico.i4 { right: 4px; top: 54px; }
   :root[data-theme="anzhiyu"] .hero-brand h1 { font-size: 28px; }
   .hero-cats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .hero-cat { min-height: 64px; padding: 9px 10px; }

@@ -2161,6 +2161,21 @@ function renderListBars(body, catData, tags, url) {
 }
 
 /* ---------- 主题默认值注入（首访不闪） ---------- */
+/* 即刻条：静态壳的兜底文案与 hero 副标题逐字重复，40px 一整条等于没说。
+   SSR 换成「最近更新 · 日期」—— 放最新标题会和 hero-feature 卡、首卡三处重复同一篇；
+   日期是首屏独有的速览信息，且链接到那篇文章。空站/越界页保留兜底。
+   只改文本与 href，不动结构 —— 无 JS、禁脚本都照常显示。 */
+function renderNotice(body, listRes) {
+  /* 文章在 listRes.data.posts，不在顶层 —— listQuery 返回的是 {…p, data, picks, span}。 */
+  const first = listRes?.data?.posts?.[0];
+  const stamp = first && localDay(first.published_at || first.created_at);
+  if (!stamp || !body.includes('id="notice-text"')) return body;
+  return body
+    .replace(/(<span class="nb-t" id="notice-text"[^>]*>)[\s\S]*?(<\/span>)/, `$1最近更新 · ${esc(stamp)}$2`)
+    .replace(/(<a class="nb-a" id="notice-link" href=")[^"]*/, `$1/p/${encodeURIComponent(first.slug)}`)
+    .replace('aria-label="按时间归档"', 'aria-label="读最新一篇"');
+}
+
 async function injectTheme(env, res, url) {
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('text/html')) return res;
@@ -2233,6 +2248,7 @@ async function injectTheme(env, res, url) {
     return await notFoundPage(env, null, '这一页没有文章');
   }
   body = renderCats(listed, counts, tags);
+  body = renderNotice(body, listRes);
   body = renderListBars(body, counts, tags, url);
   /* 侧栏月历 + 站点统计：数据在 listQuery 里与列表并发取回，这里只格式化。
      统计里的「文章」用的是同一道公开闸门算出来的 total，与列表页「共 N 篇」同源；
