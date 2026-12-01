@@ -92,6 +92,9 @@ async function measure(path, width, touch = false) {
          选择器跟着改，别让它继续返回 undefined 把断言判死。 */
       heroBrand: box('.hero-brand'),
       heroFeature: box('.hero-feature'),
+      /* 聊天页：主区必须与全站共用 --frame，聊天框不能再缩成窄列孤岛 */
+      chatBox: box('.chat-box'),
+      chatHero: box('main .hero'),
       /* 手机形态的判据：卡片是横排（图占卡宽 30% 上下）、不是大封面在上 */
       device: document.documentElement.getAttribute('data-device'),
       cardH: firstCard ? Math.round(r(firstCard).height) : null,
@@ -244,6 +247,22 @@ for (const [name, path] of [['归档', '/archive'], ['栏目', '/categories']]) 
     check('行内元信息贴右边界', d.tlMetaGap !== null && d.tlMetaGap <= 12, `差 ${d.tlMetaGap}px`);
   }
 }
+
+/* 聊天页：此前 main 没带 desk，吃 .wrap 的 704，.chat-box 自己写死 760 却被父容器
+   压到 660 —— 与归档/导航/页脚三条基线都错位。现在主区入框、聊天框按框架放宽，
+   但不过分拉宽（对话气泡需要舒适阅读宽度）。 */
+const chatDesk = await measure('/chat', 1440);
+console.log('\n聊天页 @1440px');
+check('聊天页主区入框（与归档同边界）',
+  !!chatDesk.main && Math.abs(chatDesk.main.l - 80) <= 1 && Math.abs(chatDesk.main.r - 1360) <= 1,
+  `main ${chatDesk.main?.l}-${chatDesk.main?.r}`);
+check('聊天框脱离 660 窄列', !!chatDesk.chatBox && chatDesk.chatBox.w >= 900, `${chatDesk.chatBox?.w}px`);
+/* 抬头与聊天框必须同一条左基线。只验框宽会漏掉「hero 撑到 1236 而框 1020、
+   标题悬在左边」—— anzhiyu 段的 .hero{margin:0} 权重高，曾把收口规则顶掉。 */
+check('聊天页抬头与框同左基线',
+  !!chatDesk.chatHero && !!chatDesk.chatBox && Math.abs(chatDesk.chatHero.l - chatDesk.chatBox.l) <= 1,
+  `hero ${chatDesk.chatHero?.l} / 框 ${chatDesk.chatBox?.l}`);
+check('聊天页无横向溢出', chatDesk.overflow <= 1, `${chatDesk.overflow}px`);
 
 /* 文章页三档分开验：1920 / 1440 都要三列，1399 必须还是两列。
    三列 = 目录 / 正文 / 右栏；只看列数不够 —— 第三列缩成 120 也照样是三列，

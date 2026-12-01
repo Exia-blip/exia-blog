@@ -15,7 +15,15 @@
      （见 scripts/check-size.mjs）：开关型/单页部件的样式不占主表。
      CSP 是 style-src 'self' 'unsafe-inline'，内联 <style> 放行。 -->
 <style>
-.chat-box{position:relative;max-width:760px;margin:0 auto 72px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
+/* 与全站共用 --frame 这条基线：主区挂 desk 入框，聊天框不再写死 760 ——
+   旧值比父容器 .wrap 的 660 还宽，实际被压到 660，是四页里唯一的窄列孤岛。
+   上限 1020 而非铺满：对话气泡需要舒适行宽，铺到 1408 会拉成一条长带。 */
+/* 抬头与聊天框同一条基线：main 入框后 hero 会撑到 1236/1364，而框上限 1020，
+   不收口的话 1440 上标题左边界 102、框 210，差 108px 看着像两套栅格。
+   必须带 :root[data-theme] 提权重 —— anzhiyu 段有 .hero{margin:0 0 14px}(0,3,1)，
+   只写 main.desk .hero(0,2,1) 会被它的 margin 顶掉，max-width 生效却仍左对齐。 */
+:root[data-theme="anzhiyu"] main.desk .hero{max-width:min(var(--frame),1020px);margin-inline:auto}
+.chat-box{position:relative;max-width:min(var(--frame),1020px);margin:0 auto 72px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
 .chat-top{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);min-height:38px}
 .chat-lit{display:inline-flex;align-items:center;gap:7px}
 .chat-lit::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);transition:background var(--t)}
@@ -81,7 +89,7 @@
 
 <div id="site-header" data-site="Exia Blog"></div>
 
-<main class="wrap" id="main" tabindex="-1">
+<main class="wrap desk" id="main" tabindex="-1">
   <section class="hero">
     <h1>聊天室</h1>
     <p>随便说点什么。发言要登录，一条 500 字以内，连发同一句会被拦；页面切到后台就不再轮询。</p>
