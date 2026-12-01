@@ -44,20 +44,40 @@ if (sc.status === 2) {
   console.log('\n[deploy] ⚠️ 结构体检没跑成（连不上 D1），继续部署 —— 上线后留意 no such column 报错。');
 }
 
+/* 上线前先打一遍线上体检 —— 测的是「当前正在跑的旧版本」。
+   目的不是给新代码背书，而是把「线上本来就红」与「这次改动引入的红」分开：
+   没有基线，部署后一堆红会先怀疑新代码，回滚一圈才发现是老问题。
+   失败默认停下；线上有已知小红又必须紧急发版时，用 --skip-live-precheck 显式跳过。 */
+const skipPrecheck = process.argv.includes('--skip-live-precheck') || process.env.SKIP_LIVE_PRECHECK === '1';
+if (skipPrecheck) {
+  console.log('\n[deploy] ⚠️ 跳过部署前线上体检（--skip-live-precheck），部署后的红将没有基线可比。');
+} else {
+  console.log('\n[deploy] 部署前线上体检：先取当前线上版本的基线 …');
+  try {
+    execSync('npm run check:live', { stdio: 'inherit', shell: true });
+  } catch {
+    console.log('\n[deploy] 部署前线上体检没过 —— 这是**当前线上版本**的状态，与本次改动无关。');
+    console.log('[deploy] 若失败项只有 ETag / 304 这组，且距上次部署不到 5 分钟，那是 s-maxage=300 的缓存窗口，等一会儿再跑。');
+    console.log('[deploy] 已停下。先修线上问题再发版；确需带病发版用：npm run deploy -- --skip-live-precheck');
+    process.exit(1);
+  }
+}
+
 // asset version 取时间戳，不读 package.json 的 version（P-106）：
 // 语义版本在 git tag / GitHub Release，package.json 的 1.2.6 与线上无关。
 const version = Date.now().toString(36);
 console.log(`[deploy] asset version = ${version}`);
 execSync(`npx wrangler deploy --var SITE_VERSION:${version}`, { stdio: 'inherit' });
 
-/* 部署后打线上体检（check-live 默认打 https://miu.sryze.cc）。
-   必须在部署后跑——部署前跑测的是旧版本，等于没测。
+/* 部署后再打一次线上体检。部署前那次是基线（旧版本），这次是新版本 ——
+   两条对着看，红项是新引入还是历史遗留一目了然（跳过基线时没有这个对照）。
    它覆盖响应头 / CSP / srcset / alt / 103 等线上才能验的项，是发版闭环的最后一环。
    体检失败不回滚（回滚要另发一个版本），而是明确报错让人决定。 */
 try {
   execSync('npm run check:live', { stdio: 'inherit', shell: true });
 } catch {
   console.log('\n[deploy] ⚠️ 线上体检失败。代码已部署，请查看上面的失败项决定是否需要修复重发。');
+  if (!skipPrecheck) console.log('[deploy] 部署前基线是绿的，这批红要么是本次引入，要么是下面说的缓存窗口。');
   /* 部署刚完成时边缘还留着上一版的副本（HTML 是 s-maxage=300）：
      GET 撞上旧副本 → 拿到旧 body 的 ETag；HEAD 落到新代码 → 拿到新 ETag。
      于是「HEAD 与 GET 的 ETag 一致」「带 If-None-Match 回 304」「304 没有 body」
