@@ -198,3 +198,5 @@ Cache-Control: public, max-age=600, stale-while-revalidate=3600
 这三层里，第一层（浏览器）和第二层（CF 边缘）的正确性靠配置，第三层（Worker 内）靠代码一致性。配置错了表现为「所有人都看不到更新」，代码分叉了表现为「有的人快有的人慢」。两种症状完全不同，别混着查。
 
 相关：一次渲染到底要花几次往返，是另一条线，[《Worker 渲染从 549ms 到 96ms》](/p/worker-render-549-to-96)把它拆成了预热、并发、缓存三块；图片这条链路的缓存口径单独写在[《R2 图片链路》](/p/r2-image-pipeline)。
+
+浏览器层还藏着一个不写在页面头里的缓存：CORS 预检结果也会按 `Access-Control-Max-Age` 存一段时间，存住的那几百秒里一个 `OPTIONS` 都不发。[《CORS 预检不是每个请求都发》](/p/cors-preflight-cost)里 7 秒间隔打三次只花一次预检，就是这么来的。
