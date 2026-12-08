@@ -12,7 +12,7 @@
 
 跑在 Cloudflare 全家桶上的博客系统。Workers + D1 + R2 + 静态资源，没有服务器，不需要备案，一个解析到 Cloudflare 的域名就能上线。
 
-<img src="docs/preview.webp" alt="Exia Blog 首页" width="100%">
+<img src="docs/preview.webp" alt="Exia 的博客 首页" width="100%">
 
 ## 目录
 
@@ -169,7 +169,7 @@ GitHub → Settings → Developer settings → OAuth Apps → New OAuth App
 
 ```jsonc
 "vars": {
-  "SITE_NAME": "Exia Blog",
+  "SITE_NAME": "Exia 的博客",
   "SITE_DESC": "一句话简介",
   "SITE_ORIGIN": "https://你的域名",   // 只写 scheme + host，不要带路径和末尾斜杠
   "GITHUB_CLIENT_ID": "你的 Client ID",
