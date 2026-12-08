@@ -216,7 +216,7 @@ export function renderAdminShell({ site = {}, active = '', title, desc = '', bod
     : '';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · ${esc(site.name || 'Exia Blog')}</title>
+<title>${esc(title)} · ${esc(site.name || 'Exia 的博客')}</title>
 <meta name="robots" content="noindex,nofollow">
 ${themeBoot(site)}
 <link rel="stylesheet" href="/style.css">
@@ -227,7 +227,7 @@ ${themeBoot(site)}
       <a class="admin-brand" href="/" title="返回站点">
         ${ava}
         <span class="admin-brand-txt">
-          <strong>${esc(site.name || 'Exia Blog')}</strong>
+          <strong>${esc(site.name || 'Exia 的博客')}</strong>
           <small>返回站点</small>
         </span>
       </a>

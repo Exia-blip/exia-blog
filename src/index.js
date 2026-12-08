@@ -1525,7 +1525,7 @@ const MODE_ICON = {
   dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg>',
 };
 function siteFooter(site) {
-  const name = esc(site.name || 'Exia Blog');
+  const name = esc(site.name || 'Exia 的博客');
   const year = new Date().getUTCFullYear();
   const modes = ['light', 'auto', 'dark']
     .map(
@@ -1560,7 +1560,7 @@ function activeKey(path) {
 
 function renderHeader(site, path) {
   const active = activeKey(path);
-  const name = site.name || 'Exia Blog';
+  const name = site.name || 'Exia 的博客';
   const desc = (site.desc || '').trim();
   const avatar = site.avatar
     ? `<img class="brand-avatar" src="${esc(avatarSrc(site.avatar, 64))}" alt="" width="32" height="32" loading="eager" decoding="async">`
@@ -1609,7 +1609,7 @@ function renderHero(body, site, path) {
   let sub = desc;
   let boot = '';
   if (path === '/') {
-    // 首页 H1 用 tagline（site.desc「写字的地方」），不与顶栏品牌「Exia Blog」重复；
+    // 首页 H1 用 tagline（site.desc「写字的地方」），不与顶栏品牌「Exia 的博客」重复；
     // 副标题给一句长描述。site_desc 空时回落到固定 tagline，避免与副标题撞字。
     title = desc && desc !== '记录思考、代码与生活。' ? desc : '写字的地方';
     sub = '记录思考、代码与生活。';
@@ -2801,7 +2801,7 @@ async function serveLlms(env, request) {
   ).all();
   const clean = (s) => String(s || '').replace(/[\[\]\r\n]/g, ' ').trim().slice(0, 160);
   const lines = [
-    `# ${clean(site.name) || 'Exia Blog'}`,
+    `# ${clean(site.name) || 'Exia 的博客'}`,
     '',
     `> ${clean(site.desc) || '写字的地方'}`,
     '',
@@ -2830,7 +2830,7 @@ async function serveServiceWorker(env) {
   const body = buildServiceWorker({
     version: assetVersion(env),
     assets: ASSET_HASH,
-    siteName: s.name || 'Exia Blog',
+    siteName: s.name || 'Exia 的博客',
   });
   return new Response(body, {
     headers: {

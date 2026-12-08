@@ -48,7 +48,7 @@ export function precacheList(assets) {
 /** 离线页。内联在 SW 里而不是另开一个路由：
  *  离线时正是「一个请求都发不出去」的时候，把离线页做成一个要请求的资源是自相矛盾的。 */
 function offlineHtml(siteName) {
-  const name = String(siteName || 'Exia Blog').replace(/[<>&"]/g, '');
+  const name = String(siteName || 'Exia 的博客').replace(/[<>&"]/g, '');
   return (
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +

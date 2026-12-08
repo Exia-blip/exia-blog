@@ -382,7 +382,7 @@ td.p,td.mono{font-family:var(--mono);font-size:12.5px;word-break:break-all}
       <a class="admin-brand" href="/" title="返回站点">
         ${site.avatar ? `<img class="admin-ava" src="${esc(avatarSrc(site.avatar, 96))}" alt="" width="48" height="48">` : ''}
         <span class="admin-brand-txt">
-          <strong>${esc(site.name || 'Exia Blog')}</strong>
+          <strong>${esc(site.name || 'Exia 的博客')}</strong>
           <small>返回站点</small>
         </span>
       </a>

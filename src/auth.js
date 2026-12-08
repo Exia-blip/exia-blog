@@ -123,7 +123,7 @@ a{color:#000}a[href^="http"]::after{content:" (" attr(href) ")";font-size:90%;wo
 GitHub 对无效 client_id 返回 404 —— 你刚才看到的就是这个。</p>
 <ol>
 <li>打开 <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">github.com/settings/applications/new</a></li>
-<li><b>Application name</b>：随便填，例如 <code>Exia Blog</code><br>
+<li><b>Application name</b>：随便填，例如 <code>Exia 的博客</code><br>
 <b>Homepage URL</b>：<code>${new URL(cb).origin}</code></li>
 <li><b>Authorization callback URL</b> 必须一字不差：<div class="box"><b>回调地址</b><code>${cb}</code></div></li>
 <li>点 <b>Register application</b>，复制上方 <b>Client ID</b></li>

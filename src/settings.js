@@ -75,10 +75,10 @@ export async function getSite(env) {
   if (cache.val && now - cache.at < TTL) return cache.val;
 
   const site = {
-    name: env.SITE_NAME || 'Exia Blog',
+    name: env.SITE_NAME || 'Exia 的博客',
     desc: env.SITE_DESC || '',
     // 优先级：后台 > SITE_AUTHOR > SITE_NAME。保证 RSS 永远有 <author> 可输出
-    author: normAuthor(env.SITE_AUTHOR) || env.SITE_NAME || 'Exia Blog',
+    author: normAuthor(env.SITE_AUTHOR) || env.SITE_NAME || 'Exia 的博客',
     theme: normTheme(env.SITE_THEME),
     mode: normMode(env.SITE_MODE),
     avatar: normAvatar(env.SITE_AVATAR),
