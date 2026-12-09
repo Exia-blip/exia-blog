@@ -200,3 +200,5 @@ Cache-Control: public, max-age=600, stale-while-revalidate=3600
 相关：一次渲染到底要花几次往返，是另一条线，[《Worker 渲染从 549ms 到 96ms》](/p/worker-render-549-to-96)把它拆成了预热、并发、缓存三块；图片这条链路的缓存口径单独写在[《R2 图片链路》](/p/r2-image-pipeline)。
 
 浏览器层还藏着一个不写在页面头里的缓存：CORS 预检结果也会按 `Access-Control-Max-Age` 存一段时间，存住的那几百秒里一个 `OPTIONS` 都不发。[《CORS 预检不是每个请求都发》](/p/cors-preflight-cost)里 7 秒间隔打三次只花一次预检，就是这么来的。
+
+如果是从搜索直接进来的：这篇是整站骨架里的一段，上游是渲染与 SSR，下游是上线后的巡检。[《Cloudflare Workers 建站全流程》](/p/workers-blog-pillar)按「域名→数据→存储→渲染→缓存→上线」把 25 篇排成了目录，先看目录再回头，比顺着一篇篇读省时间。
