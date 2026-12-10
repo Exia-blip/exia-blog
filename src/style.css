@@ -2406,15 +2406,17 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   position: relative; z-index: 1; margin: 0; max-width: 320px; color: var(--muted); font-size: 15px;
 }
 .hb-site { position: absolute; left: 32px; bottom: 22px; color: var(--muted); font-size: 10px; letter-spacing: .16em; }
+/* 图标簇统一主色，明暗分层；原先蓝/紫/青/橙四色像四个功能按钮。 */
 .hb-ico {
   position: absolute; display: grid; place-items: center; width: 58px; height: 58px;
   border-radius: 16px; color: #fff; font: 800 16px/1 var(--mono);
+  background: linear-gradient(135deg, var(--accent), #6f8dff);
   box-shadow: 0 10px 22px -12px rgba(30, 50, 120, .55);
 }
-.hb-ico.i1 { right: 148px; top: 38px; background: linear-gradient(135deg, #3b82f6, #425aef); transform: rotate(-9deg); }
-.hb-ico.i2 { right: 80px; top: 92px; background: linear-gradient(135deg, #8b5cf6, #6d4ee0); transform: rotate(7deg); }
-.hb-ico.i3 { right: 176px; top: 126px; background: linear-gradient(135deg, #22d3ee, #0ea5e9); transform: rotate(5deg); }
-.hb-ico.i4 { right: 28px; top: 30px; background: linear-gradient(135deg, #f59e0b, #f97316); transform: rotate(12deg); }
+.hb-ico.i1 { right: 148px; top: 38px; transform: rotate(-9deg); }
+.hb-ico.i2 { right: 80px; top: 92px; filter: brightness(.9); transform: rotate(7deg); }
+.hb-ico.i3 { right: 176px; top: 126px; filter: brightness(1.08); transform: rotate(5deg); }
+.hb-ico.i4 { right: 28px; top: 30px; filter: brightness(1.16); transform: rotate(12deg); }
 
 :root[data-theme="anzhiyu"] .hero-feature {
   grid-column: 2; grid-row: 1 / span 2; min-height: 0; border-radius: 16px;
@@ -2426,21 +2428,19 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 .hf-sub { color: rgba(255, 255, 255, .88); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
 .hf-more {
   align-self: flex-end; margin-top: 4px; padding: 5px 12px; border-radius: 999px;
-  background: linear-gradient(135deg, #fb7185, #f43f5e); color: #fff;
-  font-size: 12px; font-weight: 600; box-shadow: 0 8px 18px -10px rgba(244, 63, 94, .85);
+  background: linear-gradient(135deg, var(--accent), #6f8dff); color: #fff;
+  font-size: 12px; font-weight: 600; box-shadow: 0 8px 18px -10px rgba(66, 90, 239, .85);
 }
 .hf-more i { font-style: normal; }
 .hero-cats { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .hero-cat {
   position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px;
   min-height: 78px; padding: 12px 16px; border-radius: 14px; color: #fff; overflow: hidden;
+  background: linear-gradient(135deg, var(--accent), #6f8dff);
 }
 .hero-cat span { position: relative; z-index: 1; font-size: 15px; font-weight: 700; }
 .hero-cat b { position: relative; z-index: 1; font-size: 11px; font-weight: 500; opacity: .82; }
 .hero-cat i { position: absolute; right: 8px; bottom: -8px; font-style: normal; font-size: 46px; font-weight: 800; opacity: .22; }
-.hc-log { background: linear-gradient(135deg, #3b82f6, #425aef); }
-.hc-teardown { background: linear-gradient(135deg, #fb923c, #f97316); }
-.hc-tools { background: linear-gradient(135deg, #2dd4bf, #14b8a6); }
 
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; }
@@ -2942,9 +2942,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 :root[data-mode="dark"] .post-card .thumb { filter: brightness(0.78) saturate(0.88); }
 /* 横幅是品牌块，压太狠会连「这是页头」都认不出来；卡片封面才是要收的那批。 */
 :root[data-mode="dark"] .hero-feature .hf-img { filter: brightness(0.86) saturate(0.92); }
-/* 三块硬编码的蓝/橙/绿品牌色（栏目砖 + 侧栏紫卡 + 订阅绿卡）在深底上原亮度输出，
-   比正文亮一大截。只降饱和不降亮度：白字对比度不受影响，色块退回配角。
-   filter 会把子元素一起处理，所以别在这里叠 brightness —— 那会把白字压灰。 */
+/* 主色块在深底上原亮度输出比正文亮一大截，只降饱和不降亮度：白字对比度不受影响。 */
 :root[data-mode="dark"] .hero-cat,
 :root[data-mode="dark"] .author-widget,
 :root[data-mode="dark"] .side-cta { filter: saturate(.68); }
@@ -3520,12 +3518,12 @@ main.home .sk-card { overflow: hidden; border-radius: 10px; }
 :root[data-theme="anzhiyu"] .aw-links a { background: rgba(255, 255, 255, .18); color: #fff; }
 :root[data-theme="anzhiyu"] .aw-links a:hover { background: #fff; color: #425aef; }
 
-/* demo 侧栏的绿色订阅卡 */
+/* 订阅卡跟主色块一套色阶（原绿色单独成色，和蓝紫卡片并排会割裂） */
 .side-cta {
   display: flex; flex-direction: column; gap: 3px; padding: 16px 18px;
   /* 基础层，圆角走 --radius：基准 10px，安知鱼块里自动变 16px。
      写死 16px 会让 P3-20 的「基础层只许 10/6/999」这条判据判死。 */
-  border-radius: var(--radius); color: #fff; background: linear-gradient(135deg, #34d399, #10b981);
+  border-radius: var(--radius); color: #fff; background: linear-gradient(135deg, var(--accent), #6f8dff);
   box-shadow: var(--shadow);
 }
 .side-cta b { font-size: 16px; }
