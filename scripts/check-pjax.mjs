@@ -198,11 +198,16 @@ try {
   check('Service Worker 已接管（否则这条边界验不了）', sw.ok && sw.controlled === true, sw.ok ? `controlled=${sw.controlled}` : sw.why);
 
   /* 靶子现取：从当前首页挑一篇非 A 的站内文章链接。CI 夹具只有两篇、
-     本地库有线上导进来的 51 篇，写死 slug 会在夹具上找不到（与 ?page=2 同族）。 */
+     本地库有线上导进来的 51 篇，写死 slug 会在夹具上找不到（与 ?page=2 同族）。
+     必须只挑可见链接：anzhiyu 下 .picks 是 display:none，它的 a.pick 有 href 但
+     getBoundingClientRect() 是 0×0，page.click 会报「Node is not clickable」——
+     按 DOM 顺序取第一个就撞上它。 */
   B = await page.evaluate((a) => {
-    const link = [...document.querySelectorAll('a[href^="/p/"]')].find(
-      (el) => el.getAttribute('href') !== a && !el.getAttribute('href').includes('?')
-    );
+    const link = [...document.querySelectorAll('a[href^="/p/"]')].find((el) => {
+      if (el.getAttribute('href') === a || el.getAttribute('href').includes('?')) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
     return link ? link.getAttribute('href') : '';
   }, A);
   if (!B) throw new Error('首页找不到第二篇文章当 SW 边界靶子（夹具不全）');
