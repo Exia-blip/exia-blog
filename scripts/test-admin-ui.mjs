@@ -123,9 +123,11 @@ assert.match(adminUi, /export function styleCssLink\(\)/, '缺 styleCssLink help
 assert.match(adminUi, /href="\/style\.css\?v=\$\{h\.v\}" integrity="\$\{h\.i\}"/, 'styleCssLink 未同时挂 ?v= 与 integrity');
 assert.ok(/\$\{styleCssLink\(\)\}/.test(adminUi), 'renderAdminShell 未用 styleCssLink');
 assert.ok(/\$\{styleCssLink\(\)\}/.test(stats), '统计页未用 styleCssLink');
-/* 反例：这两处不许再出现裸引用 */
-assert.ok(!/<link rel="stylesheet" href="\/style\.css">/.test(adminUi.replace(/:\s*'<link[^']*'/, '')), '后台壳仍有裸 /style.css');
-assert.ok(!/<link rel="stylesheet" href="\/style\.css">\n/.test(stats), '统计页仍有裸 /style.css');
+/* 反例：这三处不许再出现裸引用。admin-ui 连「缺哈希时的兜底裸链接」都不许留——
+   兜底正好把这条规则要防的坑留在了代码里（build:sri 没跑时装死，线上继续吐旧样式）。 */
+assert.ok(!/<link rel="stylesheet" href="\/style\.css">/.test(adminUi), 'admin-ui 仍有裸 /style.css（含兜底分支）');
+assert.ok(!/<link rel="stylesheet" href="\/style\.css">/.test(stats), '统计页仍有裸 /style.css');
+assert.match(adminUi, /throw new Error\('ASSET_HASH\["style\.css"\] 缺失/, 'styleCssLink 缺哈希时未抛错');
 ok('⑨ 后台/统计页样式表版本化（?v= + integrity），不吃 5 分钟旧缓存');
 
 console.log(`\nadmin ui: ${pass} passed`);

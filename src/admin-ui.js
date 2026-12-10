@@ -11,9 +11,11 @@ import { ASSET_HASH } from './assets.gen.js';
    integrity 与 ?v= 同源于 ASSET_HASH，不会错位。 */
 export function styleCssLink() {
   const h = ASSET_HASH['style.css'];
-  return h
-    ? `<link rel="stylesheet" href="/style.css?v=${h.v}" integrity="${h.i}">`
-    : '<link rel="stylesheet" href="/style.css">';
+  /* 没有哈希说明 build:sri 没跑过。这时宁可抛错，也不退回裸链接——
+     裸链接会让部署后 5 分钟内继续吐旧样式，正是这条规则要防的坑。
+     抛错会在部署前的闸门里先炸，不会漏到线上。 */
+  if (!h) throw new Error('ASSET_HASH["style.css"] 缺失：先跑 npm run build:sri');
+  return `<link rel="stylesheet" href="/style.css?v=${h.v}" integrity="${h.i}">`;
 }
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
