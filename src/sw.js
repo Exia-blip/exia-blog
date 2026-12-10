@@ -123,8 +123,14 @@ function offline() {
 
 /* 导航：网络优先（4 秒拿不到就先用缓存顶上）。HTML 不做 cache-first ——
    本站 HTML 每次都带新的资源哈希，用旧 HTML 会去请求已经不存在的旧 ?v= 资源。 */
+/* 导航：网络优先，只有网络真的失败（离线 / DNS / TLS）才回落到缓存。
+   以前这里还有个 4 秒超时兜底：网络慢就先吐缓存里的 HTML。
+   那个兜底是错的 —— HTML 里的 ?v= 与 integrity 都是「构建当时」的快照，
+   旧 HTML 配新 CSS 字节会让 SRI 校验失败、整页无样式；配旧 CSS 则是
+   「部署了但刷新还是上一版」。弱网下每次刷新都超时，就会一直停在旧版，
+   不管刷多少次都一样。慢总比旧好：宁可等，也不给一份会错位的 HTML。 */
 function networkFirst(req) {
-  var net = fetch(req).then(function (res) {
+  return fetch(req).then(function (res) {
     if (fresh(res)) {
       var copy = res.clone();
       caches.open(PAGES).then(function (c) {
@@ -132,25 +138,8 @@ function networkFirst(req) {
       }).catch(function () {});
     }
     return res;
-  });
-  net.catch(function () {});
-  return new Promise(function (resolve, reject) {
-    var done = false;
-    var timer = setTimeout(function () {
-      done = true;
-      caches.match(req).then(function (hit) { resolve(hit || offline()); }).catch(function () { resolve(offline()); });
-    }, 4000);
-    net.then(function (res) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve(res);
-    }, function (err) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      caches.match(req).then(function (hit) { resolve(hit || offline()); }).catch(function () { resolve(offline()); });
-    });
+  }).catch(function () {
+    return caches.match(req).then(function (hit) { return hit || offline(); }).catch(function () { return offline(); });
   });
 }
 

@@ -121,6 +121,16 @@ t('静态判定：图片/封面/头像算静态，文章页与首页不算', () 
   }
 });
 
+t('导航：只在网络失败时回落缓存，不许超时吐旧 HTML', () => {
+  /* 旧 HTML 里的 ?v= 与 integrity 是构建当时的快照。超时回落会把这份旧 HTML
+     发给用户：配新 CSS 字节 → SRI 失败整页无样式；配旧 CSS → 「部署了但刷新还是上一版」。
+     弱网下每次刷新都超时，就一直停在旧版，刷多少次都一样。 */
+  const fn = src().match(/function networkFirst\(req\) \{([\s\S]*?)\n\}/)[1];
+  assert.ok(!/setTimeout/.test(fn), 'networkFirst 里还有超时兜底，弱网会吐旧 HTML');
+  assert.match(fn, /\.catch\(function \(\) \{[\s\S]*caches\.match\(req\)/, '网络失败时没回落缓存（离线打不开）');
+  assert.match(fn, /return offline\(\)/, '缓存也没有时没给离线页');
+});
+
 t('缓存策略分两档：?v= 走 cache-first，无版本号的静态走 stale-while-revalidate', () => {
   const code = src();
   /* 版本化资源内容不变 → 命中即用；无版本号的（换封面、换头像 URL 不变）
