@@ -114,4 +114,18 @@ for (const cls of ['ed-tag-count', 'empty-hint', 'dedupeTags', 'TAG_STORE_MAX', 
 }
 ok('第二批读者侧零污染：新类名不进 post/index/app/md');
 
+/* ⑨ 后台页样式表必须版本化：admin/stats 是 html() 直出、没有 <!--THEME--> 占位，
+   不过 stampAssets。裸 /style.css 会按 max-age=300 + stale-while-revalidate 缓存，
+   部署后登录进后台 5 分钟内看到的是旧样式（前台带 ?v=，一年 immutable，没这问题）。
+   守两件事：后台壳与统计页都走 styleCssLink()，且它产出 ?v= + integrity。 */
+const adminUi = readFileSync('src/admin-ui.js', 'utf8');
+assert.match(adminUi, /export function styleCssLink\(\)/, '缺 styleCssLink helper');
+assert.match(adminUi, /href="\/style\.css\?v=\$\{h\.v\}" integrity="\$\{h\.i\}"/, 'styleCssLink 未同时挂 ?v= 与 integrity');
+assert.ok(/\$\{styleCssLink\(\)\}/.test(adminUi), 'renderAdminShell 未用 styleCssLink');
+assert.ok(/\$\{styleCssLink\(\)\}/.test(stats), '统计页未用 styleCssLink');
+/* 反例：这两处不许再出现裸引用 */
+assert.ok(!/<link rel="stylesheet" href="\/style\.css">/.test(adminUi.replace(/:\s*'<link[^']*'/, '')), '后台壳仍有裸 /style.css');
+assert.ok(!/<link rel="stylesheet" href="\/style\.css">\n/.test(stats), '统计页仍有裸 /style.css');
+ok('⑨ 后台/统计页样式表版本化（?v= + integrity），不吃 5 分钟旧缓存');
+
 console.log(`\nadmin ui: ${pass} passed`);

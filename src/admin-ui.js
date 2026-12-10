@@ -3,6 +3,18 @@
 // 防止改了一处忘了另一处。
 import { avatarSrc } from '../public/avatar.js';
 import { THEME_BOOT, themeBootTag } from './themeboot.js';
+import { ASSET_HASH } from './assets.gen.js';
+
+/* 主样式表链接。必须带内容哈希：后台/统计页是 html() 直出，没有 <!--THEME--> 占位，
+   不过 stampAssets，所以裸 /style.css 会按 max-age=300 + stale-while-revalidate 缓存，
+   部署后登录进后台 5 分钟内看到的还是旧样式（前台首页带 ?v=，一年 immutable，没这问题）。
+   integrity 与 ?v= 同源于 ASSET_HASH，不会错位。 */
+export function styleCssLink() {
+  const h = ASSET_HASH['style.css'];
+  return h
+    ? `<link rel="stylesheet" href="/style.css?v=${h.v}" integrity="${h.i}">`
+    : '<link rel="stylesheet" href="/style.css">';
+}
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ESC[ch]);
@@ -219,7 +231,7 @@ export function renderAdminShell({ site = {}, active = '', title, desc = '', bod
 <title>${esc(title)} · ${esc(site.name || 'Exia 的博客')}</title>
 <meta name="robots" content="noindex,nofollow">
 ${themeBoot(site)}
-<link rel="stylesheet" href="/style.css">
+${styleCssLink()}
 </head><body class="${esc(bodyClass || 'stat-page')}">
 <div class="admin-shell">
   <aside class="admin-rail">
