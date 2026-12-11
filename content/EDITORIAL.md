@@ -1,5 +1,16 @@
 # 内容排期（2026-11 → 2026-12）
 
+## 已入库（2026-12-12 完成，排期 2027-04-03 / 04-07）
+
+两篇都是 12-11 夜到 12-12 凌晨做完并已发版的事（v1.2.13 / v1.2.14），已入库 D1（`scripts/seed-74-75.mjs` → `seed-74-75.sql`，重放幂等）。接在上一批 2027-03-31 之后，周六 / 周三 09:00 北京时间节奏。
+
+| slug | 标题 | 栏目 | 目标查询词 | 别处没有的东西 | 排期 |
+|---|---|---|---|---|---|
+| `admin-bare-css-stale` | 登录后还是旧版样式：后台页那条没带版本号的 `/style.css` | log | `style.css max-age 300 登录后旧样式` / `后台页面 css 不带版本号` | 前台 `?v=e2bc8400a8` immutable vs 后台裸 `max-age=300,swr=3600` 响应头实测；`html()` 直出无 `<!--THEME-->` 占位绕过 `stampAssets`；`styleCssLink()` 同源取 `?v=`+integrity；兜底裸链接改抛错；断言 ⑨ 改坏复验红 | 2027-04-03 09:00 |
+| `sw-timeout-stale-html` | 刷新十次还是旧版：Service Worker 的 4 秒超时把 HTML 换成了缓存 | log | `service worker 4 秒超时 缓存旧 html` / `刷新还是旧版 integrity 不匹配` | 旧 `?v=e3eee9ac35` 实测返回新字节 140545 B、sha384 错位；SRI 失败整页无样式 vs 旧 immutable CSS 两条路径；砍掉 4000ms 兜底、只 fetch 真失败回落；断言守「无 setTimeout」改坏复验红；发版 v1.2.14 | 2027-04-07 09:00 |
+
+两篇内链指向已上线的 `three-layer-cache` / `success-but-not-through`（实测 200），不死链。入库后线上 `/p/<slug>` 均 404，`/api/posts` total 28（比上一批的 27 多 1，来自 12-11 已到期的 `related-posts`，与这两篇无关）。
+
 ## 已入库（2026-12-11 完成，排期 2027-03-24 / 27 / 31）
 
 三篇都是 12-11 当天做完的事，已入库 D1（`scripts/seed-71-73.mjs` → `seed-71-73.sql`，重放幂等）。排期接在 2027-03-20 之后，按周三 / 周六 09:00 北京时间节奏。
