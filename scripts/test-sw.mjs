@@ -163,6 +163,11 @@ t('注册：只在安全上下文注册，且首访不 reload', () => {
   assert.match(boot, /hadController/, '没有「首访不 reload」的判断，首访会白刷一次');
   assert.match(boot, /controllerchange/, '没监听新版本接管');
   assert.match(boot, /localStorage|localhost/, '本地没放行，dev 下没法验');
+  /* [P-148] 注册完必须显式 update()。没有这一句，浏览器对 SW 更新的检查
+     被节流，旧 SW 会拿着 pages 缓存里的旧 HTML 继续兜底，「打开正常、刷新
+     就乱」的窗口能拖到很久。分开两条判据：接没接 then、调没调 update。 */
+  assert.match(boot, /\.register\('\/sw\.js'\)\.then\(/, '注册没接 then，拿不到 registration 就调不了 update');
+  assert.match(boot, /typeof r\.update === 'function'\) r\.update\(\)/, '注册后没调 update()，旧 SW 换不下来');
 });
 
 console.log(bad ? `\n✗ ${bad} 项 SW 断言失败` : '');

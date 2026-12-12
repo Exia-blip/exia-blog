@@ -565,7 +565,15 @@
         location.reload();
       });
       var reg = function () {
-        navigator.serviceWorker.register('/sw.js').catch(function () {});
+        navigator.serviceWorker.register('/sw.js').then(function (r) {
+          /* 注册成功 ≠ 检查过更新。浏览器对 SW 脚本的更新检查有自己的节流：
+             导航时才查、且可能隔很久才比一次字节。不显式 update()，部署后
+             读过的标签页会继续用旧 SW —— 旧 SW 手里那份 pages 缓存装着上
+             一版 HTML，一旦网络抖动就拿来兜底，「打开正常、刷新就乱」正是
+             这个窗口期（P-148）。update() 让它立刻比一次字节：脚本没变是
+             no-op，变了当场装新的，activate 顺手清掉旧版本的两份缓存。 */
+          if (r && typeof r.update === 'function') r.update().catch(function () {});
+        }).catch(function () {});
       };
       if (document.readyState === 'complete') window.setTimeout(reg, 1200);
       else window.addEventListener('load', function () { window.setTimeout(reg, 1200); }, { once: true });
