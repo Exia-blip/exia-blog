@@ -36,11 +36,20 @@ for (const [label, url] of [
     const h1 = document.querySelector('h1');
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const sheets = [...document.styleSheets].filter((s) => (s.href || '').includes('style.css'));
+    /* [P-148] 主题降级的单点探针。首页形态完全由这两者决定：
+       src/style.css:2565 是 `:root[data-theme="anzhiyu"] main.home .picks{display:none}`。
+       data-theme 丢掉（旧 HTML 带旧主题白名单、localStorage 里旧 id 过校验）时，
+       这条不生效 → .picks 那张 `01/02/03` 文字列表立刻显形，卡片网格也散掉。
+       所以「data-theme 是 anzhiyu」+「.picks 被隐藏」= 正常态的两个必要判据。 */
+    const theme = document.documentElement.getAttribute('data-theme');
+    const picks = document.querySelector('main.home .picks');
     return {
       bg,
       h1Size: h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0,
       accent,
       sheetCount: sheets.length,
+      theme,
+      picksDisplay: picks ? getComputedStyle(picks).display : 'absent',
     };
   });
   const alpha = r.bg.startsWith('rgba') ? parseFloat(r.bg.split(',')[3]) : 1;
@@ -49,6 +58,13 @@ for (const [label, url] of [
   check(r.h1Size >= 24, `h1 字号 ${r.h1Size}px ≥ 24px`);
   check(!!r.accent, `--accent 有值（${r.accent || '空'}）`);
   check(r.sheetCount > 0, `主样式表已加载（${r.sheetCount} 张）`);
+  if (label === '首页') {
+    const check148 = (ok, msg) => {
+      if (!report('P-148', msg, ok)) fail++;
+    };
+    check148(r.theme === 'anzhiyu', `data-theme = anzhiyu（${r.theme || '缺失'}）`);
+    check148(r.picksDisplay === 'none', `.picks 被主题规则隐藏（${r.picksDisplay}）`);
+  }
   await page.close();
 }
 
