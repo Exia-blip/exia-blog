@@ -1559,6 +1559,16 @@
 
 ---
 
+## P-148 HTML 的 stale-while-revalidate 跨天 = 旧主题名单跨部署复活
+
+- **现象**：部署完成、我这边（AMS 节点）截图是新版双列大封面卡 + 整块蓝紫作者卡；老板在国内节点「打开正常、刷新就乱」——文章变成 `01/02/03` 单列文字列表、作者卡白底。同一 URL 两个形态，真浏览器连刷 3 次在我这边一律正常，复现不出来。
+- **根因**：HTML 缓存头 `s-maxage=300, stale-while-revalidate=86400`（一天）。部署后 CF 边缘国内节点仍吐旧 HTML，**旧 HTML 内联的 `THEME_BOOT` + `__THEME_IDS__` 是九套主题的老名单**；老板 localStorage 里存着已下架主题 id，老脚本用老名单过了白名单，把 `data-theme` 写成没有 CSS 的旧皮肤，`[data-theme="anzhiyu"]` 那整套样式不生效 → 降级成默认形态。图2 的形态当前代码根本生成不出来（`postCard()` 只输出大封面卡），这是判定「旧 HTML vs 真 bug」的硬证据。`bustPaths` 只清 Worker 内 `caches.default`，清不到 CF 边缘那层，所以 stale 窗口就是最后一道闸。
+- **复现**：`curl -s https://exia.de5.net/ | grep -o 'data-theme="[^"]*"'` 看到旧皮肤 id；服务端现下发的是 `anzhiyu`。两节点 `CF-Cache-Status: HIT` 但 `ETag` / body nonce 不同，即边缘各自持有不同代副本。
+- **断言**：`scripts/test-headers.mjs` 的 `[P-148]` 双层 —— 源码读 `EDGE_SWR <= 300`（>0，不许直接关掉兜底），运行时 `harden()` 输出头的 `stale-while-revalidate <= 300`。改回 86400 即红，还原即绿。
+- **出处**：`src/cache.js`（`EDGE_SWR` 86400→60，注释写清与旧主题名单的关系）、`src/index.js` 注释、`src/numbers.js` 数字页、`README.md` 缓存表、`scripts/test-headers.mjs`。修法只兜住回源那一瞬的延迟，不再让旧 HTML 活过一次部署；**长期正解**是主题白名单不由「随 HTML 一起缓存的名单」决定，而由服务端下发与 CSS 版本绑定的当前主题常量（本轮未做，属遗留）。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

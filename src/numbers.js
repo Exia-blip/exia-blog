@@ -56,7 +56,7 @@ export const NUMBER_GROUPS = [
       { v: '3.6ms', label: 'KV 命中 p50', slug: 'd1-kv-r2-latency', note: '未命中 265.4ms，差 73 倍' },
       { v: '560.4ms', label: 'KV 写入 p50', slug: 'd1-kv-r2-latency', note: '比 D1 单行 UPDATE 慢 13 倍' },
       { v: '76.2ms', label: 'R2 GET 1KB p50', slug: 'd1-kv-r2-latency', note: 'R2 HEAD 74.0ms' },
-      { v: '300s', label: 'HTML 的 s-maxage', slug: 'three-layer-cache', note: '配合 stale-while-revalidate=86400' },
+      { v: '300s', label: 'HTML 的 s-maxage', slug: 'three-layer-cache', note: '配合 stale-while-revalidate=60（旧版 86400 会让旧 HTML 跨天存活）' },
       { v: '4h', label: '被 CF Cache Rule 改写成 4 小时的 TTL', slug: 'three-layer-cache', note: '两层口径不一致导致的实际值' },
     ],
   },

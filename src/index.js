@@ -1492,7 +1492,7 @@ async function servePostPage(env, request, slug) {
     .replace(/<main class="wrap" id="page"[^>]*>[\s\S]*?<\/main>/, `<main class="wrap wrap-post" id="page" tabindex="-1">${article}</main>`);
 
   return html(stampAssets(injected, env), 200, {
-    // 私密文章不进缓存；公开文章统一走 pageCacheControl（浏览器不缓存、边缘 300s + SWR 86400）
+    // 私密文章不进缓存；公开文章统一走 pageCacheControl（浏览器不缓存、边缘 300s + SWR 60s）
     'cache-control': post.is_private ? 'private, no-store' : pageCacheControl(),
     // 自检用：这份 HTML 是命中进程内热缓存还是回源查的 D1。只在回源那一次有意义
     //（edge cache 命中时根本走不到这里）

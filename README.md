@@ -662,7 +662,7 @@ npx wrangler dev --port 8788 --local
 |---|---|---|
 | 浏览器 | `style.css` / `app.js` / `theme.js` / `md.js`（带 `?v=`） | `max-age=31536000, immutable` |
 | 浏览器 | 同上但不带版本号 | `max-age=300, stale-while-revalidate=3600` |
-| 边缘（Cache API） | 匿名访客的公开页面 | `s-maxage=300` + `stale-while-revalidate=86400` |
+| 边缘（Cache API） | 匿名访客的公开页面 | `s-maxage=300` + `stale-while-revalidate=60` |
 | 浏览器/边缘 | R2 图片、`/avatar` 头像代理 | `max-age=31536000, immutable` |
 | 浏览器/边缘 | `/thumbs/*`、`/cards/*`（带 `?v=`） | `max-age=31536000, immutable` |
 | 浏览器/边缘 | 同上但不带版本号（兜底） | `max-age=86400, stale-while-revalidate=604800` |

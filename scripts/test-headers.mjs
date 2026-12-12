@@ -296,6 +296,28 @@ await t('[P-028] cacheable 的判断里必须有 !url.search（防回退）', ()
   assert.match(seg, /!url\.search/, 'cacheable 不再排除 query —— 带 query 的页面会重新进缓存，且 bust 删不掉');
 });
 
+/* HTML 的 stale 窗口必须短到不跨部署。
+   2026-12-12 的「部署了但老板刷新还是旧版」就是这里回归：SWR 从 60 被放宽到
+   86400（一天），CF 边缘在国内节点继续吐旧 HTML —— 旧 HTML 内联的
+   __THEME_IDS__ 是九套主题名单，读者 localStorage 的已下架主题 id 过了白名单，
+   data-theme 被写成没有 CSS 的旧皮肤，整站退化成默认形态。
+   bustPaths 清不到 CF 边缘那层，所以 stale 窗口就是最后一道闸：
+   既允许「回源那一瞬先给旧的」，又不能让旧副本活过一次部署。 */
+await t('[P-148] HTML 的 stale 窗口 <= 300s，不许回到跨天值', async () => {
+  const cacheSrc = readFileSync(new URL('../src/cache.js', import.meta.url), 'utf8');
+  const m = /export const EDGE_SWR\s*=\s*(\d+)/.exec(cacheSrc);
+  assert.ok(m, 'EDGE_SWR 常量找不到 —— 缓存口径被改名，断言要跟着改');
+  const swr = Number(m[1]);
+  assert.ok(swr > 0, `EDGE_SWR=${swr}，stale 窗口为 0 等于取消兜底，改动需同步 P-028 文章`);
+  assert.ok(swr <= 300, `EDGE_SWR=${swr} 太长：旧 HTML 会在边缘跨部署存活，读者刷新看到旧主题`);
+
+  const out = await harden(mkHtml(), {}, '/', '');
+  const cc = out.headers.get('cache-control') || '';
+  const hit = /stale-while-revalidate=(\d+)/.exec(cc);
+  assert.ok(hit, `首页 cache-control 缺 stale-while-revalidate：${cc}`);
+  assert.ok(Number(hit[1]) <= 300, `首页对外 SWR=${hit[1]} 超过 300s，旧 HTML 会跨天留在边缘`);
+});
+
 /* 反方向也要守：缓存 + nonce 并存是既定设计，不是意外。
    如果哪天有人把可缓存页面的 nonce 摘掉（改成 'self'），这条会红，
    那时应当同步改文章里「缓存 300 秒共享 nonce」那段措辞。 */
