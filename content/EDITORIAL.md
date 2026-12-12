@@ -1,5 +1,16 @@
 # 内容排期（2026-11 → 2026-12）
 
+## 已入库（2026-12-13 完成，排期 2027-04-10 / 04-14）
+
+两篇都是 12-13 凌晨做完并已部署的事（P-148 的全链条 + 端口假红），已入库 D1（`scripts/seed-76-77.mjs` → `seed-76-77.sql`，重放幂等）。接在上一批 2027-04-07 之后，周六 / 周三 09:00 北京时间节奏。
+
+| slug | 标题 | 栏目 | 目标查询词 | 别处没有的东西 | 排期 |
+|---|---|---|---|---|---|
+| `stale-html-two-sources` | 打开正常、刷新就乱：旧 HTML 从两个地方复活 | log | `刷新后还是旧版 打开正常` / `stale-while-revalidate 86400 旧 html` | 三份 cache 并存实测（`exia-mxhszogc` / `exia-pages-mxhszogc` / `exia-mxko83ry`）；`:root[data-theme="anzhiyu"] main.home .picks{display:none}` 是降级开关，`PICKS` 三个固定 slug 与 `01/02/03` 序号一一对应；`EDGE_SWR` 86400→60 + 注册后 `r.update()`；文末更正「代码生成不出文字列表」的误判 | 2027-04-10 09:00 |
+| `browser-check-port-collision` | 11 组断言同时红：端口被别的工作区占了 | log | `check browser 全部失败 端口占用` / `puppeteer 断言连到别的服务` | 8788 被另一工作区 workerd 占（那站是 Hugo 构建、`/scss/style.min…css`、canonical `blog-err.pages.dev`）、8899 被 `mock-upstream.mjs` 占；`--accent` 空 + 主样式表 0 张 + body 背景有值 = 「不是自己的站」指纹；换空闲端口 9123 全绿 | 2027-04-14 09:00 |
+
+两篇内链指向已上线的 `sw-timeout-stale-html`（2027-04-07）/ `success-but-not-through`（2026-11-25）/ `three-layer-cache`（2026-11-25），排期均早于 2027-04-10，不死链。入库后线上 `/p/<slug>` 应均 404（排期未到）。
+
 ## 已入库（2026-12-12 完成，排期 2027-04-03 / 04-07）
 
 两篇都是 12-11 夜到 12-12 凌晨做完并已发版的事（v1.2.13 / v1.2.14），已入库 D1（`scripts/seed-74-75.mjs` → `seed-74-75.sql`，重放幂等）。接在上一批 2027-03-31 之后，周六 / 周三 09:00 北京时间节奏。
