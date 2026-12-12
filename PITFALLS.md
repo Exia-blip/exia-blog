@@ -1549,6 +1549,16 @@
 
 ---
 
+## P-147 只改 CSS 色块不叫配色收敛：颜色还烧在图片里
+
+- **现象**：首页 4 组散色（hero 图标、栏目卡、订阅卡、推荐按钮）全收到主色一套，`check:live` 146/0、截图也"干净"，老板仍说风格乱。
+- **根因**：收敛只覆盖了 CSS 里的色块。真正的散色在两处不进 CSS 的地方：① `scripts/gen-auto-thumbs.py` 把 6 种色（蓝/紫粉/绿青/橙粉/蓝紫/蓝灰）烧进 `public/thumbs/auto-1..6` 的像素，首页并排六张就是六色拼盘；② `public/post.html` 的 `applyCoverAccent()` 从封面图取色写进 `--accent`，每篇文章打开主色都不同（实测取色 #5f759f / #7b6ca6 / #4d7967 / #8a6e46…）。标题卡又是第三套铁锈橙 #a8501f。改 CSS 不动这三处，等于只擦了看得见的那半张桌子。
+- **复现**：`grep -oE '#[0-9a-fA-F]{3,8}' src/style.css` 只见主色，但 `grep -n PALETTES scripts/gen-auto-thumbs.py` 是六色；浏览器读 `document.documentElement.style.getPropertyValue('--accent')`，换一篇文章就变一次。
+- **断言**：`scripts/test-cover-palette.mjs` 两层 —— 无 Chrome 的 Node 层查色板常量 + 产物齐全，挂在 `npm test`；`--pixels` 层用 canvas 解真 JPEG/WebP 平均色，双判据 `B-R>=12 && B-G>=12`（旧青绿图 B-R=+18.8 却能过单判据，B-G 只有 +5.7）加「六张色相极差 <5」的离散度断言，挂在 `check:browser`。改坏复验：换回旧 auto-3 青绿图 → 单张 B-G 与离散度双双 EXIT=1；还原全绿。
+- **出处**：`scripts/gen-auto-thumbs.py`（色板收敛为 #425aef 一套明暗）、`public/thumbs/auto-*.{jpg,webp}`（重生成产物）、`public/post.html`（摘掉 `applyCoverAccent` 调用，纯函数与单测保留）、`scripts/gen-title-cards.py`（强调色 #7b8df8，深墨底 6.09:1）、`scripts/test-cover-palette.mjs`。
+
+---
+
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 
 新写工程实录 / teardown 时，正文末尾附一段（可折叠或直接列）：

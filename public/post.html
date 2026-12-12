@@ -23,14 +23,14 @@
 import { api, fmtDate, fmtRelative, esc, mountHeader, toast, me, site, bindCopyButtons, bindReadingProgress, bindImmersiveHeader, bindCodeScroll, bindTableScroll, bindInlineCode, refreshRelTimes, enhanceComments, setReadBarPref, enhanceCodeBlocks, lazyIframes, bindLightbox } from '/app.js';
 import { bindCopyNotice } from '/copy-notice.js';
 import { avatarTone, safeWebsite } from '/avatar.js';
-import { applyCoverAccent } from '/accent-from-cover.js';
 
 /* Pjax 换页时这一代的全局监听一起摘掉（见 boot.js 的 pjaxScope）。
    文章页往外挂的有三处：阅读进度、沉浸式顶栏、目录滚动高亮、以及窄屏目录的 Esc。 */
 const SIG = window.pjaxScope && window.pjaxScope();
 
-// 封面取色越早落 CSS 变量，越不会出现「先用默认蓝再跳成封面色」的闪一下
-applyCoverAccent();
+/* 主色不跟随封面：六张预设封面已经统一到主色一套色阶， Wider 的图片（用户手写 cover）
+   仍可能是任意颜色。取色写进 --accent 会让每篇文章的链接/按钮换一套色，跟全站收敛冲突。
+   全站固定 --accent 由主题变量提供，这里不再覆盖。 */
 
 bindCopyButtons(document);
 // 复制正文自动附署名。只挂在文章页 —— 首页复制卡片摘要不需要这段

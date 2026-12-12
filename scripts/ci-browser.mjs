@@ -42,6 +42,10 @@ const CHECKS = [
   /* 聊天室：/api/* 全用请求拦截喂，不碰真库；页面与 chat.js 是真的。
      它只读不写 SW 与缓存，所以同样可以排在 SW 前面。 */
   { name: '聊天室（轮询退避 / 隐藏不发 / 发送 / 隐去）', script: 'check-chat.mjs', args: [BASE] },
+  /* 封面配色（真产物像素）：解 JPEG/WebP 算色相签名，六张必须同一蓝紫色阶。
+     放 SW 之前，避免预缓存把产物换掉。npm test 里的同名断言是纯 Node 层，
+     不解码像素 —— 两层合起来才既能在无 Chrome 的 CI 常驻，又能验到真字节。 */
+  { name: '封面配色六张一套色阶（真像素）', script: 'test-cover-palette.mjs', args: ['--pixels'] },
   // SW 放最后：它会注册/注销 Service Worker、写又清浏览器缓存，
   // 跑在别的检查前面等于给它们换一层网络栈。它自己收尾时也会清干净。
   { name: 'Service Worker（注册 / 预缓存 / 断网）', script: 'check-sw.mjs', args: [BASE] },
