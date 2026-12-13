@@ -41,8 +41,13 @@ export const THEME_BOOT =
   /* 名单由 themeBootTag 随脚本一起下发（静态页也有）。老副本没下发时 ids 为空，
      这时不能把全部预览都判成脏值 —— 守卫 ids.length 保持旧行为。 */
   "if(pv&&ids.length&&ids.indexOf(pv)<0)pv='';" +
-  'var t=null,m=null;try{t=localStorage.getItem(\'x_theme\');m=localStorage.getItem(\'x_mode\')}catch(e){}' +
-  't=pv||t||g.theme||\'paper\';if(ids.length&&ids.indexOf(t)<0)t=g.theme||\'paper\';' +
+  /* [P-148] 主题不再读 localStorage.x_theme。那是九套主题时代的残留：
+     旧 HTML 在 CF 边缘多活一天，内联的老名单就会把浏览器里存着的已下架 id
+     判成合法，data-theme 被写成没有 CSS 的皮肤，整站降级成默认形态。
+     现在主题只认服务端下发的当前值 + 显式 ?theme= 预览；明暗三档（x_mode）
+     是有意的交互，保留。这样 stale HTML 再旧也带不回一个已下架的皮肤。 */
+  'var m=null;try{m=localStorage.getItem(\'x_mode\')}catch(e){}' +
+  'var t=pv||g.theme||\'anzhiyu\';' +
   'm=m||g.mode||\'auto\';' +
   'var s=window.matchMedia&&matchMedia(\'(prefers-color-scheme: dark)\').matches;' +
   'var dark=(m===\'dark\')||(m!==\'light\'&&s);' +

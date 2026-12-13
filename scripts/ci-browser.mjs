@@ -12,10 +12,25 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { createServer } from 'node:net';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WRANGLER = join(ROOT, 'node_modules/wrangler/bin/wrangler.js');
-const PORT = process.env.CI_PORT || '8788';
+
+/* 8788/8899 被别的工作区占过时，wrangler 起不来、waitReady 又立刻拿到别人
+   的首页（r.ok 为真），11 组断言全红且都指向没改过的代码 —— 排查成本极高。
+   没显式给 CI_PORT 时向系统要一个空闲端口，不碰任何固定号。显式给了就照办，
+   --no-server 复用现成 BASE 时也照办，两种都不改变老行为。 */
+const freePort = () => new Promise((resolve, reject) => {
+  const s = createServer();
+  s.once('error', reject);
+  s.listen(0, '127.0.0.1', () => {
+    const p = s.address().port;
+    s.close(() => resolve(p));
+  });
+});
+
+const PORT = process.env.CI_PORT || (process.env.BASE ? null : await freePort());
 const BASE = process.env.BASE || `http://127.0.0.1:${PORT}`;
 const noServer = process.argv.includes('--no-server');
 
@@ -61,11 +76,19 @@ const run = (script, args, env = {}) =>
 const waitReady = async (ms = 90000) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
+    let html = null;
     try {
       const r = await fetch(`${BASE}/`, { signal: AbortSignal.timeout(2000) });
-      if (r.ok) return true;
+      if (r.ok) html = await r.text();
     } catch {
       /* 还没起来 */
+    }
+    if (html !== null) {
+      /* 端口上可能是别的工作区的服务：r.ok 为真但页面不是本站，
+         让 11 组断言全打错目标。版本化 CSS 链接是本站首屏必有的指纹。 */
+      if (html.includes('/style.css?v=')) return true;
+      const title = (html.match(/<title>([^<]*)<\/title>/i) || [])[1] || '无标题';
+      throw new Error(`BASE ${BASE} 不是本站（<title>${title}</title>）：换 CI_PORT 或检查 BASE`);
     }
     await new Promise((r) => setTimeout(r, 500));
   }

@@ -194,19 +194,21 @@ assert.match(css, /\.stat-page \.sv-pill\.ok[^}]*var\(--green\)/, '绿灯色未�
 assert.match(css, /\.stat-page \.sv-pill\.bad[^}]*var\(--red\)/, '红灯色未走主题变量');
 ok('健康检查/定时队列与 editor 视图同构，样式进 style.css 且状态色走变量');
 
-// 7. 主题引导：服务端三页必须和 editor 一样在首帧前读 localStorage 偏好，
+// 7. 主题引导：服务端三页必须和 editor 一样在首帧前读 localStorage 明暗偏好，
 //    否则用户选的深色到这三页就回落系统浅色（表现为「别的页黑、这三页白」）。
+//    主题名不读 localStorage（P-148：旧 id 会随 stale HTML 复活），只认服务端
+//    下发的当前值；x_mode 仍是有意的交互，必须三页一致。
 //    editor.html 里只留占位符，脚本由 injectTheme 从同一份 THEME_BOOT 注入 ——
 //    比对字符串的事交给 test-theme-contract（TC-09/TC-10），这里只守"占位还在"。
 assert.ok(editor.includes('<!--THEMEBOOT-->'), 'editor.html 缺 <!--THEMEBOOT--> 占位（引导脚本会整个消失）');
-const bootFeat = ["localStorage.getItem('x_theme')", "setAttribute('data-mode'", 'prefers-color-scheme'];
+const bootFeat = ["localStorage.getItem('x_mode')", "setAttribute('data-mode'", 'prefers-color-scheme'];
 for (const f of bootFeat) {
   assert.ok(THEME_BOOT_JS.includes(f), `服务端引导脚本缺 ${f}`);
 }
 assert.ok(stats.includes('themeBoot(site)'), 'stats.js 未接入主题引导');
 for (const [name, html] of [['健康检查', hp], ['定时队列', qp]]) {
   assert.ok(html.includes('window.__THEME_DEFAULT__'), `${name} 缺主题默认值注入`);
-  assert.ok(html.includes("localStorage.getItem('x_theme')"), `${name} 缺主题引导脚本`);
+  assert.ok(html.includes("localStorage.getItem('x_mode')"), `${name} 缺主题引导脚本`);
 }
 assert.ok(hp.includes('"theme":"ink"') && hp.includes('"mode":"dark"'), '主题默认值应取自站点设置');
 // 默认值必须安全序列化，站点主题名不能闭合 script 造成注入

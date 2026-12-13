@@ -345,6 +345,21 @@ t('TC-18 单主题形态：预览与本地偏好都在登记名单内才生效�
   }
 });
 
+/* [P-148] 旧 HTML 复活皮肤有两个入口：内联的老名单 + localStorage 里的旧 id。
+   名单那一端随 HTML 一起缓存，只能靠缩短 stale 窗口止血（架构遗留）；
+   本地这一端可以彻底掐断 —— 引导脚本根本不读 x_theme。
+   明暗三档（x_mode）是有意的交互，不能顺手一起删掉。 */
+t('TC-48 [P-148] 引导不读 x_theme，陈旧主题 id 无法复活', () => {
+  assert.doesNotMatch(THEME_BOOT, /getItem\(\s*['"]x_theme['"]\s*\)/, '引导脚本又读 x_theme 了：旧 id 会随 stale HTML 复活');
+  for (const stale of ['tessera', 'paper', 'ink', 'zzzz']) {
+    const { attrs, created } = boot({ x_theme: stale }, '', siteDefaults);
+    assert.equal(attrs['data-theme'], DEFAULT_THEME, `陈旧主题 id ${stale} 不应改写 data-theme`);
+    assert.equal(created.length, 0, `${stale} 不该触发独立主题 CSS 请求`);
+  }
+  const dark = boot({ x_theme: 'paper', x_mode: 'dark' }, '', siteDefaults);
+  assert.equal(dark.attrs['data-mode'], 'dark', 'x_mode 是真功能，必须继续生效');
+});
+
 /* ---------- 皮肤纪律：禁装饰、限体积、算对比度 ----------
    这三条不是审美意见，是「加第 8、9 套主题时不会把站弄花」的闸门：
    [P-052] 皮肤里禁渐变与玻璃拟态；[P-053] 单个皮肤 ≤ 2000 B（与 check-size 同口径）；
