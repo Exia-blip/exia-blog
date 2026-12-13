@@ -42,7 +42,24 @@ for (const [label, url] of [
        这条不生效 → .picks 那张 `01/02/03` 文字列表立刻显形，卡片网格也散掉。
        所以「data-theme 是 anzhiyu」+「.picks 被隐藏」= 正常态的两个必要判据。 */
     const theme = document.documentElement.getAttribute('data-theme');
-    const picks = document.querySelector('main.home .picks');
+    /* [P-148] 判据验的是主题规则 `:root[data-theme=anzhiyu] main.home .picks{display:none}`
+       生效，不是「夹具恰好有那三篇精选文章」。线上 PICKS 三篇都在，元素真实存在；
+       CI 夹具只灌 ci-fixture/ci-plain，picksHtml([]) 返回空串 → 元素 absent，
+       断言拿不到 computed display。元素缺失时往 main.home 注入一个同形靶子再量，
+       与 check-pjax 夹具不足时注入同形链接同构：验的仍是 CSS 规则作用，
+       主题真降级（data-theme 丢失）时注入靶子照样显形，判据不放松。 */
+    let picks = document.querySelector('main.home .picks');
+    let picksInjected = false;
+    if (!picks) {
+      const home = document.querySelector('main.home');
+      if (home) {
+        picks = document.createElement('section');
+        picks.className = 'picks';
+        picks.innerHTML = '<div class="picks-kicker"></div>';
+        home.appendChild(picks);
+        picksInjected = true;
+      }
+    }
     return {
       bg,
       h1Size: h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0,
@@ -50,6 +67,7 @@ for (const [label, url] of [
       sheetCount: sheets.length,
       theme,
       picksDisplay: picks ? getComputedStyle(picks).display : 'absent',
+      picksInjected,
     };
   });
   const alpha = r.bg.startsWith('rgba') ? parseFloat(r.bg.split(',')[3]) : 1;
