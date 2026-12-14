@@ -2833,7 +2833,7 @@ main.home .hero {
   position: static; left: auto; right: auto; bottom: auto;
   color: var(--muted); font-weight: 600; text-align: center;
 }
-.hf-mask { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.66)); }
+.hf-mask { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18, 24, 78, 0) 32%, rgba(18, 24, 78, 0.74)); }
 .hf-tag { position: absolute; top: 14px; left: 14px; padding: 3px 10px; border-radius: 999px; background: var(--brand, var(--accent)); color: var(--on-brand, #fff); font-size: 12px; font-weight: 600; }
 .hf-title { color: #fff; font-size: 20px; font-weight: 700; line-height: 1.35; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
 

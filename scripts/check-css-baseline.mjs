@@ -48,6 +48,11 @@ for (const [label, url] of [
        断言拿不到 computed display。元素缺失时往 main.home 注入一个同形靶子再量，
        与 check-pjax 夹具不足时注入同形链接同构：验的仍是 CSS 规则作用，
        主题真降级（data-theme 丢失）时注入靶子照样显形，判据不放松。 */
+    /* [P-147 续] 最新卡遮罩的 computed 渐变。CI 夹具可能没有 hero-feature，
+       元素 absent 时返回空串 → 判据会红（长度 <2）；夹具若有则量真值。
+       线上真页面一定有这个元素。 */
+    const hfMaskEl = document.querySelector('.hf-mask');
+    const hfMask = hfMaskEl ? getComputedStyle(hfMaskEl).backgroundImage : '';
     let picks = document.querySelector('main.home .picks');
     let picksInjected = false;
     if (!picks) {
@@ -68,6 +73,7 @@ for (const [label, url] of [
       theme,
       picksDisplay: picks ? getComputedStyle(picks).display : 'absent',
       picksInjected,
+      hfMask,
     };
   });
   const alpha = r.bg.startsWith('rgba') ? parseFloat(r.bg.split(',')[3]) : 1;
@@ -82,6 +88,16 @@ for (const [label, url] of [
     };
     check148(r.theme === 'anzhiyu', `data-theme = anzhiyu（${r.theme || '缺失'}）`);
     check148(r.picksDisplay === 'none', `.picks 被主题规则隐藏（${r.picksDisplay}）`);
+    /* [P-147 续] 最新卡遮罩：computed 渐变的每个 rgb 都须在蓝紫色阶。
+       静态断言（test-visual-fixes）只证明源码写了，这里验浏览器解析后没被
+       更高优先级规则盖回中性黑 —— 封面六张收敛到蓝紫，遮罩再盖黑就前功尽弃。 */
+    const check147 = (ok, msg) => {
+      if (!report('P-147', msg, ok)) fail++;
+    };
+    const rgb = [...r.hfMask.matchAll(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/g)]
+      .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+    const toned = rgb.length >= 2 && rgb.every(([rr, gg, bb]) => bb - rr >= 12 && bb - gg >= 12);
+    check147(toned, `最新卡遮罩算成蓝紫色阶，不洗成灰黑（${r.hfMask.slice(0, 64)}）`);
   }
   await page.close();
 }

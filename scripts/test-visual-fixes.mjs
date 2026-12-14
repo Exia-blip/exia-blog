@@ -295,6 +295,22 @@ t('即刻条：SSR 用站点最近更新日期与链接替换兜底文案', () =
   assert.ok(/\/p\/\$\{encodeURIComponent\(first\.slug\)\}/.test(src), '即刻条链接没指向那篇文章');
 });
 
+/* 最新卡遮罩：封面六张收敛到蓝紫一套（P-147），遮罩再盖中性黑就把整卡洗成
+   全站唯一的灰黑色块。判据落在「遮罩里每个 rgb 都在蓝紫色阶」——
+   只查「没有 rgba(0,0,0)」会放过 rgba(30,30,30) 这类深灰，
+   只查「有 linear-gradient」则任何颜色都能过。改回黑/灰/绿都必须红。 */
+t('最新卡遮罩走主色深阶，不把蓝紫封面洗成灰黑', () => {
+  const mask = rule('.hf-mask');
+  assert.ok(/linear-gradient/.test(mask), `.hf-mask 没有渐变：${mask}`);
+  const rgbs = [...mask.matchAll(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g)]
+    .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+  assert.ok(rgbs.length >= 2, `遮罩渐变没有两个色标：${mask}`);
+  for (const [r, g, b] of rgbs) {
+    assert.ok(b - r >= 12 && b - g >= 12,
+      `遮罩色 rgb(${r}, ${g}, ${b}) 不在蓝紫色阶 (B-R=${b - r} B-G=${b - g})`);
+  }
+});
+
 /* hero 装饰：手机端四块 icO 从散落的四个 right/top 收成右上角 2×2 簇。
    判据落在「x 只有两个值、y 只有两个值」—— 散乱写法四个 right 各不同，
    只验块数或尺寸会漏掉「缩了但仍撒在标题四周」。 */
