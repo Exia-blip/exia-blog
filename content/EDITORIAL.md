@@ -1,5 +1,27 @@
 # 内容排期（2026-11 → 2026-12）
 
+## 已入库（2026-12-16 01:20 完成，排期 2027-05-05 → 09-22）
+
+21 篇 2026-11-23/24 完成的存量全文草稿，此前散落在 EDITORIAL 各处标「未入库」，本轮一次性入库（`scripts/seed-34-54.mjs` → `seed-34-54.sql`，重放幂等）。排期接第 82 篇（05-02 周六）之后，改周三单更：2027-05-05 起每周三 09:00 北京时间（01:00 UTC），共 21 周，末篇 2027-09-22。原各节的「未入库」状态标注为历史记录，以本节为准。
+
+| slug | 栏目 | 排期 | slug | 栏目 | 排期 |
+|---|---|---|---|---|---|
+| `css-minimal-set-tradeoffs` | log | 05-05 | `rin-permission-model` | teardown | 07-21 |
+| `ci-assertions` | teardown | 05-12 | `audit-checklist-reconciliation` | teardown | 07-28 |
+| `contrast-assert` | log | 05-19 | `headers-template-reconciliation` | teardown | 08-04 |
+| `fourth-layer-data-plane` | tools | 05-26 | `ghost-green-assertions` | teardown | 08-11 |
+| `svg-sandbox-implementation` | tools | 06-02 | `cms-candidates-reconciliation` | teardown | 08-18 |
+| `nul-placeholder-collision` | teardown | 06-09 | `template-perf-numbers` | teardown | 08-25 |
+| `independent-worker-ab` | site | 06-16 | `structural-refactor-blind-assertions` | teardown | 09-01 |
+| `rin-vs-selfhosted` | teardown | 06-23 | `login-rate-limit` | teardown | 09-08 |
+| `route-boundaries-from-rin` | site | 06-30 | `src-restructure-false-red` | teardown | 09-15 |
+| `cache-invalidation-two-ways` | teardown | 07-07 | `cache-key-host-normalization` | teardown | 09-22 |
+| `security-layers-stocktake` | teardown | 07-14 | | | |
+
+栏目映射：工程实录→`teardown`、小工具→`tools`、站务→`site`、`log` 保持。标签复用 D1 现有词表（cloudflare / testing / security / cache / workers / css…），未造新词。53/54 两篇原带 H1，入库前已剥掉（遵守 `content/*.md 不写 H1`）。
+
+内链核过：19 个 `/p/` 目标里 18 个已上线，唯一「未入库」的 `css-minimal-set-tradeoffs` 就是本批首篇（05-05），引用它的篇目排期都在其后，不死链。入库后线上 `/p/<slug>` 均应为 404（排期未到），`/api/posts` total 不受影响。
+
 ## 已入库（2026-12-15 00:58 完成，排期 2027-05-02）
 
 第 82 篇，接在 80/81 之后的周六 09:00 北京时间（01:00 UTC）。记遮罩层这个"隐形调色参与者"：`.hf-mask` 的中性黑把蓝紫封面洗成灰黑，是全站最后一处中性色块；换主色深阶 + 静态/真值双层断言。
