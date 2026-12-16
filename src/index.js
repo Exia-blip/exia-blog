@@ -666,11 +666,11 @@ async function serveArchivePage(env, request, url) {
   /* 三个替换点都改成精确串匹配：arch-body 现在是 .arch-shell 的第 2 行，
      原来那条「…</div></main>」的正则会连 shell 的收尾 div 一起吃掉。 */
   body = body
-    .replace(/<p id="hero-sub">[\s\S]*?<\/p>/, `<p id="hero-sub">${archSub(data)}</p>`)
-    .replace(/<div class="year-filter" id="year-filter"><\/div>/, `<div class="year-filter" id="year-filter">${archFilters(data)}</div>`)
-    .replace('<div id="arch-body"></div>', `<div id="arch-body">${archBody(data)}</div>`)
-    .replace('<!--ARCHSIDE-->', archSide(data))
-    .replace('</head>', `<script>window.__ARCH__=${boot};</script></head>`);
+    .replace(/<p id="hero-sub">[\s\S]*?<\/p>/, () => `<p id="hero-sub">${archSub(data)}</p>`)
+    .replace(/<div class="year-filter" id="year-filter"><\/div>/, () => `<div class="year-filter" id="year-filter">${archFilters(data)}</div>`)
+    .replace('<div id="arch-body"></div>', () => `<div id="arch-body">${archBody(data)}</div>`)
+    .replace('<!--ARCHSIDE-->', () => archSide(data))
+    .replace('</head>', () => `<script>window.__ARCH__=${boot};</script></head>`);
 
   return html(body, 200, { 'cache-control': pageCacheControl() });
 }
@@ -728,9 +728,9 @@ async function serveFriendsPage(env, request) {
   body = body
     .replace(
       /(<div class="friend-grid" id="grid">)[\s\S]*?(<section id="admin-box")/,
-      `$1${friendsBody(list)}</div>\n\n  $2`
+      (_m, p1, p2) => `${p1}${friendsBody(list)}</div>\n\n  ${p2}`
     )
-    .replace('</head>', `<script>window.__FRIENDS__=${boot};</script></head>`);
+    .replace('</head>', () => `<script>window.__FRIENDS__=${boot};</script></head>`);
 
   return html(body, 200, { 'cache-control': pageCacheControl() });
 }
@@ -1483,13 +1483,17 @@ async function servePostPage(env, request, slug) {
     html: true,
   };
 
+  /* replacement 一律用函数形式：字符串形式的第二个参数里，$& / $` / $' / $$ 会被
+     String.replace 当作替换模式展开。正文一旦出现 `...$` 后跟反引号（如代码块里的正则
+     /...$/），$` 就把「匹配位置之前的整份 head」重新插进正文 —— 文章 rss-enclosure-cover
+     就是这么多出第二份 <head> 与 rel=alternate 的。函数返回值不做模式展开，根治这一类。 */
   const injected = tpl
-    .replace('<!--SEO-->', meta)
+    .replace('<!--SEO-->', () => meta)
     .replace(
       '</head>',
-      `<script>window.__POST__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script></head>`
+      () => `<script>window.__POST__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script></head>`
     )
-    .replace(/<main class="wrap" id="page"[^>]*>[\s\S]*?<\/main>/, `<main class="wrap wrap-post" id="page" tabindex="-1">${article}</main>`);
+    .replace(/<main class="wrap" id="page"[^>]*>[\s\S]*?<\/main>/, () => `<main class="wrap wrap-post" id="page" tabindex="-1">${article}</main>`);
 
   return html(stampAssets(injected, env), 200, {
     // 私密文章不进缓存；公开文章统一走 pageCacheControl（浏览器不缓存、边缘 300s + SWR 60s）
@@ -1632,9 +1636,9 @@ function renderHero(body, site, path) {
     }
   }
   const out = body
-    .replace(/(<h1 id="hero-title"[^>]*>)[\s\S]*?(<\/h1>)/, `$1${esc(title)}$2`)
-    .replace(/(<p id="hero-sub"[^>]*>)[\s\S]*?(<\/p>)/, `$1${esc(sub)}$2`);
-  return boot ? out.replace('</head>', `${boot}</head>`) : out;
+    .replace(/(<h1 id="hero-title"[^>]*>)[\s\S]*?(<\/h1>)/, (_m, p1, p2) => `${p1}${esc(title)}${p2}`)
+    .replace(/(<p id="hero-sub"[^>]*>)[\s\S]*?(<\/p>)/, (_m, p1, p2) => `${p1}${esc(sub)}${p2}`);
+  return boot ? out.replace('</head>', () => `${boot}</head>`) : out;
 }
 
 /* ---------- 首页文章列表 SSR ----------
@@ -1878,20 +1882,22 @@ export function applyList(body, res) {
 
   const boot = JSON.stringify({ page: data.page, pages: data.pages, total: data.total }).replace(/</g, '\\u003c');
   let out = body
-    .replace('<!--LIST-->', (res.picks ? picksHtml(res.picks) : '') + cards)
-    .replace('<!--PAGER-->', pagerHtml(res.page, data.pages, data.total, res.base, res.extra || ''))
+    /* replacement 走函数形式，理由见 servePostPage 的注入块：卡片标题/摘要/查询词
+       里若有 $` 之类序列，字符串形式会被 String.replace 展开、把 head 插进正文。 */
+    .replace('<!--LIST-->', () => (res.picks ? picksHtml(res.picks) : '') + cards)
+    .replace('<!--PAGER-->', () => pagerHtml(res.page, data.pages, data.total, res.base, res.extra || ''))
     /* <!--QVAL--> 已经在函数开头替换掉了（那里是唯一的转义点，覆盖查询失败的路径），
        这里不要再补一次 —— 两处替换等于两处都要维护，注入验证也只测得出一处。 */
-    .replace('<!--SIDERECENT-->', recent)
-    .replace('</head>', `<script>window.__LIST__=${boot};</script></head>`);
+    .replace('<!--SIDERECENT-->', () => recent)
+    .replace('</head>', () => `<script>window.__LIST__=${boot};</script></head>`);
 
   /* 搜索页的 H1 / 副标题也在服务端换掉：客户端那句 document.title =
      只在脚本跑起来时生效，无 JS 时页面标题还写着「写字的地方」，
      读者看不出这一页为什么只列了几篇文章。 */
   if (res.q) {
     out = out
-      .replace(/(<h1 id="hero-title"[^>]*>)[\s\S]*?(<\/h1>)/, `$1搜索：${esc(res.q)}$2`)
-      .replace(/(<p id="hero-sub"[^>]*>)[\s\S]*?(<\/p>)/, '$1标题、正文与标签关键词匹配$2');
+      .replace(/(<h1 id="hero-title"[^>]*>)[\s\S]*?(<\/h1>)/, (_m, p1, p2) => `${p1}搜索：${esc(res.q)}${p2}`)
+      .replace(/(<p id="hero-sub"[^>]*>)[\s\S]*?(<\/p>)/, (_m, p1, p2) => `${p1}标题、正文与标签关键词匹配${p2}`);
   }
 
   /* 首屏横幅右侧：用本页第一篇文章，不再等客户端 —— 有 SSR 列表时
@@ -1902,9 +1908,9 @@ export function applyList(body, res) {
   const feat = data.page === 1 ? data.posts[0] : null;
   if (feat) {
     out = out
-      .replace(/(<a class="hero-feature"[^>]*href=")[^"]*/, `$1/p/${encodeURIComponent(feat.slug)}`)
-      .replace(/(<img class="hf-img"[^>]*src=")[^"]*/, `$1${esc(coverOf(feat))}`)
-      .replace(/(<span class="hf-title" id="hf-title">)[\s\S]*?(<\/span>)/, `$1${esc(feat.title)}$2`);
+      .replace(/(<a class="hero-feature"[^>]*href=")[^"]*/, (_m, p1) => `${p1}/p/${encodeURIComponent(feat.slug)}`)
+      .replace(/(<img class="hf-img"[^>]*src=")[^"]*/, (_m, p1) => `${p1}${esc(coverOf(feat))}`)
+      .replace(/(<span class="hf-title" id="hf-title">)[\s\S]*?(<\/span>)/, (_m, p1, p2) => `${p1}${esc(feat.title)}${p2}`);
   } else if (res.base !== '/') {
     /* 空栏目没有首篇可放，静态壳里那张 OG 图在 428×292 里依旧会被裁坏。
        折成一块 token 底色的提示卡：图片节点直接去掉（留着 src 就是白下 100KB
@@ -1912,7 +1918,7 @@ export function applyList(body, res) {
     out = out
       .replace('<a class="hero-feature"', '<a class="hero-feature is-empty"')
       .replace(/<img class="hf-img"[^>]*>/, '')
-      .replace(/(<span class="hf-title" id="hf-title">)[\s\S]*?(<\/span>)/, '$1这个栏目还没有文章$2');
+      .replace(/(<span class="hf-title" id="hf-title">)[\s\S]*?(<\/span>)/, (_m, p1, p2) => `${p1}这个栏目还没有文章${p2}`);
   }
 
   return { body: out, list: data };
@@ -1962,8 +1968,8 @@ function renderCats(body, catData, tags) {
 
   const sum = [...counts.values()].reduce((a, b) => a + b, 0);
   let out = body
-    .replace('<!--CATS-->', cells)
-    .replace('<!--CAT-TOTAL-->', catTotalText(CATS.length, sum, catData.uncategorized));
+    .replace('<!--CATS-->', () => cells)
+    .replace('<!--CAT-TOTAL-->', () => catTotalText(CATS.length, sum, catData.uncategorized));
 
   /* 标签云也直出：/tag/* 页面的唯一入口就是这里，
      客户端渲染等于把整个标签体系对爬虫关掉。 */
@@ -1981,8 +1987,8 @@ function renderCats(body, catData, tags) {
       : '<div class="empty">还没有标签。正文里写 <code>#标签</code> 会自动归集。</div>';
 
     out = out
-      .replace('<!--TAGS-->', cloud)
-      .replace('<!--TAG-TOTAL-->', list.length ? `${list.length} 个标签` : '');
+      .replace('<!--TAGS-->', () => cloud)
+      .replace('<!--TAG-TOTAL-->', () => (list.length ? `${list.length} 个标签` : ''));
   }
 
   return out;
@@ -2092,7 +2098,7 @@ function fillSeo(body, site, url) {
     .join('\n  ');
 
   const stripped = m ? body.replace(/<title>[\s\S]*?<\/title>\s*/i, '') : body;
-  return stripped.replace('<!--SEO-->', block);
+  return stripped.replace('<!--SEO-->', () => block);
 }
 
 /* 首页顶部那条栏目筛选栏直出到 HTML（标签那条 2026-11-28 整块下线，见下）。
@@ -2130,7 +2136,7 @@ function renderListBars(body, catData, tags, url) {
        粘在条尾而不是塞进 chip 序列里：它不是筛选态，点击不改变当前列表。 */
     out = out.replace(
       '<!--CATBAR-->',
-      `<a class="tag" href="/"${hl(!curCat && !curTag)}>全部</a>${rows}<a class="catbar-more" href="/categories">更多 →</a>`
+      () => `<a class="tag" href="/"${hl(!curCat && !curTag)}>全部</a>${rows}<a class="catbar-more" href="/categories">更多 →</a>`
     );
   }
   if (needHeroTiles) {
@@ -2145,7 +2151,7 @@ function renderListBars(body, catData, tags, url) {
           } 篇</b><i aria-hidden="true">${icons[c.slug] || '#'}</i></a>`
       )
       .join('');
-    out = out.replace('<!--HEROTILES-->', tiles);
+    out = out.replace('<!--HEROTILES-->', () => tiles);
   }
   if (needSideTags) {
     const side = (tags || [])
@@ -2155,7 +2161,7 @@ function renderListBars(body, catData, tags, url) {
           `<a class="side-tag" href="/tag/${encodeURIComponent(t.name)}">#${esc(t.name)}<i>${t.count}</i></a>`
       )
       .join('');
-    out = out.replace('<!--SIDETAGS-->', side);
+    out = out.replace('<!--SIDETAGS-->', () => side);
   }
   return out;
 }
@@ -2171,8 +2177,8 @@ function renderNotice(body, listRes) {
   const stamp = first && localDay(first.published_at || first.created_at);
   if (!stamp || !body.includes('id="notice-text"')) return body;
   return body
-    .replace(/(<span class="nb-t" id="notice-text"[^>]*>)[\s\S]*?(<\/span>)/, `$1站点最近更新 · ${esc(stamp)}$2`)
-    .replace(/(<a class="nb-a" id="notice-link" href=")[^"]*/, `$1/p/${encodeURIComponent(first.slug)}`)
+    .replace(/(<span class="nb-t" id="notice-text"[^>]*>)[\s\S]*?(<\/span>)/, (_m, p1, p2) => `${p1}站点最近更新 · ${esc(stamp)}${p2}`)
+    .replace(/(<a class="nb-a" id="notice-link" href=")[^"]*/, (_m, p1) => `${p1}/p/${encodeURIComponent(first.slug)}`)
     .replace('aria-label="按时间归档"', 'aria-label="读最新一篇"');
 }
 
@@ -2229,11 +2235,11 @@ async function injectTheme(env, res, url) {
      七个模板各抄一份的下场是：抄的人只改了自己那页，其余页切主题丢 SRI。
      默认值（__THEME_DEFAULT__）由上面那段 inject 先落，这里只补资源清单与脚本。 */
   body = fillSeo(body, s, url)
-    .replace('<!--THEME-->', inject)
-    .replace('<!--THEMEBOOT-->', themeBootTag());
+    .replace('<!--THEME-->', () => inject)
+    .replace('<!--THEMEBOOT-->', () => themeBootTag());
 
   // 导航栏直接渲染进 HTML，省掉首屏空白与跳动
-  body = body.replace(/<div id="site-header"[^>]*><\/div>/, renderHeader(s, url.pathname));
+  body = body.replace(/<div id="site-header"[^>]*><\/div>/, () => renderHeader(s, url.pathname));
   body = renderHero(body, s, url.pathname);
 
   const listRes = await listP;
@@ -2254,10 +2260,10 @@ async function injectTheme(env, res, url) {
      统计里的「文章」用的是同一道公开闸门算出来的 total，与列表页「共 N 篇」同源；
      它不参与 count-consistency 的七出口对账（那七处印的是同一个总数，这里是按月明细）。 */
   body = body
-    .replace('<!--SIDEMONTHS-->', monthTiles(listRes?.span?.months || []))
+    .replace('<!--SIDEMONTHS-->', () => monthTiles(listRes?.span?.months || []))
     .replace(
       '<!--SIDESTATS-->',
-      statItems({
+      () => statItems({
         total: listRes?.span?.total || 0,
         first_at: listRes?.span?.first_at || '',
         cats: CATS.length,
@@ -2284,12 +2290,12 @@ async function injectTheme(env, res, url) {
       )
     );
   }
-  body = body.replace('</head>', `${ld.join('\n')}</head>`);
+  body = body.replace('</head>', () => `${ld.join('\n')}</head>`);
   /* 全站页脚：只对读者页注入。isPagePath 不含 /editor、/login、/admin/*，
      这样后台与登录页不会多一条读者导航。用 marker 重复注入时兜底替换。 */
   if (isPagePath(url.pathname)) {
     body = body.replace(/<footer class="site-foot">[\s\S]*?<\/footer>\s*/, '');
-    body = body.replace('</body>', `${siteFooter(s)}</body>`);
+    body = body.replace('</body>', () => `${siteFooter(s)}</body>`);
   }
   // 资源带部署版本号，静态资源才能一年强缓存
   body = stampAssets(body, env);
@@ -2429,7 +2435,7 @@ export async function harden(res, env, path = '', search = '') {
   let raw = await res.text();
   const ana = analyticsTag(anCfg);
   // 放在补 nonce 之前：这段 script 自己也是内联的，得跟别的一起拿到 nonce
-  if (ana) raw = raw.replace('</head>', ana + '</head>');
+  if (ana) raw = raw.replace('</head>', () => ana + '</head>');
   // 先混淆邮箱再补 nonce：解码脚本是内联的，得跟着一起拿到 nonce
   const body = applyNonce(obfuscateEmail(raw), nonce);
   const headers = securityHeaders(new Headers(res.headers), nonce, { turnstile: tsOn, analytics: anOn });
