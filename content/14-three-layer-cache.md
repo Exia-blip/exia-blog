@@ -173,6 +173,8 @@ Cache-Control: public, max-age=600, stale-while-revalidate=3600
 
 要不要给它也加进 Cache Rule？可以，但 RSS 的更新频率比 HTML 更需要「即时」，而且读者是用阅读器定时拉取，量很小。现在的取舍是**不加**，让它每次现算。
 
+后来往 `rss.xml` 里加 `<enclosure>` 封面时，这个「每次真回源」的取舍省掉了一层缓存失效：改完模板，下一次拉取就是新 feed，不用等 edge 过期。具体过程见 [RSS 阅读器卡片封面那篇](/p/rss-enclosure-cover)。
+
 ## 六、整理成一张检查表
 
 上线前对一遍，五项都过才算配好：
