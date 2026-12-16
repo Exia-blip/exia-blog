@@ -2052,7 +2052,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 .hero-brand {
   position: relative; grid-column: 1; grid-row: 1; min-height: 246px;
   padding: 30px 32px 26px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--card); overflow: hidden;
+  background: radial-gradient(78% 120% at 100% 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%), var(--card); overflow: hidden;
 }
 .hb-kicker { margin: 0 0 10px; font-size: 11px; letter-spacing: .18em; color: var(--muted); }
 :root[data-theme="anzhiyu"] .hero-brand h1 {
@@ -2091,10 +2091,14 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px;
   min-height: 78px; padding: 12px 16px; border-radius: 14px; color: #fff; overflow: hidden;
   background: linear-gradient(135deg, var(--accent), #6f8dff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 14px -8px rgba(59, 91, 219, .55);
+  transition: transform var(--t) ease, box-shadow var(--t) ease;
 }
+.hero-cat:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 20px -8px rgba(59, 91, 219, .7); }
 .hero-cat span { position: relative; z-index: 1; font-size: 15px; font-weight: 700; }
 .hero-cat b { position: relative; z-index: 1; font-size: 11px; font-weight: 500; opacity: .82; }
-.hero-cat i { position: absolute; right: 8px; bottom: -8px; font-style: normal; font-size: 46px; font-weight: 800; opacity: .22; }
+.hero-cat i { position: absolute; right: 8px; bottom: -8px; font-style: normal; font-size: 46px; font-weight: 800; opacity: .22; transition: transform var(--t) ease; }
+.hero-cat:hover i { transform: translateY(-4px); opacity: .3; }
 
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; }
@@ -2811,7 +2815,7 @@ nav.top a, nav.top button, nav.top .active, nav.top [aria-current="page"] {
   border-radius: 10px;
   padding: 8px 13px;
 }
-nav.top .active, nav.top [aria-current="page"] { background: var(--accent); color: #fff; }
+nav.top .active, nav.top [aria-current="page"] { background: var(--accent); color: #fff; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
 
 main.home { padding-top: 22px; }
 main.home .hero {
