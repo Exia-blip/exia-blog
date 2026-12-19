@@ -621,6 +621,23 @@ console.log(`\n${ORIGIN}\n`);
     }
     return null;
   };
+  /* WebP 尺寸：RIFF/WEBP + VP8(lossy) / VP8L(lossless) / VP8X(extended)。
+     标题卡 2026-12-20 起换 WebP，og 断言要能解真字节。 */
+  const webp = (buf) => {
+    if (buf.length < 30 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+    const chunk = buf.toString('ascii', 12, 16);
+    if (chunk === 'VP8 ') {
+      const p = 20;
+      if (buf[p + 3] !== 0x9d || buf[p + 4] !== 0x01 || buf[p + 5] !== 0x2a) return null;
+      return { w: buf.readUInt16LE(p + 6) & 0x3fff, h: buf.readUInt16LE(p + 8) & 0x3fff };
+    }
+    if (chunk === 'VP8L') {
+      const b = buf.slice(21, 25);
+      return { w: (b[0] | ((b[1] & 0x3f) << 8)) + 1, h: (((b[1] >> 6) | (b[2] << 2) | ((b[3] & 0xf) << 10))) + 1 };
+    }
+    if (chunk === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+    return null;
+  };
 
   const { body: listRaw } = await get(bustUrl('/api/posts?page=1&size=50'));
   let list = [];
@@ -680,7 +697,7 @@ console.log(`\n${ORIGIN}\n`);
     }
     ok(`[P-040] ${slug} 的 og:image 与站点同源`, abs.origin === new URL(ORIGIN).origin, abs.origin);
 
-    const isCard = /^\/cards\/.+\.png$/.test(abs.pathname);
+    const isCard = /^\/cards\/.+\.webp$/.test(abs.pathname);
     const isAuto = /^\/thumbs\/auto-\d\.jpg$/.test(abs.pathname);
     if (isCard) seenCard++;
     if (isAuto) seenPreset++;
@@ -696,7 +713,7 @@ console.log(`\n${ORIGIN}\n`);
     }
     ok(`[P-041] ${slug} 的 og:image 取得到`, r.ok, `HTTP ${r.status}`);
 
-    const size = isCard ? png(buf) : isAuto ? jpeg(buf) : null;
+    const size = isCard ? webp(buf) : isAuto ? jpeg(buf) : null;
     const want = isCard ? { w: 1200, h: 630 } : isAuto ? { w: 1200, h: 784 } : null;
     if (want) {
       ok(
@@ -706,7 +723,7 @@ console.log(`\n${ORIGIN}\n`);
       );
       ok(
         `[P-040] ${slug} 声明的尺寸与实际一致`,
-        ww === String(want.w) && hh === String(want.h) && tw === (isCard ? 'image/png' : 'image/jpeg'),
+        ww === String(want.w) && hh === String(want.h) && tw === (isCard ? 'image/webp' : 'image/jpeg'),
         `声明 ${ww}×${hh} ${tw || '(无 type)'}`
       );
     } else {

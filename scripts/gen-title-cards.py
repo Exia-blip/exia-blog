@@ -1,18 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-生成文章标题卡（分享图）：1200×630 PNG，外加全站默认 OG 图 og-default.jpg。
+生成文章标题卡（分享图）：1200×630 WebP，外加全站默认 OG 图 og-default.jpg。
 
 为什么要有这个：别人第一次看见这个站，八成是在群里/时间线上看见那张卡，
 而不是看见 660px 的正文列。卡片是唯一对外传播的门面。
 
-设计约束（与 paper 底座同一套语言，2026-11-27 重出）：
-- 深墨底 #141518 + 米白字 + 主色浅阶 #7b8df8 单一强调色。
-  旧版按分类分四色（蓝/紫/绿/琥珀）且带渐变光晕，是另一套配色，站内不存在；
-  分类不再是颜色信号，统一成主色的标签文字，跟站内「一色说多事」的现状对齐。
-  2026-12-13：强调色从铁锈橙改为主色浅阶 #7b8df8 —— 橙是站里最后一处
-  烧进图片的第二色系，首页封面与文章页取色都已收敛，门面不能还挂橙色。
-  #7b8df8 在深墨底上 6.09:1，比原来的橙 3.33:1 更清晰。
+设计约束（2026-12-20 起改为动漫底图 + 文字叠加）：
+- 底图是 scripts/anime-bases/card-N.webp 六张日系轻小说插画（蓝紫主调），
+  左侧留白放标题，右侧是插画主体。按 slug 稳定轮换，同一篇永远同一张。
+- 底图上叠一层深墨蒙版（BG 深阶），米白字压得住；分类/竖线仍是主色浅阶 #7b8df8
+  单一强调色，跟站内「一色说多事」对齐。旧版铁锈橙已彻底移除。
+- 输出 WebP 而非 PNG：厚涂插画做 PNG 索引色会糊成色块（160px/32色才压进 45K），
+  WebP q62 同画质 36K 左右，过 assets 预算闸门。cards 不进首屏（列表走 WebP
+  缩略图），只做 og:image / RSS 分享图，站里已有 WebP 管道。
 - 域名从 wrangler.jsonc 的 SITE_ORIGIN 派生，不硬编码。旧版写死 exia.de5.net，
   主域改了以后门面还挂着已 301 掉的旧域 —— 换域只改 SITE_ORIGIN 一处。
 - 标题用衬线（宋体/思源），最多三行，超长自动降字号；无外链图、无字体下载，
@@ -20,7 +21,7 @@
 
 用法：python scripts/gen-title-cards.py posts.json
       posts.json = [{"slug","title","category","date"}, ...]
-输出：public/cards/<slug>.png（1200×630）、public/og-default.jpg（1200×630）
+输出：public/cards/<slug>.webp（1200×630）、public/og-default.jpg（1200×630）
 """
 import json
 import os
@@ -31,7 +32,9 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1200, 630
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public', 'cards')
+BASES = os.path.join(ROOT, 'scripts', 'anime-bases')
 FONTS = os.path.join(os.environ.get('WINDIR', 'C:/Windows'), 'Fonts')
+BASE_COUNT = 4  # card-N.webp，N=1..4
 
 # 与 public/style.css 的暗色 --bg / 正文 fg 同色系；强调色取站内 --accent。
 BG = (20, 21, 24)        # #141518
@@ -56,6 +59,34 @@ def site_host():
     except OSError:
         pass
     return 'miu.sryze.cc'
+
+
+def base_for(slug):
+    """按 slug 稳定选一张动漫底图：同一篇永远同一张，换顺序也不变脸。
+       FNV-1a 与 public/cover.js 的哈希同族，读者端/服务端不会各算各的。"""
+    h = 2166136261
+    for ch in str(slug):
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xffffffff
+    return os.path.join(BASES, f'card-{(h % BASE_COUNT) + 1}.webp')
+
+
+def load_base(slug):
+    """底图叠加深墨蒙版：左侧标题区压得最重（保证米白字对比度），
+       右侧插画只轻压一层，保留动漫感。蒙版色取 BG 深阶，不引入新色系。"""
+    path = base_for(slug)
+    if not os.path.exists(path):
+        return Image.new('RGB', (W, H), BG)
+    im = Image.open(path).convert('RGB')
+    if im.size != (W, H):
+        im = im.resize((W, H), Image.LANCZOS)
+    veil = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(veil)
+    # 左 0..720：深墨 88% → 62%；右 720..1200：62% → 34%
+    for x in range(W):
+        a = 0.88 - 0.26 * (min(x, 720) / 720) if x <= 720 else 0.62 - 0.28 * ((x - 720) / (W - 720))
+        d.line([(x, 0), (x, H)], fill=(BG[0], BG[1], BG[2], int(a * 255)))
+    return Image.alpha_composite(im.convert('RGBA'), veil).convert('RGB')
 
 
 def pick(names, fallback=None):
@@ -169,7 +200,7 @@ def draw_stat_body(d, stat, title):
 def render(slug, title, category, date, host, stat=None):
     cat = CAT_NAME.get(category, category or '文章')
 
-    img = Image.new('RGB', (W, H), BG)
+    img = load_base(slug)
     d = ImageDraw.Draw(img)
     chrome(d, host)
 
@@ -184,7 +215,7 @@ def render(slug, title, category, date, host, stat=None):
     if stat:
         draw_stat_body(d, stat, title)
     else:
-        # 标题：左侧一条铁锈橙竖线，跟站内 blockquote 的边框同一种结构信号。
+        # 标题：左侧一条主色竖线，跟站内 blockquote 的边框同一种结构信号。
         max_w, max_lines = W - 208, 3
         for size in (76, 70, 64, 58, 52, 46):
             f = font(SERIF, size)
@@ -200,9 +231,11 @@ def render(slug, title, category, date, host, stat=None):
             y += lh
 
     os.makedirs(OUT, exist_ok=True)
-    png = os.path.join(OUT, f'{slug}.png')
-    img.save(png, 'PNG', optimize=True)
-    return png
+    out = os.path.join(OUT, f'{slug}.webp')
+    # WebP q62：厚涂动漫插画同画质约 36K，最长的标题卡也压在 45K 闸门内；
+    # PNG 索引色做不到（160px/32色才 44K，人物糊成色块）。
+    img.save(out, 'WEBP', quality=62, method=6)
+    return out
 
 
 def render_og_default(host):
@@ -231,13 +264,13 @@ def main():
     host = site_host()
     total = 0
     for p in posts:
-        png = render(p['slug'], p['title'], p.get('category') or '', p.get('date') or '', host, p.get('stat'))
-        sz = os.path.getsize(png) / 1024
+        card = render(p['slug'], p['title'], p.get('category') or '', p.get('date') or '', host, p.get('stat'))
+        sz = os.path.getsize(card) / 1024
         tag = ('  ' + p['stat']['text']) if p.get('stat') else ''
         total += sz
         print(f'  {p["slug"]:34s} {sz:6.1f} KB{tag}')
     og = render_og_default(host)
-    print(f'\n{len(posts)} 张，PNG 合计 {total:.1f} KB')
+    print(f'\n{len(posts)} 张，WebP 合计 {total:.1f} KB')
     print(f'默认分享图 {os.path.basename(og)} {os.path.getsize(og) / 1024:.1f} KB · 域名 {host}')
 
 

@@ -95,11 +95,11 @@ t('item 的 author 为空时保留标签但不吞掉下面的字段', () => {
 });
 
 /* ---------- 封面 enclosure ---------- */
-const covered = (over = {}) => item({ post: { ...post, cover: '/cards/demo.png', ...over } });
+const covered = (over = {}) => item({ post: { ...post, cover: '/cards/demo.webp', ...over } });
 
 t('有封面：输出 enclosure，URL 同源绝对，type 按真实后缀', () => {
   const x = covered();
-  assert.match(x, /<enclosure url="https:\/\/exia\.de5\.net\/cards\/demo\.png" length="0" type="image\/png"\/>/);
+  assert.match(x, /<enclosure url="https:\/\/exia\.de5\.net\/cards\/demo\.webp" length="0" type="image\/webp"\/>/);
 });
 
 t('webp 封面 → type image/webp', () => {
@@ -120,8 +120,8 @@ t('外链封面不进 RSS', () => {
 });
 
 t('封面 URL 里的 & 转义，不破坏 XML', () => {
-  const x = covered({ cover: '/cards/a&b.png' });
-  assert.match(x, /<enclosure url="https:\/\/exia\.de5\.net\/cards\/a&amp;b\.png"/);
+  const x = covered({ cover: '/cards/a&b.webp' });
+  assert.match(x, /<enclosure url="https:\/\/exia\.de5\.net\/cards\/a&amp;b\.webp"/);
   assert.doesNotMatch(x, /url="[^"]*&(?!amp;)/);
 });
 

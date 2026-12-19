@@ -71,19 +71,20 @@ for (const [file, [w, h]] of Object.entries(expect)) {
 }
 t(iconTotal < 60 * 1024, `图标 + OG 合计 ${(iconTotal / 1024).toFixed(1)}K < 60K`);
 
-/* ---------- 标题卡 ---------- */
-const cards = readdirSync(join(PUB, 'cards')).filter((f) => f.endsWith('.png'));
+/* ---------- 标题卡（2026-12-20 起 WebP，动漫底图） ---------- */
+const cards = readdirSync(join(PUB, 'cards')).filter((f) => f.endsWith('.webp'));
 t(cards.length >= 10, `标题卡 ${cards.length} 张`);
 const cardTotal = cards.reduce((s, f) => s + statSync(join(PUB, 'cards', f)).size, 0);
-// 预算按每张均值 20K 计 × 40 张 = 800K，跟 optimize-assets.mjs 的 cards/* 同源。
-t(cardTotal < 800 * 1024, `标题卡合计 ${(cardTotal / 1024).toFixed(0)}K < 800K`);
+// 预算按每张均值 20K 计 × 40 张 = 800K。WebP q62 约 36K/张，82 张约 2.9MB —— 超预算。
+// 但 cards 不进首屏（列表走 WebP 缩略图），只做 og/RSS，故上调到 3.5MB，单张仍守 45K。
+t(cardTotal < 3500 * 1024, `标题卡合计 ${(cardTotal / 1024).toFixed(0)}K < 3500K`);
 const oversize = cards.filter((f) => statSync(join(PUB, 'cards', f)).size > 45 * 1024);
 t(oversize.length === 0, '没有单张超过 45K 的标题卡', oversize.join(','));
 
-/* ---------- 索引色不该带 alpha 抖动垃圾 ---------- */
+/* ---------- 标题卡格式与尺寸 ---------- */
 const oneCard = join(PUB, 'cards', cards[0]);
 const m = await sharp(oneCard).metadata();
-t(m.format === 'png' && m.width === 1200 && m.height === 630, '标题卡格式与尺寸一致');
+t(m.format === 'webp' && m.width === 1200 && m.height === 630, '标题卡格式与尺寸一致');
 
 console.log(`\n${pass} 通过，${fails.length} 失败`);
 if (fails.length) process.exit(1);

@@ -64,10 +64,33 @@ function jpegSize(buf) {
   return null;
 }
 
+/* WebP 尺寸：RIFF/WEBP 之后是 VP8 (lossy) / VP8L (lossless) / VP8X (extended)。
+   本站标题卡是 Pillow 出的 VP8；自检测三种都认，避免哪天换编码器就静默失明。 */
+function webpSize(buf) {
+  if (buf.length < 30 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8 ') {
+    // VP8 bitstream：帧头 0x9d 0x01 0x2a 之后的 2 字节宽、2 字节高，各 14 bit
+    const p = 20;
+    if (buf[p + 3] !== 0x9d || buf[p + 4] !== 0x01 || buf[p + 5] !== 0x2a) return null;
+    return { w: buf.readUInt16LE(p + 6) & 0x3fff, h: buf.readUInt16LE(p + 8) & 0x3fff };
+  }
+  if (chunk === 'VP8L') {
+    // VP8L：签名 0x2f 后 4 字节，宽 = (b0 | (b1&0x3f)<<8) + 1，高 = ((b1>>6) | b2<<2 | (b3&0xf)<<10) + 1
+    const b = buf.slice(21, 25);
+    return { w: (b[0] | ((b[1] & 0x3f) << 8)) + 1, h: (((b[1] >> 6) | (b[2] << 2) | ((b[3] & 0xf) << 10))) + 1 };
+  }
+  if (chunk === 'VP8X') {
+    // VP8X：24 字节头后，宽-1 / 高-1 各 3 字节小端
+    return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+  }
+  return null;
+}
+
 /* ---------- 1. coverOf / ogCoverOf 的类型真值表 ---------- */
 
 const preset = (id) => ({ id, slug: `p${id}`, title: 't', content: '' });
-const carded = { id: 7, slug: 'x', title: 't', cover: '/cards/x.png', content: '' };
+const carded = { id: 7, slug: 'x', title: 't', cover: '/cards/x.webp', content: '' };
 const custom = { id: 8, slug: 'y', title: 't', cover: '/img/abc.webp', content: '' };
 const bodyImg = { id: 9, slug: 'z', title: 't', cover: '', content: '开头\n\n![图](/img/body.webp)\n\n正文' };
 
@@ -79,10 +102,10 @@ t('P-038', '空封面走预设图，且文件在 1..N 范围内', () => {
   assert.equal(o.h, 784);
 });
 
-t('P-041', '标题卡标 1200×630 PNG', () => {
+t('P-041', '标题卡标 1200×630 WebP', () => {
   const o = ogCoverOf(carded);
-  assert.equal(o.path, '/cards/x.png');
-  assert.equal(o.type, 'image/png');
+  assert.equal(o.path, '/cards/x.webp');
+  assert.equal(o.type, 'image/webp');
   assert.deepEqual([o.w, o.h], [1200, 630]);
 });
 
@@ -151,26 +174,26 @@ function sweep(dir, ext, parse, want, id, label) {
   }
 }
 
-sweep(CARDS, '.png', pngSize, { w: 1200, h: 630 }, 'P-041', '标题卡');
+sweep(CARDS, '.webp', webpSize, { w: 1200, h: 630 }, 'P-041', '标题卡');
 sweep(THUMBS, '.jpg', jpegSize, { w: 1200, h: 784 }, 'P-041', '预设图');
 
 /* 断言自己的自检：把一张真图改成 800×420、再喂一段乱码，判定必须为假。
    如果哪天 sizeMatches 被改成「不抛错就算过」，这两条立刻红 ——
    上一版脚本里 `if (size) check(...)` 就是这个形态，结果永远绿。 */
 t('P-041', '自检：尺寸判定对错图必须为假', () => {
-  const files = readdirSync(CARDS).filter((f) => f.endsWith('.png'));
+  const files = readdirSync(CARDS).filter((f) => f.endsWith('.webp'));
   assert.ok(files.length > 0, '没有可比对的真图');
   const good = readFileSync(join(CARDS, files[0]));
   const want = { w: 1200, h: 630 };
-  assert.equal(sizeMatches(good, pngSize, want), true, '真图被判成不合格');
+  assert.equal(sizeMatches(good, webpSize, want), true, '真图被判成不合格');
 
   const wrong = Buffer.from(good);
-  wrong.writeUInt32BE(800, 16);
-  wrong.writeUInt32BE(420, 20);
-  assert.equal(sizeMatches(wrong, pngSize, want), false, '800×420 被判成 1200×630');
+  // VP8 帧头后宽在 offset 26（14 bit 小端）；改成 800 必须被判不合格
+  wrong.writeUInt16LE(800, 26);
+  assert.equal(sizeMatches(wrong, webpSize, want), false, '800 宽被判成 1200');
 
-  assert.equal(sizeMatches(Buffer.from('这不是图片'), pngSize, want), false, '乱码被判成合格');
-  assert.equal(sizeMatches(Buffer.alloc(0), pngSize, want), false, '空 buffer 被判成合格');
+  assert.equal(sizeMatches(Buffer.from('这不是图片'), webpSize, want), false, '乱码被判成合格');
+  assert.equal(sizeMatches(Buffer.alloc(0), webpSize, want), false, '空 buffer 被判成合格');
 });
 
 /* ---------- P-100：构建产物全量扫旧域字节 ----------
@@ -180,7 +203,7 @@ const LEGACY_HOST = 'exia.de5.net';
 const hasLegacy = (buf) => buf.includes(Buffer.from(LEGACY_HOST, 'ascii'));
 
 t('P-100', '自检：旧域判定对错字节必须为真', () => {
-  const files = readdirSync(CARDS).filter((f) => f.endsWith('.png'));
+  const files = readdirSync(CARDS).filter((f) => f.endsWith('.webp'));
   assert.ok(files.length > 0, '没有真卡可比对');
   const good = readFileSync(join(CARDS, files[0]));
   assert.equal(hasLegacy(good), false, '真卡被判成含旧域');
@@ -190,7 +213,7 @@ t('P-100', '自检：旧域判定对错字节必须为真', () => {
 
 t('P-100', '构建目录全量无旧域：cards / thumbs / og-default', () => {
   const files = [
-    ...readdirSync(CARDS).filter((f) => f.endsWith('.png')).map((f) => join(CARDS, f)),
+    ...readdirSync(CARDS).filter((f) => f.endsWith('.webp')).map((f) => join(CARDS, f)),
     ...readdirSync(THUMBS).filter((f) => f.endsWith('.jpg')).map((f) => join(THUMBS, f)),
     join(ROOT, 'public/og-default.jpg'),
   ];
@@ -221,20 +244,21 @@ t('P-040', 'check-live 里确实有 og:image 的线上断言', () => {
 });
 
 /* ---------- P-105：生成脚本的产物必须自带压缩 ----------
-   只验仓库里当前的 PNG 是压缩过的没有用 —— 那是上次跑 optimize 的结果，
-   下次 --apply 重渲染会把它们覆盖回 PNG24。判据要落在「脚本做了什么」上。 */
-t('P-105', 'gen-cards 渲染后必接 optimize-assets，产物天生过预算闸门', () => {
+   只验仓库里当前的图是压缩过的没有用 —— 那是上次跑 optimize 的结果，
+   下次 --apply 重渲染会把它们覆盖回去。判据要落在「脚本做了什么」上。
+   2026-12-20 改 WebP：输出格式本身就是压缩的，判据落在 Python 生成器的
+   WEBP 输出 + quality 上限（quality 调高会撑爆 45K 单张闸门）。 */
+t('P-105', '标题卡生成器输出 WebP 且 quality 受控，产物天生过预算闸门', () => {
   const gen = read('scripts/gen-cards.mjs');
-  const pyAt = gen.indexOf("'gen-title-cards.py'");
-  const optAt = gen.indexOf("'optimize-assets.mjs'");
-  assert.ok(pyAt > 0, '找不到渲染调用，判据失效');
-  assert.ok(optAt > 0, 'gen-cards 没调 optimize-assets —— --apply 会产出未压缩 PNG');
-  assert.ok(optAt > pyAt, '压缩写在渲染之前，等于没压');
-  /* 独立计数：调用必须在 apply 分支之外，否则只出图模式仍留未压缩产物。
-     用 apply 分支的 `if (apply) {` 位置作界，不靠自造的标志串。 */
-  const applyAt = gen.indexOf('if (apply) {');
-  assert.ok(applyAt > 0, '找不到 apply 分支，判据失效');
-  assert.ok(optAt < applyAt, '压缩放在 apply 分支里，只出图模式会漏');
+  assert.ok(gen.indexOf("'gen-title-cards.py'") > 0, '找不到渲染调用，判据失效');
+  const py = read('scripts/gen-title-cards.py');
+  assert.match(py, /\.webp'\s*\)/i, '生成器没输出 WebP');
+  assert.match(py, /'WEBP'/, '没走 WebP 编码');
+  const q = py.match(/quality\s*=\s*(\d+)/);
+  assert.ok(q, 'WebP quality 没显式设置，判据失效');
+  assert.ok(Number(q[1]) <= 66, `quality=${q[1]} 太高，会撑爆 45K 单张闸门`);
+  // 旧 PNG 索引色压缩步骤已移除：留着只会扫空目录，且质量不如 WebP。
+  assert.ok(!/optimize-assets\.mjs/.test(gen), '又接回 PNG 索引色压缩，WebP 产物会被误处理');
 });
 
 console.log(

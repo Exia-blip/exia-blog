@@ -107,8 +107,8 @@ t('已有 integrity 的标签不重复加', () => {
 });
 
 t('绝对 URL 的 og:image 不被戳版本号', () => {
-  const out = stampAssets('<meta property="og:image" content="https://exia.de5.net/cards/a.png">', {});
-  assert.equal(out, '<meta property="og:image" content="https://exia.de5.net/cards/a.png">');
+  const out = stampAssets('<meta property="og:image" content="https://exia.de5.net/cards/a.webp">', {});
+  assert.equal(out, '<meta property="og:image" content="https://exia.de5.net/cards/a.webp">');
 });
 
 t('自闭合 <link /> 也能插', () => {
@@ -168,7 +168,7 @@ t('不带 v 的资源只给短缓存', () => {
 
 t('thumbs / cards 无 v 时给一天 + swr', () => {
   assert.match(assetCacheControl(new URL('https://x/thumbs/a.webp')), /max-age=86400/);
-  assert.match(assetCacheControl(new URL('https://x/cards/a.png')), /max-age=86400/);
+  assert.match(assetCacheControl(new URL('https://x/cards/a.webp')), /max-age=86400/);
 });
 
 t('上游自带缓存头且合理时尊重上游', () => {

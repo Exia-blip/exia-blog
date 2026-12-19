@@ -1663,7 +1663,7 @@ function thumbTag(url, first = false) {
   const attrs = first ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
   // 16:9 大封面：640×360 的框，标题卡 1200×630 正好铺满，不再裁成 108×78 的方框
   const img = `<img class="thumb" src="${esc(u)}" alt="" ${attrs} decoding="async" width="640" height="360">`;
-  // /thumbs/* 是构建时生成的 webp，/cards/* 是 png 标题卡，都没有 R2 变体
+  // /thumbs/* 是构建时生成的 webp，/cards/* 是 webp 标题卡，都没有 R2 变体
   if (!/^\/img\//.test(u)) return img;
   const variant = (ext) => {
     const [base, q] = u.split('?');
@@ -2579,8 +2579,8 @@ async function serveRss(env, request) {
   });
 }
 
-/** RSS 封面映射到 MIME。type 必须按真实后缀给：站里 cover 大多是 /cards/*.png，
- *  写死 image/webp 会让 reader 按错误 MIME 解析，部分客户端直接不显示卡片。 */
+/** RSS 封面映射到 MIME。type 必须按真实后缀给：站里 cover 大多是 /cards/*.webp（2026-12-20 起），
+ *  写死 image/png 会让 reader 按错误 MIME 解析，部分客户端直接不显示卡片。 */
 const RSS_IMG_TYPES = {
   webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg',
   jpeg: 'image/jpeg', avif: 'image/avif', gif: 'image/gif',

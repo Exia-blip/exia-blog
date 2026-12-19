@@ -3,14 +3,17 @@
 """
 生成 6 张自动头图（文章没有正文图时轮流使用）。
 
-设计约束：
-- 无文字（中文字体不可靠，跨机器渲染会走形），只用符号 + 几何
+设计约束（2026-12-20 起改为动漫底图）：
+- 底图是 scripts/anime-bases/thumb-N.webp 六张日系轻小说插画（蓝紫主调），
+  六张场景各不相同，靠画面本身区分；右上角保留编号点阵作为辅助识别。
+- 无文字（中文字体不可靠，跨机器渲染会走形）
 - 1200×784，接近列表缩略图 208×136 的 1.53:1，同一张也能直接当 og:image
-- 六张共用主色一套色阶（不靠色相区分），靠明暗 + 不同符号 + 右上角编号点阵区分
 - 同一篇文章永远同一张（由 cover.js 的 id 取模决定），不随浏览变化
 - 两种规格各出一份：
     auto-N.jpg   1200×784  给 og:image / RSS / 社交卡片（WebP 在部分平台不吃）
     auto-N.webp   216×156  给列表缩略图（108×78 的 2 倍，比例与 CSS 盒子一致，不靠 object-fit 裁）
+- PALETTES 保留为色板锚点：取色兜底与色相断言（P-147）都认这套蓝紫色阶，
+  画在底图上的编号点阵也用它，不引入第二色系。
 
 用法：python scripts/gen-auto-thumbs.py
 输出：public/thumbs/auto-1.jpg … auto-6.jpg  +  auto-1.webp … auto-6.webp
@@ -20,7 +23,9 @@ import os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1200, 784
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public', 'thumbs')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'public', 'thumbs')
+BASES = os.path.join(ROOT, 'scripts', 'anime-bases')
 
 # (光斑主色, 光斑辅色, 符号, 符号色)
 # 全站唯一套色：安知鱼主色 #425aef 一套蓝紫色阶，六张只靠明暗 + 符号区分，不靠色相。
@@ -140,25 +145,9 @@ def draw_marks(img, idx, c1, c2, symbol, accent):
         else:
             d.ellipse([x - 3, 93, x + 3, 99], fill=(60, 78, 110, 52))
 
-    # 右下：大号符号，压得很淡，缩略图里只剩一个轮廓
-    # 字号按字符数收，三字符的 </> 用同尺寸会顶到画布边
-    f = font(330 if len(symbol) <= 2 else 250)
-    txt = symbol
-    bbox = d.textbbox((0, 0), txt, font=f)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    # 垂直位置按字号算，不按 bbox 高度 —— 等号、中括号这种字形矮，
-    # 按 bbox 对齐会让它贴到画布底边，六张看起来高低不一
-    tx = max(48, W - 130 - tw - bbox[0])
-    ty = H - 108 - int(f.size * 0.74) - bbox[1]
-    # 符号是这张图唯一的强对比元素：彩色剪影，不做浮雕（浅底上加白高光只会显脏）
-    d.text((tx, ty), txt, font=f, fill=accent + (78,))
+    # 动漫底图自带画面，不再叠大号符号 / 左下短线 / 底部色带 —— 那些是几何版的
+    # 识别语言，盖在插画上只会显脏。六张靠画面本身区分，点阵只做辅助。
 
-    # 左下角：三条等距短线，当作一个抽象的“目录”记号
-    for i in range(3):
-        w = 84 - i * 22
-        d.line([(72, H - 150 + i * 22), (72 + w, H - 150 + i * 22)], fill=(60, 78, 110, 40), width=2)
-
-    # 底部一条渐隐色带，把卡片下沿“压住”
     return Image.alpha_composite(img.convert('RGBA'), layer).convert('RGB')
 
 
@@ -178,18 +167,54 @@ def vignette(img):
     return Image.composite(dark, img, mask)
 
 
+def load_anime_base(i):
+    path = os.path.join(BASES, f'thumb-{i}.webp')
+    if not os.path.exists(path):
+        return gradient_base()
+    im = Image.open(path).convert('RGB')
+    return im.resize((W, H), Image.LANCZOS) if im.size != (W, H) else im
+
+
+# 六张底图的平均色相必须收敛到同一目标：P-147 像素层要求 B-R / B-G 极差 < 5，
+# 否则六张并排在列表里就成了六色拼盘（几何版当年就是这么翻车的）。
+# 不同场景的插画天然有色相差（星空偏蓝、雨夜偏紫），这里把每张按通道线性拉齐，
+# 保留明暗与画面细节，只把色相锚回主色一套。
+TARGET_BR, TARGET_BG = 30.0, 30.0
+
+
+def align_hue(img):
+    small = img.resize((32, 32))
+    px = list(small.getdata())
+    n = len(px)
+    ar = sum(p[0] for p in px) / n
+    ag = sum(p[1] for p in px) / n
+    ab = sum(p[2] for p in px) / n
+    # 目标：b-r=TARGET_BR, b-g=TARGET_BG。保持 b 不变，调 r/g 到目标差值。
+    tr = ab - TARGET_BR
+    tg = ab - TARGET_BG
+    # r/g 不能为负，必要时整体抬 b
+    lift = max(0.0, -tr + 1, -tg + 1)
+    tr += lift
+    tg += lift
+    tb = ab + lift
+    sr = max(0.01, tr / ar) if ar > 0 else 1.0
+    sg = max(0.01, tg / ag) if ag > 0 else 1.0
+    sb = max(0.01, tb / ab) if ab > 0 else 1.0
+    return img.convert('RGB').point(
+        [min(255, int(v * sr)) for v in range(256)] +
+        [min(255, int(v * sg)) for v in range(256)] +
+        [min(255, int(v * sb)) for v in range(256)]
+    )
+
+
 def build(i):
     c1h, c2h, sym, ach = PALETTES[i - 1]
     c1, c2, accent = hex_rgb(c1h), hex_rgb(c2h), hex_rgb(ach)
 
-    img = gradient_base()
-    # 主光斑放在左上偏中，缩略图裁切时也不会丢
-    img = glow(img, W * 0.24, H * 0.20, H * 0.72, c1, 0.92)
-    img = glow(img, W * 0.86, H * 0.92, H * 0.58, c2, 0.70)
-    img = grid(img, 48, 11)
-    img = vignette(img)
+    img = align_hue(load_anime_base(i))
+    # 动漫底图自带画面，不再叠几何光斑/网格/灰色暗角（那些会把插画洗脏）。
+    # 只留右上角编号点阵：六张差异靠画面本身，点阵是列表里的小辅助识别。
     img = draw_marks(img, i, c1, c2, sym, accent)
-    img = noise(img, 2)
     img = img.filter(ImageFilter.SMOOTH)
 
     os.makedirs(OUT, exist_ok=True)

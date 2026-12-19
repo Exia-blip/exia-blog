@@ -74,13 +74,15 @@ export function thumbOf(post) {
   return c;
 }
 
-/** 是不是自动生成的标题卡（决定 og:image 的尺寸与 MIME） */
+/** 是不是自动生成的标题卡（决定 og:image 的尺寸与 MIME）
+ *  2026-12-20 起标题卡从 PNG 换 WebP：厚涂动漫底图做 PNG 索引色会糊成色块，
+ *  WebP q72 同画质 40K 过预算闸门。cards 不进首屏（列表走 WebP 缩略图）。 */
 export function isCardCover(post) {
-  return /^\/cards\/.+\.png$/.test(coverOf(post));
+  return /^\/cards\/.+\.webp$/.test(coverOf(post));
 }
 
 /* og:image 的完整元信息：地址 + **能确认的** MIME 与尺寸。
-   只标三种里确认得了的两种：预设图 1200×784 JPEG、标题卡 1200×630 PNG。
+   只标三种里确认得了的两种：预设图 1200×784 JPEG、标题卡 1200×630 WebP。
    作者自己传的图尺寸未知（也可能根本不是本站文件），type/w/h 一律 null ——
    标错了平台会按错的框去裁，比不标更糟。
 
@@ -90,6 +92,6 @@ export function isCardCover(post) {
 export function ogCoverOf(post) {
   const path = coverOf(post);
   if (isAutoCover(post)) return { path, type: 'image/jpeg', w: 1200, h: 784 };
-  if (isCardCover(post)) return { path, type: 'image/png', w: 1200, h: 630 };
+  if (isCardCover(post)) return { path, type: 'image/webp', w: 1200, h: 630 };
   return { path, type: null, w: null, h: null };
 }

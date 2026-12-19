@@ -2,11 +2,10 @@
 // 用法：node scripts/gen-cards.mjs            # 只出图，打印待执行的 SQL
 //       node scripts/gen-cards.mjs --apply    # 出图并直接把 cover 写回 D1
 //
-// 图片由 scripts/gen-title-cards.py 渲染（Pillow，中文字体可靠），再由
-// optimize-assets.mjs 压索引色（P-105）：Pillow 吐的是 PNG24，40 张合计 2.3MB、
-// 单张 60K+，直接发布会被 test-assets 的 800K/45K 闸门挡下。压缩接在渲染之后，
-// 让脚本的产物天生可发布，不依赖「记得手动跑一次 assets」。
-// 这里负责：从 D1 取文章 → 交给 Python → 压图 → 生成 UPDATE 语句。
+// 图片由 scripts/gen-title-cards.py 渲染（Pillow，中文字体可靠）：
+// 2026-12-20 起底图换成动漫插画、输出 WebP q62（单张约 36K，过 45K 闸门）。
+// 旧版是 PNG24 + optimize-assets 压索引色，但厚涂插画做索引色会糊成色块，
+// 所以改用 WebP。这里负责：从 D1 取文章 → 交给 Python → 生成 UPDATE 语句。
 import { execSync, execFileSync } from 'node:child_process';
 import { writeFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -70,8 +69,7 @@ const input = join(here, '.cards-input.json');
 writeFileSync(input, JSON.stringify(posts, null, 2), 'utf8');
 console.log(`渲染 ${posts.length} 张标题卡（${withStat} 张带战果数字）…`);
 execFileSync('python', [join(here, 'gen-title-cards.py'), input], { cwd: root, stdio: 'inherit' });
-console.log('压缩索引色（gen-cards 产物必须过 assets 预算闸门，见 P-105）…');
-execFileSync(process.execPath, [join(here, 'optimize-assets.mjs')], { cwd: root, stdio: 'inherit' });
+// 不再调 optimize-assets：它只压索引色 PNG，WebP 产物天生过预算闸门。
 
 // 只给「还没有手填封面」的文章挂卡：作者自己指定的封面永远优先
 const need = rows.filter((r) => !String(r.cover || '').trim());
@@ -79,20 +77,20 @@ const lines = [
   '-- 标题卡：没有手填封面的文章，用生成的分享图当封面',
   '-- 由 scripts/gen-cards.mjs 生成',
   ...need.map(
-    (r) => `UPDATE posts SET cover = '/cards/${r.slug}.png' WHERE slug = '${r.slug}' AND (cover IS NULL OR cover = '');`
+    (r) => `UPDATE posts SET cover = '/cards/${r.slug}.webp' WHERE slug = '${r.slug}' AND (cover IS NULL OR cover = '');`
   ),
 ];
 const sqlFile = join(here, 'seed-cards.sql');
 writeFileSync(sqlFile, lines.join('\n') + '\n', 'utf8');
 
-const missing = need.filter((r) => !existsSync(join(root, 'public', 'cards', `${r.slug}.png`)));
+const missing = need.filter((r) => !existsSync(join(root, 'public', 'cards', `${r.slug}.webp`)));
 if (missing.length) {
-  console.error(`⚠ 这些文章没有对应的 PNG：${missing.map((m) => m.slug).join(', ')}`);
+  console.error(`⚠ 这些文章没有对应的 WebP：${missing.map((m) => m.slug).join(', ')}`);
 }
-const kb = need.reduce((n, r) => n + (existsSync(join(root, 'public', 'cards', `${r.slug}.png`))
-  ? statSync(join(root, 'public', 'cards', `${r.slug}.png`)).size
+const kb = need.reduce((n, r) => n + (existsSync(join(root, 'public', 'cards', `${r.slug}.webp`))
+  ? statSync(join(root, 'public', 'cards', `${r.slug}.webp`)).size
   : 0), 0) / 1024;
-console.log(`\n待挂卡 ${need.length} 篇，PNG 合计 ${kb.toFixed(1)} KB`);
+console.log(`\n待挂卡 ${need.length} 篇，WebP 合计 ${kb.toFixed(1)} KB`);
 console.log(`SQL 已写入 scripts/seed-cards.sql`);
 
 if (apply) {
