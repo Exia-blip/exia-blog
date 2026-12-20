@@ -7,8 +7,9 @@
 而不是看见 660px 的正文列。卡片是唯一对外传播的门面。
 
 设计约束（2026-12-20 起改为动漫底图 + 文字叠加）：
-- 底图是 scripts/anime-bases/card-N.webp 六张日系轻小说插画（蓝紫主调），
-  左侧留白放标题，右侧是插画主体。按 slug 稳定轮换，同一篇永远同一张。
+- 底图优先取 scripts/anime-bases/scheduled/<slug>.webp：34 篇排期稿各有一张
+  独立生成的日系轻小说插画（蓝紫主调），左侧留白放标题，右侧是插画主体。
+  其余文章仍按 slug 稳定轮换 scripts/anime-bases/card-N.webp，同一篇永远同一张。
 - 底图上叠一层深墨蒙版（BG 深阶），米白字压得住；分类/竖线仍是主色浅阶 #7b8df8
   单一强调色，跟站内「一色说多事」对齐。旧版铁锈橙已彻底移除。
 - 输出 WebP 而非 PNG：厚涂插画做 PNG 索引色会糊成色块（160px/32色才压进 45K），
@@ -62,8 +63,11 @@ def site_host():
 
 
 def base_for(slug):
-    """按 slug 稳定选一张动漫底图：同一篇永远同一张，换顺序也不变脸。
+    """排期稿有独立插画时用独立底图；其余按 slug 稳定轮换预设底图。
        FNV-1a 与 public/cover.js 的哈希同族，读者端/服务端不会各算各的。"""
+    unique = os.path.join(BASES, 'scheduled', f'{slug}.webp')
+    if os.path.exists(unique):
+        return unique
     h = 2166136261
     for ch in str(slug):
         h ^= ord(ch)
