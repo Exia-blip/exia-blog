@@ -1934,43 +1934,30 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 .md .copy-btn.done { color: var(--accent); }
 
 :root[data-theme="anzhiyu"] {
-  --bg: #f7f9fe;
-  --bg-soft: #eef2fd;
+  --bg: #f5f7fd;
+  --bg-soft: #eef1fb;
   --card: #ffffff;
-  --fg: #292a2d;
-  --fg-soft: #4c4d57;
-  --muted: #676d7f;
-  --line: #e3e8f4;
-  --accent: #425aef;
-  --accent-soft: #eaf0ff;
-  --green: #17a673;
-  --red: #e35d6a;
+  --fg: #1b2038;
+  --fg-soft: #46506d;
+  --muted: #626c86;
+  --line: #dfe4f2;
+  --accent: #4f5bd5;
+  --accent-soft: #eaedfd;
   --radius: 16px;
-  --shadow: 0 2px 6px rgba(60, 80, 160, .06), 0 14px 34px -20px rgba(66, 90, 239, .32);
-  --tok-k: #8b5cf6;
-  --tok-s: #0f9d70;
-  --tok-n: #d97706;
-  --tok-f: #2f6fe0;
-  --hero-space: -0.03em;
-  --sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC",
-    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --serif: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC",
-    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 :root[data-theme="anzhiyu"][data-mode="dark"] {
-  --bg: #18171d;
-  --bg-soft: #201f27;
-  --card: #262530;
-  --fg: #eaeaf0;
-  --fg-soft: #c2c2cc;
-  --muted: #8d8d99;
-  --line: #34333f;
-  --accent: #7b8df8;
-  --accent-soft: #242539;
-  --green: #4ecb9b;
-  --red: #f07b86;
-  --shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 16px 38px -22px rgba(0, 0, 0, .8);
+  --bg: #101220;
+  --bg-soft: #171a2b;
+  --card: #191c2f;
+  --fg: #eef0ff;
+  --fg-soft: #c3c9e6;
+  --muted: #9199bb;
+  --line: #2c3150;
+  --accent: #8b9cff;
+  --accent-soft: #242a49;
+  color-scheme: dark;
+}
   --tok-k: #bda6f8;
   --tok-s: #5fd6a8;
   --tok-n: #f0b976;

@@ -646,9 +646,16 @@ console.log(`\n${ORIGIN}\n`);
   } catch {}
   ok('列表接口可取（og 断言的前提）', list.length > 0, `${list.length} 篇`);
 
-  /* P-039：列表缩略图逐张取。列表就是这个接口喂的，这里 404 等于首页一列裂图。 */
-  const covers = list.slice(0, 20).map((p) => String(p.cover || ''));
-  ok('每篇都有封面地址（不为空）', covers.length > 0 && covers.every((c) => c.trim()), `${covers.length} 篇`);
+  /* P-039：列表缩略图逐张取。列表就是这个接口喂的，这里 404 等于首页一列裂图。
+     2026-12-22 夜读分工后，页面真正渲染的是 display_cover（/illustrations/），
+     cover 仍是分享卡（/cards/）或预设图；两条链路都要验，不能只验其中一条。 */
+  const coverOfPost = (p) => String(p.cover || '');
+  const displayOfPost = (p) => String(p.display_cover || coverOfPost(p));
+  ok('[P-DISPLAY] 列表接口逐篇带 display_cover',
+    list.length > 0 && list.every((p) => typeof p.display_cover === 'string' && p.display_cover.trim()),
+    `${list.filter((p) => String(p.display_cover || '').trim()).length}/${list.length} 篇`);
+  const covers = list.slice(0, 20).flatMap((p) => [coverOfPost(p), displayOfPost(p)]);
+  ok('每篇都有封面地址（不为空）', covers.length > 0 && covers.every((c) => c.trim()), `${covers.length} 条`);
   const broken = [];
   for (const c of new Set(covers)) {
     if (!c) continue;
@@ -679,6 +686,8 @@ console.log(`\n${ORIGIN}\n`);
   let seenPreset = 0;
   for (const slug of sample) {
     const { body: html } = await page(`/p/${slug}`);
+    /* 标题卡只准出现在 og / twitter / JSON-LD，正文 <img> 一旦直出就跟 HTML 标题读两遍。 */
+    ok(`[P-DISPLAY] ${slug} 页面 <img> 不直出 /cards/`, !/<img[^>]+src=["'][^"']*\/cards\//.test(html));
     const img = metaOf(html, 'og:image');
     const tw = metaOf(html, 'og:image:type');
     const ww = metaOf(html, 'og:image:width');
@@ -737,6 +746,56 @@ console.log(`\n${ORIGIN}\n`);
   }
   ok('[P-040] 样本里至少命中一张标题卡或预设图', seenCard + seenPreset > 0, `卡 ${seenCard} / 预设 ${seenPreset}`);
   console.log(`  ·    封面类型样本：标题卡 ${seenCard}，预设图 ${seenPreset}`);
+
+  /* 夜读分工：列表/头图用无字插画 + HTML 标题，烧录标题的 /cards/ 只做 og/RSS。
+     以前 P-039 只验 shapePost 给的 cover，真正渲染的 display_cover 坏了也全绿。 */
+  const homeHtml = (await page('/')).body;
+  /* 只认真实渲染路径：首页 HTML 内嵌了 Pjax 卡片模板，src 是 ${esc(...)} 占位符，
+     不能算进展示图集合，否则「没带 ?v=」这条会假红。 */
+  const cardImgs = [...homeHtml.matchAll(/<img class="thumb"[^>]+src="(\/illustrations\/[^"]+)"/g)].map((m) => m[1]);
+  const slugOfIll = (u) => (u.match(/\/illustrations\/([^"?]+)\.webp/) || [])[1] || '';
+  ok('[P-DISPLAY] 首页每张卡走带版本号的独立无字插画',
+    cardImgs.length > 0 &&
+      cardImgs.every((u) => /^\/illustrations\/[^"?]+\.webp\?v=/.test(u)) &&
+      new Set(cardImgs.map(slugOfIll)).size === cardImgs.length,
+    `${new Set(cardImgs.map(slugOfIll)).size}/${cardImgs.length} 唯一`);
+  ok('[P-DISPLAY] 首页 <img> 不直出烧录标题卡', !/<img[^>]+src=["'][^"']*\/cards\//.test(homeHtml));
+  const badShow = [];
+  for (const u of new Set(cardImgs)) {
+    try {
+      const r = await fetch(ORIGIN + u, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok || !/^image\/webp$/i.test(ct) || !/immutable/.test(r.headers.get('cache-control') || '')) {
+        badShow.push(`${u} → ${r.status} ${ct}`);
+      }
+    } catch (e) {
+      badShow.push(`${u} → ${e.message}`);
+    }
+  }
+  ok('[P-DISPLAY] 首页展示插画全 200 + WebP + immutable',
+    badShow.length === 0, badShow.slice(0, 3).join('; ') || `${new Set(cardImgs).size} 张`);
+  if (cardImgs.length) {
+    const buf = Buffer.from(await (await fetch(ORIGIN + cardImgs[0], { signal: AbortSignal.timeout(10000) })).arrayBuffer());
+    const sz = webp(buf);
+    ok('[P-DISPLAY] 首页展示插画实际 1200×630',
+      !!sz && sz.w === 1200 && sz.h === 630, sz ? `${sz.w}×${sz.h}` : '解析不出尺寸');
+  }
+  const ccBad = [];
+  for (const [label, u] of [
+    ['/cards/', (list.find((p) => /^\/cards\/.+\.webp$/.test(p.cover || '')) || {}).cover],
+    ['/thumbs/', (list.find((p) => /^\/thumbs\/.+\.webp$/.test(p.cover || '')) || {}).cover],
+    ['/illustrations/', (list.find((p) => /^\/illustrations\/.+\.webp$/.test(p.display_cover || '')) || {}).display_cover],
+  ]) {
+    if (!u) continue;
+    try {
+      const r = await fetch(new URL(u, ORIGIN).toString(), { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+      const cc = r.headers.get('cache-control') || '';
+      if (!/max-age=86400/.test(cc) || !/stale-while-revalidate=/.test(cc)) ccBad.push(`${label} → ${cc}`);
+    } catch (e) {
+      ccBad.push(`${label} → ${e.message}`);
+    }
+  }
+  ok('[P-DISPLAY] cards/thumbs/illustrations 无 v 给一天 + swr', ccBad.length === 0, ccBad.join('; '));
 }
 
 /* ---------- 13. 分页边界与规范地址（P-042）
@@ -969,6 +1028,37 @@ console.log(`\n${ORIGIN}\n`);
     ok(`[HOST] ${legacy} 写请求用 308 保方法`, api.status === 308, `status ${api.status}`);
   }
   if (!legacyTested) console.log('  --  [HOST] 没有可达的旧域可测');
+}
+
+/* ---------- 18. 生效主题色板与夜读基座一致（P-151）
+
+   2026-12-22 踩过的坑：夜读色板只改了 :root 与 :root[data-mode="dark"]，
+   线上唯一主题 data-theme="anzhiyu" 的变量块仍带旧蓝紫值。CSS 版本、SRI、
+   :root 对比度断言全绿，浏览器实际渲染的却是旧色板。
+   判据验「关系」（主题块 == 基座），不写死色值；以后改色板只改一处。 */
+{
+  const home = (await get('/')).body;
+  const cssHref = (home.match(/href="(\/style\.css\?v=[0-9a-f]{10})"/) || [])[1];
+  if (!cssHref) {
+    ok('[P-151] 能取到首页 style.css 版本号', false, '没找到');
+  } else {
+    const css = (await get(cssHref)).body;
+    const block = (re) => (css.match(re) || [])[1] || '';
+    const base = block(/:root\s*\{([^}]+)\}/);
+    const darkBase = block(/:root\[data-mode="dark"\]\s*\{([^}]+)\}/);
+    const theme = block(/:root\[data-theme="anzhiyu"\]\s*\{([^}]+)\}/);
+    const themeDark = block(/:root\[data-theme="anzhiyu"\]\[data-mode="dark"\]\s*\{([^}]+)\}/);
+    const tok = (b, k) => (b.match(new RegExp(`--${k}:\\s*([^;]+)`)) || [])[1]?.trim() || '';
+    const slots = ['bg', 'bg-soft', 'card', 'fg', 'fg-soft', 'muted', 'line', 'accent', 'accent-soft'];
+    const diff = (b, ref) => slots.filter((k) => !tok(b, k) || tok(b, k) !== tok(ref, k));
+    ok('[P-151] 生效主题浅色块与夜读基座一致', !!theme && diff(theme, base).length === 0,
+      diff(theme, base).join(', ') || '9/9');
+    ok('[P-151] 生效主题深色块与夜读暗色基座一致', !!themeDark && diff(themeDark, darkBase).length === 0,
+      diff(themeDark, darkBase).join(', ') || '9/9');
+    ok('[P-151] 生效主题不覆写 --serif / --sans 字体',
+      !!theme && !/--(?:serif|sans)\s*:/.test(theme),
+      '主题块改字体会让标题衬线静默失效');
+  }
 }
 
 /* 体检有几十条，失败夹在中间的 ok 里很容易漏读。末尾把失败项单独列一遍。 */

@@ -13,7 +13,7 @@ export const ASSET_HASH = {
   'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },
   'music.js': { v: 'ea3b3c7ca7', i: 'sha384-Scn4sRjPqM9W1TaddRSel18qtZYnuwJPmC9SenjfHS20tKAe5tHchtLTWbx5n9Di' },
   'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
-  'style.css': { v: '21158e7cf9', i: 'sha384-GNzDWACvUU9AxyHYBp7bgZFKIIYiqpmrwhGJD7v/pL08+34fOFhDbaz8muv08dm2' },
+  'style.css': { v: 'fecb952fdb', i: 'sha384-Iq8JtSpw0wHqzfYMse0bVXNxa7FtRemvUkSIBVqv11eQpB1WqE4bVet9ATabDhDE' },
   'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };
@@ -21,11 +21,11 @@ export const ASSET_HASH = {
 /* 各主题的 --bg，给 theme-color 与 PWA manifest 用（[P-055]）。
    构建期从 CSS 读出来，所以「改了主题底色但忘了改常量」这种漏法不存在了。 */
 export const THEME_BG = {
-  'anzhiyu': '#f7f9fe',
+  'anzhiyu': '#f5f7fd',
 };
 
 /* 各主题暗色模式的 --bg，给 SSR 首屏那条 media="(prefers-color-scheme: dark)" 用。
    同样从 CSS 派生：JS 未执行时就该有正确的顶栏色，不能等运行时再补。 */
 export const THEME_BG_DARK = {
-  'anzhiyu': '#18171d',
+  'anzhiyu': '#101220',
 };
