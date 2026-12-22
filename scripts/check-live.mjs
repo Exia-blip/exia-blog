@@ -183,7 +183,7 @@ console.log(`\n${ORIGIN}\n`);
   }
 
   // 缩略图缓存必须与「带版本号」对齐：带了 v 就该 immutable
-  const thumb = (body.match(/["'](\/thumbs\/[^"']+)["']/) || [])[1];
+  const thumb = (body.match(/["'](\/(?:thumbs|illustrations)\/[^"']+)["']/) || [])[1];
   if (thumb) {
     const { h } = await get(thumb);
     const cc = h.get('cache-control') || '';

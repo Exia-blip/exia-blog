@@ -166,9 +166,10 @@ t('不带 v 的资源只给短缓存', () => {
   assert.match(cc, /max-age=300/);
 });
 
-t('thumbs / cards 无 v 时给一天 + swr', () => {
+t('thumbs / cards / illustrations 无 v 时给一天 + swr', () => {
   assert.match(assetCacheControl(new URL('https://x/thumbs/a.webp')), /max-age=86400/);
   assert.match(assetCacheControl(new URL('https://x/cards/a.webp')), /max-age=86400/);
+  assert.match(assetCacheControl(new URL('https://x/illustrations/a.webp')), /max-age=86400/);
 });
 
 t('上游自带缓存头且合理时尊重上游', () => {
