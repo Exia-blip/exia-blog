@@ -59,17 +59,11 @@ ok('代码块折叠/语言提示/点行号复制，文章页与编辑器预览�
 assert.ok(!server.includes('<!--TAGBAR-->'), 'SSR 仍在渲染已下线的标签筛选栏');
 assert.ok(!index.includes('id="tagbar"'), '首页模板仍有 #tagbar 容器');
 assert.ok(!/loadTags\s*\(/.test(index), '标签栏的下线没清干净（首页仍在调用 loadTags）');
-// [P-088] 标签栏三处下线；色相圆点（--tw）是安知鱼的主题签名，
-// 只许写在 :root[data-theme="anzhiyu"] 块里，不许泄漏成全站规则或按 tw-t 上色。
-const twHits = [...css.matchAll(/--tw\s*:/g)];
-const outside = twHits.filter((m) => {
-  const before = css.slice(0, m.index);
-  const block = before.lastIndexOf(':root[data-theme="anzhiyu"]');
-  return block < 0 || before.slice(block).includes('}');
-});
-assert.deepEqual(outside, [], `色相圆点漏出安知鱼块 ${outside.length} 处`);
+// [P-088] 标签栏三处下线；原先安知鱼块的五色 --tw 色相圆点（含橙 #c47a00 /
+// #f0b976）没有 var(--tw) 消费，是随已下线标签栏留下的死规则，夜读零橙已清除。
+assert.ok(!/--tw\s*:/.test(css), '色相圆点 --tw 回潮（含橙色，且无 var(--tw) 消费）');
 assert.ok(!/\.tag\[class\*="tw-t"\]/.test(css), '不应再有按 tw-t 上色的选择器');
-ok('标签筛选栏三处一致下线，色相圆点只在安知鱼主题块内');
+ok('标签筛选栏三处一致下线，色相圆点 --tw 死规则已清零');
 
 // ---------- iframe 懒加载兜底：前端补钩子，不碰 SSR ----------
 // 消毒白名单不放行 iframe（clean.js 剥掉），站内正文尚无真实嵌入；

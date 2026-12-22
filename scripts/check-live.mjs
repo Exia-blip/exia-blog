@@ -1076,6 +1076,23 @@ console.log(`\n${ORIGIN}\n`);
     ok('[P-151] 主题部件块不残留旧蓝紫硬编码', legacyBlocks.length === 0, `${legacyBlocks.length} 块`);
     const headH1 = (css.match(/:root\[data-theme="anzhiyu"\]\s*\.post-head h1\s*\{([^}]+)\}/) || [])[1] || '';
     ok('[P-151] .post-head h1 不被主题块压回无衬线', !/font-family\s*:\s*var\(--sans\)/.test(headH1));
+    /* 夜读「零橙 / 无常驻重阴影」：主题部件块曾留五色 --tw 圆点（含 #c47a00 /
+       #f0b976）、#b06bff 紫渐变竖条，以及 post-card / article / comments /
+       search input 的常驻重阴影。色相圆点随已下线的标签栏一起清掉。 */
+    const excess = ['#c47a00', '#f0b976', '#b06bff', '#d23f74', '#f58bb1', '#6d4ee0', '#bda6f8',
+      '#12946a', '#5fd6a8'];
+    const excessBlocks = [...css.matchAll(/:root\[data-theme="anzhiyu"\][^{}]*\{([^}]+)\}/g)]
+      .filter((m) => excess.some((c) => m[1].toLowerCase().includes(c)));
+    ok('[P-151] 主题块不残留橙/杂色圆点与紫渐变', excessBlocks.length === 0 && !/--tw\s*:/.test(css),
+      `${excessBlocks.length} 块 / --tw ${(css.match(/--tw\s*:/g) || []).length} 处`);
+    const shadowSel = ['.post-card', 'article', '.comments', '.toolbar .search input'];
+    const shadowBad = shadowSel.filter((s) => {
+      const m = css.match(new RegExp(`:root\\[data-theme="anzhiyu"\\]\\s*${s.replace('.', '\\.')}\\s*\\{([^}]+)\\}`));
+      return m && !/box-shadow\s*:\s*none\s*;/.test(m[1]);
+    });
+    ok('[P-151] 主题块无常驻重阴影（卡片/文章/评论/搜索）', shadowBad.length === 0, shadowBad.join(', ') || '4/4');
+    const h2bar = (css.match(/:root\[data-theme="anzhiyu"\]\s*\.md h2::before\s*\{([^}]+)\}/) || [])[1] || '';
+    ok('[P-151] .md h2::before 用纯主色竖条', /background\s*:\s*var\(--accent\)\s*;/.test(h2bar));
   }
 }
 

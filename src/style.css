@@ -2479,7 +2479,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   border-radius: 999px;
   border-color: color-mix(in srgb, var(--line) 90%, transparent);
   background: var(--card);
-  box-shadow: 0 4px 16px -12px rgba(30, 50, 120, .4);
+  box-shadow: none;
   height: 40px;
 }
 :root[data-theme="anzhiyu"] .btn { border-radius: 999px; }
@@ -2491,9 +2491,9 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 :root[data-theme="anzhiyu"] .btn.primary:hover { opacity: 1; filter: brightness(1.05); }
 
-/* 标签：中性胶囊 + 色相圆点。原来这里是 5 色轮换的实心胶囊，二十多个标签
-   排在一起像撒了一把彩色纸屑；色相只留作圆点后，整片标签云才读得出「一组」
-   而不是「一堆」。选中项仍由行内 style 染成强调色，圆点跟着隐去。 */
+/* 标签：中性胶囊，一主色三阶。原先五色轮换的 --tw 色相圆点（含橙 #c47a00 /
+   #f0b976）是随已下线的标签筛选栏留下的死规则，全局没有 var(--tw) 消费，
+   夜读零橙一并清掉；选中态由行内 style 染成强调色。 */
 :root[data-theme="anzhiyu"] .tag {
   border-radius: 999px;
   padding: 3px 11px;
@@ -2506,16 +2506,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
   color: var(--accent);
 }
-:root[data-theme="anzhiyu"] .tagbar .tag:nth-child(5n+2) { --tw: #12946a; }
-:root[data-theme="anzhiyu"] .tagbar .tag:nth-child(5n+3) { --tw: #c47a00; }
-:root[data-theme="anzhiyu"] .tagbar .tag:nth-child(5n+4) { --tw: #d23f74; }
-:root[data-theme="anzhiyu"] .tagbar .tag:nth-child(5n+5) { --tw: #6d4ee0; }
-:root[data-theme="anzhiyu"][data-mode="dark"] .tagbar .tag:nth-child(5n+2) { --tw: #5fd6a8; }
-:root[data-theme="anzhiyu"][data-mode="dark"] .tagbar .tag:nth-child(5n+3) { --tw: #f0b976; }
-:root[data-theme="anzhiyu"][data-mode="dark"] .tagbar .tag:nth-child(5n+4) { --tw: #f58bb1; }
-:root[data-theme="anzhiyu"][data-mode="dark"] .tagbar .tag:nth-child(5n+5) { --tw: #bda6f8; }
-/* 行内选中态会盖掉颜色，圆点这时只会跟强调色打架，去掉 */
-:root[data-theme="anzhiyu"] .tagbar .tag[style*="--accent-soft"]::before { display: none; }
 :root[data-theme="anzhiyu"] .cat-chip {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
@@ -2526,16 +2516,17 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 :root[data-theme="anzhiyu"] .post-card {
   display: block;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgba(20, 30, 80, .04), 0 10px 28px -22px rgba(20, 30, 80, .55);
+  box-shadow: none;
   overflow: hidden;
-  transition: transform .24s cubic-bezier(.4, 0, .2, 1), box-shadow .24s;
+  transition: transform .12s ease, border-color .12s ease;
 }
 :root[data-theme="anzhiyu"] .post-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 20px -10px rgba(66, 90, 239, .22), 0 26px 46px -28px rgba(66, 90, 239, .55);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  box-shadow: none;
 }
 :root[data-theme="anzhiyu"] main.home .post-card .thumb {
   width: 100%; height: 100%; flex: none; border-radius: 0;
@@ -2562,10 +2553,11 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 /* 文章页：整篇装进卡片 */
 :root[data-theme="anzhiyu"] article {
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 22px;
   padding: 6px 34px 34px;
   margin: 22px 0 34px;
-  box-shadow: 0 1px 2px rgba(20, 30, 80, .04), 0 18px 40px -30px rgba(20, 30, 80, .6);
+  box-shadow: none;
 }
 :root[data-theme="anzhiyu"] .post-head {
   padding: 34px 0 22px;
@@ -2618,7 +2610,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   .back-top { right: 14px; bottom: 18px; }
 }
 
-/* 安知鱼：标题左侧渐变竖条、评论区也是卡片 */
+/* 安知鱼：标题左侧纯主色竖条、评论区也是纸面卡片 */
 :root[data-theme="anzhiyu"] .md h2 {
   border-bottom: 0;
   padding-left: 14px;
@@ -2630,7 +2622,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   left: 0; top: .18em; bottom: .18em;
   width: 4px;
   border-radius: 4px;
-  background: linear-gradient(180deg, var(--accent), #b06bff);
+  background: var(--accent);
 }
 :root[data-theme="anzhiyu"] .md blockquote {
   border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -2640,9 +2632,10 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 :root[data-theme="anzhiyu"] .comments {
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 20px;
   padding: 22px 26px 26px;
-  box-shadow: 0 1px 2px rgba(20, 30, 80, .04), 0 16px 36px -30px rgba(20, 30, 80, .6);
+  box-shadow: none;
 }
 :root[data-theme="anzhiyu"] .cmt-form { border-radius: 14px; background: var(--bg-soft); border-color: transparent; }
 @media (max-width: 640px) {
