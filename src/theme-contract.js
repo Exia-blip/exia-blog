@@ -125,8 +125,10 @@ export const TOK_EXCEPTION = Object.freeze({
        同日到 161：卡片日期挪到标题下（`.card-kicker .card-date`）与分类条
        「更多 →」（`.catbar-more`）各一处，都是次要文字色。
        同日到 163：侧栏月历的篇数（`.sm i`）与统计项的标签（`.side-nums li`），
-       都是右栏里的小字，没有拿 --muted 当底色。 */
-    sites: 163,
+       都是右栏里的小字，没有拿 --muted 当底色。
+       12-22 到 165：「夜读」风格新增 `.hero-cat b`（分类卡篇数）与 `.side-cta span`
+       （订阅卡说明）两处次要文字色，仍是文字，没有拿它当底色或边框。 */
+    sites: 165,
   },
 });
 

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coverOf, ogCoverOf, isAutoCover, isCardCover, AUTO_COVER_COUNT } from '../src/cover.js';
+import { coverOf, displayCover, displayCoverOf, ogCoverOf, isAutoCover, isCardCover, AUTO_COVER_COUNT } from '../src/cover.js';
 import { report } from './pitfall-check.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -107,6 +107,16 @@ t('P-041', '标题卡标 1200×630 WebP', () => {
   assert.equal(o.path, '/cards/x.webp');
   assert.equal(o.type, 'image/webp');
   assert.deepEqual([o.w, o.h], [1200, 630]);
+});
+
+t('P-041', '页面内展示用无字插画，og/RSS 仍用标题卡', () => {
+  assert.equal(displayCover('/cards/x.webp'), '/illustrations/x.webp');
+  assert.equal(displayCover('/img/u/a.webp'), '/img/u/a.webp');
+  assert.equal(displayCoverOf(carded), '/illustrations/x.webp');
+  assert.equal(ogCoverOf(carded).path, '/cards/x.webp');
+  for (const f of readdirSync(CARDS).filter((x) => x.endsWith('.webp'))) {
+    assert.ok(existsSync(join(ROOT, 'public', 'illustrations', f)), `${f} 缺无字插画`);
+  }
 });
 
 t('P-040', '作者自传封面不标尺寸（不知道就别猜）', () => {

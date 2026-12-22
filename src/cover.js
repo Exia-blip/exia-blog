@@ -10,9 +10,9 @@
 // 分配规则放在 public/cover.js，浏览器端渲染卡片时用的是同一份。
 
 import { extractCover } from '../public/md.js';
-import { autoCover, autoThumb } from '../public/cover.js';
+import { autoCover, autoThumb, displayCover } from '../public/cover.js';
 
-export { autoCover, autoThumb };
+export { autoCover, autoThumb, displayCover };
 export { AUTO_COVER_COUNT } from '../public/cover.js';
 
 /**
@@ -72,6 +72,11 @@ export function thumbOf(post) {
      列表这时退回抽象预设图：识别靠标题文字，不靠一张被裁过的分享图。 */
   if (isCardCover(post)) return autoThumb(post);
   return c;
+}
+
+/** 页面内展示用封面：标题卡映射为同底图无字插画，其余原样 */
+export function displayCoverOf(post) {
+  return displayCover(coverOf(post));
 }
 
 /** 是不是自动生成的标题卡（决定 og:image 的尺寸与 MIME）

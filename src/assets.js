@@ -19,8 +19,8 @@ export function assetVersion(env) {
 /** 静态资源缓存头：带 v 的一年 immutable，其余退开，交给来源头或短缓存 */
 export function assetCacheControl(url, upstream = '') {
   if (url?.searchParams.has('v')) return 'public, max-age=31536000, immutable';
-  // 预设头图与标题卡：文件名按 slug 固定，内容跟着文章改，给一天而不是一年
-  if (url && (url.pathname.startsWith('/thumbs/') || url.pathname.startsWith('/cards/'))) {
+  // 预设头图、标题卡与无字插画：文件名按 slug 固定，内容跟着文章改，给一天而不是一年
+  if (url && (url.pathname.startsWith('/thumbs/') || url.pathname.startsWith('/cards/') || url.pathname.startsWith('/illustrations/'))) {
     return 'public, max-age=86400, stale-while-revalidate=604800';
   }
   if (!upstream || /max-age=0/.test(upstream)) return 'public, max-age=300, stale-while-revalidate=3600';
@@ -31,8 +31,8 @@ const HASHED_FILES = Object.keys(ASSET_HASH).length > 0;
 
 /* 会被 ?v= 覆盖的路径。
    白名单而不是通配：/img/ 走 R2 代理（内容寻址，不需要 v），
-   /thumbs/ /cards/ 是构建产物（文件名固定，需要 v 才能长期缓存）。 */
-const STAMP = /(["'])\/(style\.css|app\.js|theme\.js|md\.js|boot\.js|cover\.js|avatar\.js|copy-notice\.js|chat\.js|theme\/[^"'?]+|vendor\/[^"'?]+|thumbs\/[^"'?]+|cards\/[^"'?]+)\1/g;
+   /thumbs/ /cards/ /illustrations/ 是构建产物（文件名固定，需要 v 才能长期缓存）。 */
+const STAMP = /(["'])\/(style\.css|app\.js|theme\.js|md\.js|boot\.js|cover\.js|avatar\.js|copy-notice\.js|chat\.js|theme\/[^"'?]+|vendor\/[^"'?]+|thumbs\/[^"'?]+|cards\/[^"'?]+|illustrations\/[^"'?]+)\1/g;
 
 /**
  * 给 HTML 里的静态资源挂版本号，并补 integrity。

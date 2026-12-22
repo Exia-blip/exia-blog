@@ -32,3 +32,12 @@ export function autoThumb(post) {
   const seed = id > 0 ? id : hashStr(String((post && (post.slug || post.title)) || ''));
   return `/thumbs/auto-${(seed % AUTO_COVER_COUNT) + 1}.webp`;
 }
+
+/**
+ * 页面内展示用的无字插画：/cards/<slug>.webp 把标题烧进图里，是 og:image / RSS
+ * 的分享卡；列表和头图改取同底图的无字版，标题交给 HTML 排版，避免读两遍。
+ * 服务端与浏览器共用这一份映射，Pjax 重绘不会闪回带字卡。
+ */
+export function displayCover(url) {
+  return String(url || '').replace(/^\/cards\/(.+)\.webp$/, '/illustrations/$1.webp');
+}
