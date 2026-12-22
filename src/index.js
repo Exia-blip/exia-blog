@@ -1702,7 +1702,7 @@ function hl(text, q) {
 function postCard(p, i = 0, q = '') {
   // 卡片永远有图：shapePost 已经兜过一层，这里再兜一次是防「传进来的是原始行」。
   // 大封面走无字插画 + HTML 标题；带标题的 cards 只留给 og:image / RSS。
-  const cover = thumbTag(displayCoverOf(p), i === 0);
+  const cover = thumbTag(p.display_cover || displayCoverOf(p), i === 0);
   const kicker = [
     p.category ? `<span class="card-cat">${hl(p.category_name || catName(p.category), q)}</span>` : '',
     ...(p.tags || []).slice(0, 2).map((t) => `<span class="card-tag">#${hl(t, q)}</span>`),
@@ -1909,7 +1909,7 @@ export function applyList(body, res) {
   if (feat) {
     out = out
       .replace(/(<a class="hero-feature"[^>]*href=")[^"]*/, (_m, p1) => `${p1}/p/${encodeURIComponent(feat.slug)}`)
-      .replace(/(<img class="hf-img"[^>]*src=")[^"]*/, (_m, p1) => `${p1}${esc(displayCoverOf(feat))}`)
+      .replace(/(<img class="hf-img"[^>]*src=")[^"]*/, (_m, p1) => `${p1}${esc(feat.display_cover || displayCoverOf(feat))}`)
       .replace(/(<span class="hf-title" id="hf-title">)[\s\S]*?(<\/span>)/, (_m, p1, p2) => `${p1}${esc(feat.title)}${p2}`);
   } else if (res.base !== '/') {
     /* 空栏目没有首篇可放，静态壳里那张 OG 图在 428×292 里依旧会被裁坏。

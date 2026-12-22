@@ -18,7 +18,7 @@ import { currentUser, requireUser, requireAdmin, ownerOrAdmin, reviewStatusFor }
 import { guard, record, banIp, verifyTurnstile, DID_MAX_AGE } from './antispam.js';
 import { renderBody, extractTags, extractCover, extractExcerpt, readingTime, searchSnippet } from '../public/md.js';
 import { sanitizeHtml, cleanMarkdown } from './clean.js';
-import { coverOf, thumbOf, bodyCoverFor } from './cover.js';
+import { coverOf, thumbOf, displayCoverOf, bodyCoverFor } from './cover.js';
 import { bustPaths, pageCacheControl } from './cache.js';
 import { presignPut, makeKey, IMAGE_TYPES } from './s3.js';
 import { imageSize, withSize } from './img-size.js';
@@ -219,6 +219,7 @@ function shapePost(p, full = false) {
     // 手填封面 → 正文首图 → 预设自动图，永远有值，前端不用再判空
     // 列表用缩略图：预设图走 416px WebP（1.5KB），自传封面照原样
     cover: thumbOf(p),
+    display_cover: displayCoverOf(p),
     // 有 AI 摘要就用摘要当导语，没有才截正文（归档查询只带 content_len，没有正文）
     excerpt: p.summary || extractExcerpt(p.excerpt_src || p.content || '', 140),
     summary: p.summary || '',

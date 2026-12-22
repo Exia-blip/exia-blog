@@ -74,9 +74,10 @@ export function thumbOf(post) {
   return c;
 }
 
-/** 页面内展示用封面：标题卡映射为同底图无字插画，其余原样 */
+/** 页面内展示用封面：标题卡映射为同底图无字插画，其余沿用列表缩略图口径 */
 export function displayCoverOf(post) {
-  return displayCover(coverOf(post));
+  if (isCardCover(post)) return displayCover(coverOf(post));
+  return thumbOf(post);
 }
 
 /** 是不是自动生成的标题卡（决定 og:image 的尺寸与 MIME）

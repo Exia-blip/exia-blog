@@ -251,7 +251,7 @@ async function load() {
         const t = document.getElementById('hf-title');
         if (t) t.textContent = f.title;
         const img = feat.querySelector('.hf-img');
-        if (img) img.src = displayCover(f.cover) || autoThumb(f);
+        if (img) img.src = f.display_cover || displayCover(f.cover) || autoThumb(f);
       }
     }
   } catch (e) {
@@ -316,7 +316,7 @@ function card(p) {
   ].join('');
   return `
   <a class="post-card" href="/p/${encodeURIComponent(p.slug)}">
-    <div class="card-cover"><img class="thumb" src="${esc(displayCover(p.cover) || autoThumb(p))}" alt="" loading="lazy" decoding="async" width="640" height="360"></div>
+    <div class="card-cover"><img class="thumb" src="${esc(p.display_cover || displayCover(p.cover) || autoThumb(p))}" alt="" loading="lazy" decoding="async" width="640" height="360"></div>
     <div class="card-body">
       <!-- 顺序与 SSR 一致：元信息 → 标题 → 标签+日期（对齐 demo 的骨架卡） -->
       <div class="card-meta">

@@ -113,6 +113,7 @@ t('P-041', '页面内展示用无字插画，og/RSS 仍用标题卡', () => {
   assert.equal(displayCover('/cards/x.webp'), '/illustrations/x.webp');
   assert.equal(displayCover('/img/u/a.webp'), '/img/u/a.webp');
   assert.equal(displayCoverOf(carded), '/illustrations/x.webp');
+  assert.equal(displayCoverOf(preset(3)), `/thumbs/auto-${(3 % AUTO_COVER_COUNT) + 1}.webp`);
   assert.equal(ogCoverOf(carded).path, '/cards/x.webp');
   for (const f of readdirSync(CARDS).filter((x) => x.endsWith('.webp'))) {
     assert.ok(existsSync(join(ROOT, 'public', 'illustrations', f)), `${f} 缺无字插画`);
