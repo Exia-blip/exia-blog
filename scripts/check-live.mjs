@@ -760,6 +760,14 @@ console.log(`\n${ORIGIN}\n`);
       new Set(cardImgs.map(slugOfIll)).size === cardImgs.length,
     `${new Set(cardImgs.map(slugOfIll)).size}/${cardImgs.length} 唯一`);
   ok('[P-DISPLAY] 首页 <img> 不直出烧录标题卡', !/<img[^>]+src=["'][^"']*\/cards\//.test(homeHtml));
+  /* 首页内嵌了 Pjax 卡片模板与头图赋值；只验 SSR 出图不够，
+     翻页/搜索重绘一旦退回 /cards/ 就会闪回烧录标题的双标题卡。 */
+  const pjaxCard = (homeHtml.match(/function card\(p\)\s*\{[\s\S]*?\n\}/) || [])[0] || '';
+  const pjaxThumbSrc = (pjaxCard.match(/<img class="thumb"[^>]+src="([^"]+)"/) || [])[1] || '';
+  const pjaxFeatSrc = (homeHtml.match(/\.hf-img'\)[\s\S]{0,160}?img\.src\s*=\s*([^;]+);/) || [])[1] || '';
+  const isDisplayExpr = (expr) => /display_cover|displayCover\(/.test(expr) && !/\/cards\//.test(expr);
+  ok('[P-DISPLAY] 首页 Pjax 卡片模板走 display_cover', !!pjaxThumbSrc && isDisplayExpr(pjaxThumbSrc), pjaxThumbSrc);
+  ok('[P-DISPLAY] 首页 Pjax 头图赋值走 display_cover', !!pjaxFeatSrc && isDisplayExpr(pjaxFeatSrc), pjaxFeatSrc);
   const badShow = [];
   for (const u of new Set(cardImgs)) {
     try {
@@ -1058,6 +1066,16 @@ console.log(`\n${ORIGIN}\n`);
     ok('[P-151] 生效主题不覆写 --serif / --sans 字体',
       !!theme && !/--(?:serif|sans)\s*:/.test(theme),
       '主题块改字体会让标题衬线静默失效');
+    /* 变量块修完还得防部件块：anzhiyu 的 .post-head h1 / .btn.primary 等
+       曾各自写死旧蓝紫与无衬线，权重 (0,3,1) 压过通用规则，色板断言照样绿。 */
+    const legacy = ['#f7f9fe', '#eef2fd', '#292a2d', '#4c4d57', '#676d7f', '#e3e8f4', '#425aef',
+      '#eaf0ff', '#18171d', '#201f27', '#262530', '#eaeaf0', '#c2c2cc', '#8d8d99', '#34333f',
+      '#7b8df8', '#242539', '#6f8dff'];
+    const legacyBlocks = [...css.matchAll(/:root\[data-theme="anzhiyu"\][^{}]*\{([^}]+)\}/g)]
+      .filter((m) => legacy.some((c) => m[1].toLowerCase().includes(c)));
+    ok('[P-151] 主题部件块不残留旧蓝紫硬编码', legacyBlocks.length === 0, `${legacyBlocks.length} 块`);
+    const headH1 = (css.match(/:root\[data-theme="anzhiyu"\]\s*\.post-head h1\s*\{([^}]+)\}/) || [])[1] || '';
+    ok('[P-151] .post-head h1 不被主题块压回无衬线', !/font-family\s*:\s*var\(--sans\)/.test(headH1));
   }
 }
 

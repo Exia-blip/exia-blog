@@ -2124,10 +2124,10 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 }
 :root[data-theme="anzhiyu"] .btn { border-radius: 999px; }
 :root[data-theme="anzhiyu"] .btn.primary {
-  background: linear-gradient(135deg, #425aef, #6f8dff);
+  background: var(--accent);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 8px 18px -10px rgba(66, 90, 239, .8);
+  box-shadow: none;
 }
 :root[data-theme="anzhiyu"] .btn.primary:hover { opacity: 1; filter: brightness(1.05); }
 
@@ -2201,7 +2201,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   text-align: center;
 }
 :root[data-theme="anzhiyu"] .post-head h1 {
-  font-family: var(--sans);
   font-size: 30px;
   letter-spacing: -0.025em;
 }
