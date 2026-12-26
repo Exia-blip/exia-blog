@@ -280,6 +280,7 @@ CSS 预算：产物 `public/style.css` gzip ≤ 26000 B；`src/style.css` 是源
 | [`PITFALLS.md`](PITFALLS.md) | 踩坑长文与断言编号登记（P- / TC- / AP- 系列）；缓存、ETag/304、CLS、时区、友链 SSRF、评论防滥用、图片变体与 SVG 沙箱等实现细节都在里面 |
 | [`THEME-CONTRACT.md`](THEME-CONTRACT.md) | 主题契约、变量槽位与渲染边界 |
 | [`docs/NIGHT-ATELIER-CHANGES.md`](docs/NIGHT-ATELIER-CHANGES.md) | 夜读 Night Atelier 风格变更说明 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 变更记录（版本真源为 git tag + Release） |
 | [`content/EDITORIAL.md`](content/EDITORIAL.md) | 文章登记与排期 |
 
 License: MIT — 见 [`LICENSE`](LICENSE)。
