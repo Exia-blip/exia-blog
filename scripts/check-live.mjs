@@ -153,7 +153,14 @@ console.log(`\n${ORIGIN}\n`);
   const etag = first.h.get('etag');
   if (etag) {
     const again = await get('/', { headers: { 'if-none-match': etag } });
-    ok('带 If-None-Match 回 304', again.res.status === 304, `HTTP ${again.res.status}`);
+    /* 部署后 s-maxage=300 窗口内两次 GET 可能撞到不同版本的副本，ETag 不匹配就
+       回整页 200，连带让下面两条一起红。把期望/实得 ETag 打出来，当场就能区分
+       「副本漂移的时序假红」和「etagHit / maybe304 的真回归」。 */
+    const gotEtag = again.h.get('etag') || '无';
+    const diag = again.res.status === 304
+      ? 'HTTP 304'
+      : `HTTP ${again.res.status} / 期望 ${etag} / 实得 ${gotEtag}`;
+    ok('带 If-None-Match 回 304', again.res.status === 304, diag);
     ok('304 没有 body', again.body === '');
     ok('304 不带新 nonce 的 CSP', !/nonce-/.test(again.h.get('content-security-policy') || ''));
   } else {
