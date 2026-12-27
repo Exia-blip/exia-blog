@@ -163,6 +163,15 @@ console.log(`\n${ORIGIN}\n`);
     ok('带 If-None-Match 回 304', again.res.status === 304, diag);
     ok('304 没有 body', again.body === '');
     ok('304 不带新 nonce 的 CSP', !/nonce-/.test(again.h.get('content-security-policy') || ''));
+
+    /* 漂移探测：部署后 s-maxage=300 窗口内，第 6 节的两次 GET 也可能落不同副本，
+       各自算出的 ETag 不同。304 响应常被 CF 剥掉 ETag，所以再取一次无协商 GET
+       独立比对：只认「ETag 集合是否唯一」，不依赖 304 是否带 ETag。 */
+    const seen = new Set([etag]);
+    if (again.res.status !== 304 && gotEtag !== '无') seen.add(gotEtag);
+    const probe = await get('/');
+    seen.add(probe.h.get('etag') || '无');
+    ok('第 6 节 GET 无 ETag 漂移', seen.size === 1, [...seen].join(' / '));
   } else {
     ok('首页有 ETag', false);
   }

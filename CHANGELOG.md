@@ -30,7 +30,7 @@
 ### Diagnostics（缓存时序假红）
 
 - 2026-12-27 部署后即时复检出现 ETag/304 组 3 条假红。根因：asset version `mxyx0mxj` → `my4my190` 进 HTML，首页 ETag `W/"rzz-6786d15"` → `W/"rzz-b7c42f88"`；`s-maxage=300` 窗口内 `check-live.mjs` 的两次 GET 撞到不同副本，`etagHit()` 不匹配 → 完整 200 连带「非 304 / 有 body / 新 nonce CSP」三条同时红。窗口过后复跑 166/0。
-- `scripts/check-live.mjs` 第 6 节失败时补打「期望 / 实得」ETag：期望 ≠ 实得 = 副本漂移的时序假红，期望 = 实得却回 200 = `etagHit` / `maybe304` 真回归（已用临时坏 ETag 副本改坏验红）。**不改 `EDGE_TTL=300` / `EDGE_SWR=60`**：`bustPaths()` 只清 Worker 内 `caches.default`，清不到 CF 边缘层，5 分钟窗口是既定设计；判据仍是「窗口后重跑，失败项须全部落在 ETag/304 组」。
+- `scripts/check-live.mjs` 第 6 节失败时补打「期望 / 实得」ETag：期望 ≠ 实得 = 副本漂移的时序假红，期望 = 实得却回 200 = `etagHit` / `maybe304` 真回归（已用临时坏 ETag 副本改坏验红）；并新增「第 6 节 GET 无 ETag 漂移」独立断言，用额外一次无协商 GET 兜住 304 响应被 CF 剥掉 ETag 的情况，HEAD/GET 与第 6 节 GET 两层都覆盖。`scripts/deploy.mjs` 缓存窗口提示同步补上该条。**不改 `EDGE_TTL=300` / `EDGE_SWR=60`**：`bustPaths()` 只清 Worker 内 `caches.default`，清不到 CF 边缘层，5 分钟窗口是既定设计；判据仍是「窗口后重跑，失败项须全部落在 ETag/304 组」。
 
 ### Verification
 
