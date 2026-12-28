@@ -1,4 +1,4 @@
-// 入库第 84 篇（2027-10-06 周三 09:00 北京时间，接第 83 篇 2027-09-29 之后）。
+// 入库第 84 篇（原排期 2027-10-06，2026-12-29 按需求提前发布，补上线上 404 与 sitemap）。
 // published_at 钉在 UTC 01:00:00（= 北京 09:00），重放幂等。
 // 这篇是「夜读 Night Atelier」风格设计与三层覆盖链复盘：:root 权重被主题块压过、
 // 部件块残留旧渐变/橙紫/重阴影、列表展示封面要走 display_cover，最终 167/0。
@@ -20,14 +20,14 @@ const posts = [
     summary:
       '给站点重做「夜读 Night Atelier」配色时，前后被三层覆盖拦住。第一层：:root[data-theme="anzhiyu"] 权重 (0,2,0) 压过 :root 的 (0,1,0)，只改九槽导致首轮上线只有「去实心蓝块」生效、色板与衬线标题没变；把九槽在浅深主题块逐槽对齐、删掉 --serif/--sans 覆写才落地。第二层：变量对了，部件块仍残留 .post-head h1 无衬线、.btn.primary 旧渐变+重阴影、.md h2::before 紫渐变、8 条 --tw 橙紫圆点死规则与四处常驻重阴影，逐一清零并把 [P-151] 收成 10 条断言。第三层：shapePost 把 cover 换成轮换预设图，列表无字插画必须补 display_cover 贯通 shapePost/SSR/Pjax；/cards/ 82 张烧录标题卡只留 og:image 与 RSS。最终 82 张无字插画、CSS gzip 25281/26000 B、check:live 167/0。',
     tags: ['css', 'design', 'theme', 'testing', 'cache'],
-    at: '2027-10-06 01:00:00',
+    at: '2026-12-28 01:00:00',
   },
 ];
 
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 let sql = `-- 由 scripts/seed-84.mjs 生成，勿手改
--- 第 84 篇：周三 09:00 北京时间（01:00 UTC），重放幂等
+-- 第 84 篇：2026-12-28 09:00 北京时间（01:00 UTC）提前发布，重放幂等
 -- INSERT 带 html_content / cover_body：与 src/api.js 新建路径同口径
 -- renderBody 按本文 tags 白名单出正文内联 /tag/ 链接
 

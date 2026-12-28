@@ -25,7 +25,7 @@
 
 浅色九槽定为 `--bg #f5f7fd`、`--bg-soft #eef1fb`、`--card #ffffff`、`--fg #1b2038`、`--fg-soft #46506d`、`--muted #626c86`、`--line #dfe4f2`、`--accent #4f5bd5`、`--accent-soft #eaedfd`；深色对应 `--bg #101220`、`--card #191c2f`、`--fg #eef0ff`、`--muted #9199bb`、`--line #2c3150`、`--accent #8b9cff`。灰阶全部带蓝调，不出现中性灰，也不出现橙。浅色主色 `#4f5bd5` 对白底对比度 **4.89:1**，过 WCAG AA。
 
-这个判断本身不新鲜，真正花时间的是后面三件事：让这套色值在唯一生效的主题块里落地、把散落在部件块里的旧色清干净、让列表真的显示出无字插画。我在[首页四组散色收到一套色阶](/p/home-palette-one-scale)里已经写过一次收敛，那次只动了首页的几组渐变，没碰到主题块，所以这次一开始低估了覆盖链。
+这个判断本身不新鲜，真正花时间的是后面三件事：让这套色值在唯一生效的主题块里落地、把散落在部件块里的旧色清干净、让列表真的显示出无字插画。我在首页四组散色收到一套色阶里已经写过一次收敛，那次只动了首页的几组渐变，没碰到主题块，所以这次一开始低估了覆盖链。
 
 ## 二、权重：改 `:root` 不生效，(0,2,0) 压过 (0,1,0)
 
@@ -45,7 +45,7 @@
 }
 ```
 
-九套主题下架之后，`data-theme="anzhiyu"` 这个属性并没有跟着删，它是 `<html>` 上一直存在的服务端默认值，主题boot 只认 `__THEME_DEFAULT__.theme` 和显式 `?theme=`（见[主题不再读 localStorage](/p/theme-no-localstorage-theme)）。于是变量块有两份定义，权重更高的那份覆盖了我刚写的九槽。更隐蔽的是旧块里还覆写了 `--serif` 和 `--sans`，所以连标题字体也跟着回退。
+九套主题下架之后，`data-theme="anzhiyu"` 这个属性并没有跟着删，它是 `<html>` 上一直存在的服务端默认值，主题boot 只认 `__THEME_DEFAULT__.theme` 和显式 `?theme=`（见主题不再读 localStorage）。于是变量块有两份定义，权重更高的那份覆盖了我刚写的九槽。更隐蔽的是旧块里还覆写了 `--serif` 和 `--sans`，所以连标题字体也跟着回退。
 
 修法是把 `:root` 和 `:root[data-mode="dark"]` 的九槽原样抄进 `:root[data-theme="anzhiyu"]` 与 `:root[data-theme="anzhiyu"][data-mode="dark"]`，逐槽相等；删掉旧主题块对 `--serif` / `--sans` 的覆写，只留 `--radius: 16px` 这个形状差异。两处深浅块我都核了一遍，九槽值是一一对应的，没有哪一槽靠继承碰巧对上。
 
@@ -84,7 +84,7 @@ export const displayCoverOf = (post) => displayCover(coverOf(post));
 
 配套还有两处容易漏的：一是 `/illustrations/` 要进 `src/assets.js` 的缓存白名单和 `STAMP` 戳版本号，否则新图拿不到 `?v=` 的一年 immutable；二是 P-039 之前只验 `cover` 可达，真正渲染的却是 `display_cover`，后者 404 也能全绿——这条判据一并修成验实际展示图，并抽查首页 10 张插画全唯一、带 `?v=`、200、`image/webp`。
 
-封面分工定下来之后，头图不再一眼读到两遍标题，蓝紫也就彻底从「大面积填充」退成了「强调」。这和[遮罩层那个隐形调色参与者](/p/hero-mask-one-neutral-color)是同一类问题：真正决定画面颜色的，往往不是你以为的那块卡片，而是中间那一层数据或遮罩。
+封面分工定下来之后，头图不再一眼读到两遍标题，蓝紫也就彻底从「大面积填充」退成了「强调」。这和遮罩层那个隐形调色参与者是同一类问题：真正决定画面颜色的，往往不是你以为的那块卡片，而是中间那一层数据或遮罩。
 
 ## 五、断言要验关系，不要验自己写进去的字面量
 
@@ -92,13 +92,13 @@ export const displayCoverOf = (post) => displayCover(coverOf(post));
 
 第一次是九槽断言只验源码色值，结果改 `:root` 那一轮它绿着，线上却没变。改成比「生效主题块 == 夜读基座」的关系后才抓住权重覆盖。第二次是首页插画断言只验 `cover`，而页面实际渲染 `display_cover`，改成读实际 DOM 的图源和 `?v=` 才抓住字段断层。第三次是 Pjax 模板里的展示封面，模板字符串在首页 HTML 内嵌脚本里，最初几条断言把整段模板字符串当页面扫，误报了两条假红，把正则收窄到渲染函数才稳住。
 
-三条放在一起，共同点是**判据的输入必须是浏览器实际吃到的那份东西**：最终 CSS 的生效块、DOM 里的 `src`、Pjax 渲染函数，而不是源码里我刚刚改过的那一行。这也是[判据只测了诚实的那一半](/p/gate-only-covered-the-honest-half)和[把断言装进 CI](/p/ci-assertions)反复讲过的同一条。
+三条放在一起，共同点是**判据的输入必须是浏览器实际吃到的那份东西**：最终 CSS 的生效块、DOM 里的 `src`、Pjax 渲染函数，而不是源码里我刚刚改过的那一行。这也是判据只测了诚实的那一半和把断言装进 CI反复讲过的同一条。
 
 ## 六、预算、SRI 与那个 5 分钟窗口
 
 CSS 源 `src/style.css` 经构建产出 `public/style.css`，页面、SRI 与预算只认产物，gzip 上限 26000 字节。夜读落地后是 25033 B（余 967 B），加上数字页待上线样式与友链占位等后续修复，当前是 **25281 B（余 719 B）**。每次改完 CSS 必须跑 `npm run build:sri` 重建产物与哈希；本地 dev 还要清 `.wrangler/state/v3/cache` 再重启，否则旧 integrity 会把新样式整页拦掉，浏览器里表现为整站无样式——这个坑记在 P-131。
 
-还有一次和风格无关的插曲，但正好发生在上线复验里：部署后立刻跑 `check:live`，`HEAD 与 GET 的 ETag 一致 /` 红了一条，旧 `W/"rzz-92391948"` 对新 `W/"rzz-317cf569"`。`pageCacheControl()` 给 HTML 设 `s-maxage=300`，`bustPaths()` 只清 Worker 内 `caches.default`，清不到 Cloudflare 边缘那层，所以部署完 5 分钟内两次请求可能撞不同副本。等窗口过去重跑，167/0。这类窗口假红现在由第 5 节 HEAD/GET 与第 6 节三次 GET 两层漂移探测分开，失败时还会打印「期望 / 实得」ETag（见[部署后体检红了，先别重发](/p/post-deploy-check-false-red)）。
+还有一次和风格无关的插曲，但正好发生在上线复验里：部署后立刻跑 `check:live`，`HEAD 与 GET 的 ETag 一致 /` 红了一条，旧 `W/"rzz-92391948"` 对新 `W/"rzz-317cf569"`。`pageCacheControl()` 给 HTML 设 `s-maxage=300`，`bustPaths()` 只清 Worker 内 `caches.default`，清不到 Cloudflare 边缘那层，所以部署完 5 分钟内两次请求可能撞不同副本。等窗口过去重跑，167/0。这类窗口假红现在由第 5 节 HEAD/GET 与第 6 节三次 GET 两层漂移探测分开，失败时还会打印「期望 / 实得」ETag（见部署后体检红了，先别重发）。
 
 整套风格能稳定留在生产上，靠的不是一次截图满意，是这三层覆盖、20 条线上断言、719 B 预算余量，以及版本化的 `/style.css?v=657a0ab286` + `integrity`。改任何一处颜色或阴影，先跑断言再谈审美。
 

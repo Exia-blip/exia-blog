@@ -1,14 +1,14 @@
 # 内容排期（2026-11 → 2026-12）
 
-## 已入库（2026-12-29 完成，排期 2027-10-06）
+## 已入库（2026-12-29 完成，提前发布 2026-12-28）
 
-第 84 篇，接在第 83 篇（2027-09-29）之后的下一个周三（2027-10-06 09:00 北京时间，01:00 UTC），周三单更。写「夜读 Night Atelier」风格设计与三层覆盖链：`:root[data-theme="anzhiyu"]` 权重 (0,2,0) 压过 `:root` 的 (0,1,0) 导致首轮只生效「去实心蓝块」；部件块残留 `.post-head h1` 无衬线、`.btn.primary` 旧渐变、`.md h2::before` 紫渐变、8 条 `--tw` 橙紫圆点死规则与四处常驻重阴影；`shapePost` 把 `cover` 换成轮换预设图，展示封面必须补 `display_cover` 贯通三层。已入库 D1（`scripts/seed-84.mjs` → `seed-84.sql`，重放幂等，`renderBody` 按本文 tags 白名单出内联标签）。
+第 84 篇，入库时排期 2027-10-06（接第 83 篇 09-29 之后的下一个周三），2026-12-29 按需求提前发布到 2026-12-28 09:00 北京时间（01:00 UTC），补上线上 `/p/night-atelier-override-chain` 的 404 与 sitemap。写「夜读 Night Atelier」风格设计与三层覆盖链：`:root[data-theme="anzhiyu"]` 权重 (0,2,0) 压过 `:root` 的 (0,1,0) 导致首轮只生效「去实心蓝块」；部件块残留 `.post-head h1` 无衬线、`.btn.primary` 旧渐变、`.md h2::before` 紫渐变、8 条 `--tw` 橙紫圆点死规则与四处常驻重阴影；`shapePost` 把 `cover` 换成轮换预设图，展示封面必须补 `display_cover` 贯通三层。已入库 D1（`scripts/seed-84.mjs` → `seed-84.sql`，重放幂等，`renderBody` 按本文 tags 白名单出内联标签）。
 
-| slug | 标题 | 栏目 | 目标查询词 | 别处没有的东西 | 排期 |
+| slug | 标题 | 栏目 | 目标查询词 | 别处没有的东西 | 发布 |
 |---|---|---|---|---|---|
-| `night-atelier-override-chain` | 改 :root 不生效、标题仍旧无衬线：给这个站设计一套配色的三层覆盖链 | log | `css 改 :root 不生效 主题覆盖` / `博客 配色 设计 收敛` | 浅深九槽逐槽值（`#4f5bd5` 4.89:1 过 AA）与 69 个 anzhiyu 选择器块实测；三层覆盖权重对照与 `.post-head h1` / `.btn.primary` / `--tw` / `h2::before` 残留清单；82 张无字插画 + 82 张标题卡 + 12 张兜底分工与 `display_cover` 三层贯通；`[P-151]` 十条 + `[P-088]` 收紧 + 旧 CSS 改坏验红；CSS gzip 25281/26000 B（余 719 B）；浏览器计算样式与第 6 节 ETag 漂移窗口实录 | 2027-10-06 09:00 |
+| `night-atelier-override-chain` | 改 :root 不生效、标题仍旧无衬线：给这个站设计一套配色的三层覆盖链 | log | `css 改 :root 不生效 主题覆盖` / `博客 配色 设计 收敛` | 浅深九槽逐槽值（`#4f5bd5` 4.89:1 过 AA）与 69 个 anzhiyu 选择器块实测；三层覆盖权重对照与 `.post-head h1` / `.btn.primary` / `--tw` / `h2::before` 残留清单；82 张无字插画 + 82 张标题卡 + 12 张兜底分工与 `display_cover` 三层贯通；`[P-151]` 十条 + `[P-088]` 收紧 + 旧 CSS 改坏验红；CSS gzip 25281/26000 B（余 719 B）；浏览器计算样式与第 6 节 ETag 漂移窗口实录 | 2026-12-28 09:00 |
 
-内链指向 `home-palette-one-scale`（2027-03-27）、`theme-no-localstorage-theme`（04-17）、`post-deploy-check-false-red`（04-28）、`hero-mask-one-neutral-color`（05-02）、`ci-assertions`（05-12）、`gate-only-covered-the-honest-half`（02-10），排期均早于 2027-10-06，不死链。入库后线上 `/p/night-atelier-override-chain` 为 404（排期未到）。
+原内链目标 `home-palette-one-scale`（03-27）、`theme-no-localstorage-theme`（04-17）、`post-deploy-check-false-red`（04-28）、`hero-mask-one-neutral-color`（05-02）、`ci-assertions`（05-12）、`gate-only-covered-the-honest-half`（02-10）排期都晚于实际发布日 2026-12-28，提前发布时 6 个目标全 404；已把 6 条内链降级为纯文本（保留描述文字），发布后内链 0 条、无死链。目标上线后可回填真链接。
 
 ## 已入库（2026-12-18 00:30 完成，排期 2027-09-29）
 
