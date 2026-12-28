@@ -510,9 +510,12 @@ export function renderMarkdown(src = '') {
 // ---- 标签 / 封面 / 摘要 ----
 const stripCode = (s) => String(s).replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ');
 
-/** 正文 → HTML：Markdown 渲染 + 正文里的 #标签 转成可点链接（接口与 SSR 共用） */
-export function renderBody(content = '') {
-  return linkTags(renderMarkdown(content));
+/** 正文 → HTML：Markdown 渲染 + 正文里的 #标签 转成可点链接（接口与 SSR 共用）。
+   allowTags 传本文的 tags：只有真属于这篇文章的 #标签 才出 /tag/ 链接，
+   否则随手写的 #词 会链到不存在的标签页（线上实测出过 4 条 404）。
+   不传时保留旧行为，兼容编辑器预览与既有渲染单测。 */
+export function renderBody(content = '', opts = {}) {
+  return linkTags(renderMarkdown(content), opts.tags || opts.allowTags);
 }
 
 const unesc = (s) =>
@@ -559,13 +562,18 @@ export function tocOf(html = '') {
 
 /* 只在元素之间的文本里做 #标签 → 链接。
    原来直接对整个 HTML 跑正则，`![ #tag ](a.png)` 会把 <a> 插进 alt="..." 里，
-   产出畸形 DOM；顺带把代码块里的 #xxx 也链掉了。 */
+   产出畸形 DOM；顺带把代码块里的 #xxx 也链掉了。
+   allowTags 非空时按文章 tags 白名单过滤，不在名单里的 #词 原样留作纯文本。 */
 const TAG_SPLIT = /<[^>]*>/g;
-function linkTags(html) {
+function linkTags(html, allowTags) {
+  const allow = allowTags == null ? null : new Set(Array.from(allowTags, (t) => String(t)));
   const one = (text) =>
     text.replace(
       /(^|\s)#([\p{L}\p{N}_-]{1,24})/gu,
-      (m, pre, name) => `${pre}<a class="tag-inline" href="/tag/${encodeURIComponent(name)}">#${name}</a>`
+      (m, pre, name) =>
+        allow && !allow.has(name)
+          ? m
+          : `${pre}<a class="tag-inline" href="/tag/${encodeURIComponent(name)}">#${name}</a>`
     );
 
   let out = '';

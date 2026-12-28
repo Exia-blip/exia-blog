@@ -34,6 +34,8 @@ check('页面含全部数字值', allNumbers().every((r) => page.includes(r.v)),
   `${allNumbers().length} 条中 ${allNumbers().filter((r) => !page.includes(r.v)).length} 条缺失`);
 check('页面含数字导航入口', /href="\/numbers"[^>]*>\s*数字/.test(page));
 check('页面标注口径与出处', page.includes('口径 / 条件') && page.includes('num-summary'));
+const pendingLinks = [...PENDING_SLUGS].filter((slug) => page.includes(`href="/p/${slug}"`));
+check('待上线 slug 不出死链', pendingLinks.length === 0, pendingLinks.join(' / '));
 
 // 2. 逐篇抓出处，核对数字值。按 slug 去重，避免同一篇抓多次。
 const bySlug = new Map();

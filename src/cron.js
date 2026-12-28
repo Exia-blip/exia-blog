@@ -34,6 +34,9 @@ const TIMEOUT_MS = 8000;
 const PER_RUN = 40;
 const CONCURRENCY = 10;
 const MAX_REDIRECTS = 5;
+/* 头像探测配额：主探测最多 40 次，每轮再留 8 次给头像，总数不碰免费计划 50 次上限。
+   头像挂了浏览器里就是裂图，主站 200 也不能算健康；复用 status=2 与「1→非1 提醒」去重。 */
+const AVATAR_LIMIT = 8;
 
 /* UA 与自环宿主都从 env.SITE_ORIGIN 派生 —— 换域名只改 wrangler.jsonc 一处。
    旧域名留作兜底不是为了兼容，是因为它们是历史部署地址：屏蔽它们没有副作用，
@@ -169,13 +172,25 @@ async function probe(url, selfHosts, ua) {
   return { status: 2, code: 0, ms: Date.now() - t0, note: 'unreachable' };
 }
 
+/* 主站与头像两次探测合成一条健康结论：主站 200 但头像挂了也标 warn(2)，
+   复用既有「1→非1 提醒」去重，不新增表列。纯函数便于回归穷举。 */
+export function friendProbeResult(main, avatar = null) {
+  const badAvatar = main.status === 1 && !!avatar && avatar.status !== 1;
+  return {
+    status: badAvatar ? 2 : main.status,
+    code: badAvatar ? avatar.code : main.code,
+    note: badAvatar ? (avatar.note || 'avatar') : main.note,
+    avatarBad: badAvatar,
+  };
+}
+
 export async function checkFriends(env) {
   /* 每轮现算一次：既不碰模块级可变状态（多 isolate  interleaving 会串），
      也不把域名写死在函数里。换域名配了 SITE_ORIGIN 就自动生效。 */
   const selfHosts = selfHostsOf(env);
   const ua = uaOf(env);
   const { results } = await env.DB.prepare(
-    `SELECT id, url, status FROM friends
+    `SELECT id, url, avatar, status FROM friends
      ORDER BY COALESCE(NULLIF(checked_at, ''), '') ASC, id ASC
      LIMIT ?`
   )
@@ -189,8 +204,20 @@ export async function checkFriends(env) {
   // 每批 10 个并发：同样 10 个站点，串行 2026ms，并发 332ms（实测）
   for (let i = 0; i < results.length; i += CONCURRENCY) {
     const batch = results.slice(i, i + CONCURRENCY);
+    let avatarBudget = AVATAR_LIMIT;
     const rows = await Promise.all(
-      batch.map(async (f) => ({ id: f.id, url: f.url, was: f.status, ...(await probe(f.url, selfHosts, ua)) }))
+      batch.map(async (f) => {
+        const main = await probe(f.url, selfHosts, ua);
+        const av = String(f.avatar || '').trim();
+        let avatar = null;
+        /* 站内相对头像（/img/...）不探：resolveTarget 会把裸路径拼成 https://img/...
+           造成假失败；只探绝对外链，且主站已经挂了就不浪费一次头像探测。 */
+        if (main.status === 1 && /^https?:\/\//i.test(av) && avatarBudget > 0) {
+          avatarBudget--;
+          avatar = await probe(av, selfHosts, ua);
+        }
+        return { id: f.id, url: f.url, was: f.status, ...friendProbeResult(main, avatar) };
+      })
     );
 
     // batch() 是单次往返写多条，比逐条 run() 省 N-1 次 D1 调用
@@ -204,7 +231,9 @@ export async function checkFriends(env) {
     // 只在「原本在线 → 这轮挂了」时提醒；一直挂的不重复推送，免得每 20 分钟刷屏
     const down = rows.filter((r) => r.was === 1 && r.status !== 1);
     if (down.length) {
-      const lines = down.map((r) => `#${r.id} ${r.url} (HTTP ${r.code || r.note || '-'})`).join('\n');
+      const lines = down
+        .map((r) => `#${r.id} ${r.url} (${r.avatarBad ? `头像失效 HTTP ${r.code || r.note || '-'}` : `HTTP ${r.code || r.note || '-'}`})`)
+        .join('\n');
       await notifyTodo(env, `友链探测失败 ${down.length} 条：\n${lines}\n后台 /admin/friends`);
     }
     done += rows.length;

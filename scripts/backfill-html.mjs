@@ -96,7 +96,9 @@ const rows = d1Json([
   ...(LOCAL ? ['--local'] : ['--remote']),
   '--json',
   '--command',
-  "SELECT id, slug, content, html_content, cover_body FROM posts ORDER BY id",
+  `SELECT p.id, p.slug, p.content, p.html_content, p.cover_body,
+     (SELECT GROUP_CONCAT(t.name, char(31)) FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.post_id = p.id) AS tag_names
+   FROM posts p ORDER BY p.id`,
 ])[0].results;
 
 /* 同上：空正文草稿跳过，省得每次都渲染一篇 0 字文章再写一个空串回去。 */
@@ -116,7 +118,8 @@ const t0 = Date.now();
 
 for (const r of todo) {
   const md = String(r.content || '');
-  const html = sanitizeHtml(renderBody(md));
+  const tags = r.tag_names ? String(r.tag_names).split('\x1f') : [];
+  const html = sanitizeHtml(renderBody(md, { tags }));
   const cover = bodyCoverFor(md);
   totalMd += md.length;
   totalHtml += html.length;

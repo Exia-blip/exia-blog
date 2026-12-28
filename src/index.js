@@ -25,7 +25,7 @@ import { timedDb, withServerTiming } from './timing.js';
 import { CATS, catBySlug, catName, normalizeCat, foldTags } from './taxonomy.js';
 import { monthTiles, statItems } from './sidebar-view.js';
 import { normalizePagePath } from './routes.js';
-import { NUMBER_GROUPS, allNumbers, numberStats } from './numbers.js';
+import { NUMBER_GROUPS, PENDING_SLUGS, allNumbers, numberStats } from './numbers.js';
 import { catTotalText } from './count-consistency.js';
 import { pickStat } from './stat.js';
 
@@ -800,7 +800,8 @@ ${siteFooter(site)}
 
 /* ---------- 数字索引页 /numbers ----------
    把文章正文里的实测数字收成一张按栏目分组的表。数据来自 src/numbers.js，
-   每条都带出处 slug，页面上是真链接——点数字标题就回到它所在的那篇。
+   每条都带出处 slug，已上线的做成真链接——点数字标题就回到它所在的那篇；
+   PENDING_SLUGS 是存稿，只显示 slug 文本，不出 /p/ 死链。
    为什么不做成归档页的一个 tab：归档按时间排，数字按主题排，两个维度混在一页
    谁都读不了；独立 URL 还能被搜索引擎单独索引、被文章正文直接引用。 */
 function numbersBody() {
@@ -821,7 +822,9 @@ function numbersBody() {
           <td class="num-v">${esc(r.v)}</td>
           <td>${esc(r.label)}</td>
           <td class="num-note">${esc(r.note)}</td>
-          <td><a href="/p/${encodeURIComponent(r.slug)}">${esc(r.slug)}</a></td>
+          <td>${PENDING_SLUGS.has(r.slug)
+            ? `<span class="num-pending" title="待上线">${esc(r.slug)}</span>`
+            : `<a href="/p/${encodeURIComponent(r.slug)}">${esc(r.slug)}</a>`}</td>
         </tr>`
           )
           .join('')}</tbody>
@@ -1307,7 +1310,7 @@ async function servePostPage(env, request, slug) {
      缓存 miss 的那一次回源不再跑 Markdown 解析 —— 长文 miss 是最吃亏的场景：
      边缘挡得住重复访问，挡不住冷启动、淘汰和改文之后的那一下。
      空串（还没回填的历史行）退回现算，两种情况页面完全一致。 */
-  const bodyHtml = post.html_content || sanitizeHtml(renderBody(post.content));
+  const bodyHtml = post.html_content || sanitizeHtml(renderBody(post.content, { tags: post.tags }));
   const words = String(post.content || '').replace(/\s/g, '').length;
   /* 字数和阅读时长都从已经渲染好的正文算，不再解析一遍 Markdown：
      发布时 html_content 已经渲染+消毒落库，这里重解析既多花一次 CPU，
@@ -2534,6 +2537,20 @@ const rfc822 = (v) => {
   return isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
 };
 
+/* 纯函数：RSS lastBuildDate 取窗口内最新文章的 pubDate / 改动时间中较新的一个，
+   并夹到 now 以内。只看 updated_at 会在批量排期入库时停在入库日，比最新 pubDate
+   落后一个月（实测 11-21 vs 12-21），feed 变了却显得没更新；预排文章的未来
+   updated_at 又会让聚合器判异常（实测 11-12 当天 feed 写着 11-18）。 */
+export function rssBuildDate(lastPost, now = Date.now()) {
+  const stamps = lastPost
+    ? [lastPost.published_at, lastPost.updated_at, lastPost.created_at]
+        .filter(Boolean)
+        .map((v) => new Date(rfc822(v)).getTime())
+        .filter((t) => Number.isFinite(t) && t <= now)
+    : [];
+  return stamps.length ? new Date(Math.max(...stamps)).toUTCString() : new Date(now).toUTCString();
+}
+
 /* 条数上限 20：全文 feed 每条平均 17KB（22 条 = 375KB，TTFB 0.47s 全花在
    D1 把这些正文读出来再拼 XML）。20 条是「读者三个月内没打开也不会错过」
    与「一次冷拉不超过 350KB」的折中；再往下砍就要动全文这个特性了，
@@ -2557,19 +2574,12 @@ async function serveRss(env, request) {
         origin,
         post: p,
         author: site.author,
-        html: (p.html_content || sanitizeHtml(renderBody(p.content))).replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`),
+        html: (p.html_content || sanitizeHtml(renderBody(p.content, { tags: p.tags }))).replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`),
       })
     )
     .join('\n');
 
-  // lastBuildDate 取最近一次改动的时间：聚合器靠它判断要不要重抓。
-  // 注意必须夹到「现在」以内 —— 预排文章的 updated_at 可能是未来的时间戳，
-  // 上面虽然有 liveSql 把正文挡住了，但 lastBuildDate 单独取 MAX 仍然会顶到未来，
-  // 聚合器见到未来日期会认为这份 feed 异常（实测出现过 Wed, 18 Nov 2026 而当天是 11-12）。
-  const lastPost = results[0];
-  const now = Date.now();
-  const rawBuild = lastPost ? rfc822(lastPost.updated_at || lastPost.created_at) : null;
-  const lastBuild = rawBuild && new Date(rawBuild).getTime() <= now ? rawBuild : new Date(now).toUTCString();
+  const lastBuild = rssBuildDate(results[0]);
 
   return new Response(rssDoc({ origin, site, items, lastBuild }), {
     headers: {

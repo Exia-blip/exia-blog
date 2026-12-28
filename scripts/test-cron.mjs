@@ -3,7 +3,7 @@
 // 但闸门本体 isBlockedHost 是纯函数，穷举常见绕过写法即可。
 // 用法：node scripts/test-cron.mjs
 import assert from 'node:assert/strict';
-import { isBlockedHost } from '../src/cron.js';
+import { isBlockedHost, friendProbeResult } from '../src/cron.js';
 
 let pass = 0;
 const fails = [];
@@ -62,6 +62,26 @@ t('本地后缀域名拦截', () => {
 t('大小写与空白归一化后仍拦截', () => {
   assert.equal(isBlockedHost('  LOCALHOST  '), true);
   assert.equal(isBlockedHost('[FD00::1]'), true);
+});
+
+t('主站正常但头像 404 时标 warn 并带头像状态码', () => {
+  const r = friendProbeResult({ status: 1, code: 200 }, { status: 2, code: 404 });
+  assert.equal(r.status, 2);
+  assert.equal(r.code, 404);
+  assert.equal(r.avatarBad, true);
+});
+
+t('主站和头像都正常时保持健康', () => {
+  const r = friendProbeResult({ status: 1, code: 200 }, { status: 1, code: 0, note: 'self' });
+  assert.equal(r.status, 1);
+  assert.equal(r.avatarBad, false);
+});
+
+t('主站已挂时不被头像结果盖掉', () => {
+  const r = friendProbeResult({ status: 2, code: 530 }, { status: 2, code: 404 });
+  assert.equal(r.status, 2);
+  assert.equal(r.code, 530);
+  assert.equal(r.avatarBad, false);
 });
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

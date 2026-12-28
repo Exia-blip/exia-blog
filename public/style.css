@@ -2680,10 +2680,11 @@ mark {
   white-space: nowrap; font-weight: 600;
 }
 .num-note { color: var(--muted); font-size: 12px; }
-.num-table td:last-child a {
+.num-table td:last-child a, .num-table td:last-child .num-pending {
   font-family: var(--mono); font-size: 11px; color: var(--fg-soft);
   text-decoration: none; word-break: break-all;
 }
+.num-table td:last-child .num-pending { opacity: .72; }
 .num-table td:last-child a:hover { color: var(--accent); }
 .num-boundary { margin: 0; padding-left: 20px; color: var(--muted); font-size: 12.5px; line-height: 1.9; }
 

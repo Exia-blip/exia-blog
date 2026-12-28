@@ -8,7 +8,18 @@ document.addEventListener(
     const el = e.target;
     if (!(el instanceof HTMLImageElement)) return;
     if (el.classList.contains('brand-avatar')) el.remove();
-    else if (el.classList.contains('fav')) el.style.visibility = 'hidden';
+    else if (el.classList.contains('fav') && el.tagName === 'IMG') {
+      /* 友链头像挂了就退回首字母占位，和没填头像的卡片同形，别留一块空白 */
+      const nm = el.closest('.friend-card')?.querySelector('.nm');
+      const name = nm
+        ? [...nm.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
+        : '';
+      const ph = document.createElement('span');
+      ph.className = 'fav ph';
+      ph.setAttribute('aria-hidden', 'true');
+      ph.textContent = (name || '?').charAt(0).toUpperCase() || '?';
+      el.replaceWith(ph);
+    }
   },
   true // error 事件不冒泡，必须捕获阶段
 );

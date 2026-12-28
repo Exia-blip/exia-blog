@@ -3,17 +3,17 @@
  * 测试里有一条会校验这份表与磁盘文件是否同步，忘了跑会被发版闸门拦下。 */
 export const ASSET_HASH = {
   'accent-from-cover.js': { v: '14b31497de', i: 'sha384-cDWt5Q1vrqW0xbeb+l6hhVlSTqcKuuGK7QNTD4OfUBe4EHLeazbYJxgjysKTbEf7' },
-  'app.js': { v: '59c375532a', i: 'sha384-8mQZgzAJtHzAs7Jm59AWlbegdi/LVniz4t9emREmNYVaXPjLx4B1ZIhDTjsaPr80' },
+  'app.js': { v: '29c873f49e', i: 'sha384-7F697I311zU+cZeJF5m7fPWTBc9SXkdHN8bBbPNwIVijeaXbHxEcecm0cb+/sBxf' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
   'boot.js': { v: '06366c81b9', i: 'sha384-weTE+6cT2cVQOJjYPuoqy30lKXgryInLKJkgtLmZJyaDMkmbWrgNyBYmC0V4yGpu' },
   'chat-badge.js': { v: '4ea20520e6', i: 'sha384-r8Sgy06fS8mIs7cc8BP2sRnyGnJlaEY0HccyL7cEGfIOqixDsvkF5KVP2TlIXRoF' },
   'chat.js': { v: 'a7d59f4444', i: 'sha384-cpvVrfVbTGolfvWLYnN8dh1CQcF9pgrLCXNEYMkPtqZC50PQpaFChWnUOKjh/Hnw' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
   'cover.js': { v: '4f15b0410f', i: 'sha384-5W4tJz29ujYG/R4/9dd4uktKhq6pIovyuQKqfgf4ajFMg1veESCAH5kYgnKhXwvK' },
-  'md.js': { v: 'b97e50f317', i: 'sha384-0FEo5f23AqHIRcIeFiT8ev0lD0o7s+LpUIdPRMnxLqe9wjGDOXSqtL1pjSlU2GiB' },
+  'md.js': { v: '156bb09552', i: 'sha384-5x30YCcd8uDb9p+Q5rwH2TJAD02L6EkhaNgDIRoU/e/8A/iy1GZe69vi+VKdAZTX' },
   'music.js': { v: 'ea3b3c7ca7', i: 'sha384-Scn4sRjPqM9W1TaddRSel18qtZYnuwJPmC9SenjfHS20tKAe5tHchtLTWbx5n9Di' },
   'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
-  'style.css': { v: 'e8714f7735', i: 'sha384-aLZl+7FrkNPYeZCqPH/SrA7L8HqJWuuix0iaF3LCjf9FqlHgx2Gluz4igcIBz3JI' },
+  'style.css': { v: '657a0ab286', i: 'sha384-1YJrrz/MnpBwbHwZkCmDADSVXTRv5zbhdw8KGWA6PFpBDtpvzABdLwBgBdl6ktic' },
   'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };

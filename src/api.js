@@ -927,7 +927,7 @@ export async function handleApi(env, request, url, ctx) {
     await attachTags(db, [p]);
 
     // 发布时已经渲染好并消毒过，这里只读成品；空串表示这篇还没回填，退回现算
-    const rendered = p.html_content || sanitizeHtml(renderBody(p.content));
+    const rendered = p.html_content || sanitizeHtml(renderBody(p.content, { tags: p.tags }));
 
     return json({ ok: true, post: { ...shapePost(p, true), html: rendered } });
   }
@@ -961,7 +961,7 @@ export async function handleApi(env, request, url, ctx) {
 
     /* 入库前把正文渲染成成品：这条路径写一次，之后每次回源读的都是成品 HTML。
        消毒必须在这一步做完 —— 读的时候不会再 sanitize 一遍（那样就白省了 CPU）。 */
-    const html = sanitizeHtml(renderBody(content));
+    const html = sanitizeHtml(renderBody(content, { tags: normalizeTags(extractTags(content)) }));
     const coverBody = bodyCoverFor(content);
 
     /* 审核态：管理员写的是已通过；普通用户的稿子进来先待审。
@@ -1050,7 +1050,7 @@ export async function handleApi(env, request, url, ctx) {
     const stampNow = nowISO();
     const published = publishedOf(p.published_at, isPrivate, stampNow, requestedAt(body.publish_at, stampNow));
     // 正文没动就沿用上次的成品，省一次解析（编辑器每次保存都会把 content 带回来）
-    const html = content === p.content && p.html_content ? p.html_content : sanitizeHtml(renderBody(content));
+    const html = content === p.content && p.html_content ? p.html_content : sanitizeHtml(renderBody(content, { tags: normalizeTags(extractTags(content)) }));
     const coverBody = bodyCoverFor(content);
 
     /* 审核态跟着这次保存走：

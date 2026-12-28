@@ -163,6 +163,14 @@ t('行内混排的图片不包 figure，避免浏览器拆掉外层 <p>', () => 
   assert.ok(out.includes('<p>前文'), out);
 });
 
+cases.push(['正文 #标签 只链文章 tags 里存在的，其余留纯文本', () => {
+  const out = renderBody('主题 #cloudflare 与随手写的 #auth #protocol', { tags: ['cloudflare'] });
+  assert.ok(out.includes('<a class="tag-inline" href="/tag/cloudflare">#cloudflare</a>'), out);
+  assert.ok(!out.includes('href="/tag/auth"'), out);
+  assert.ok(!out.includes('href="/tag/protocol"'), out);
+  assert.ok(out.includes('随手写的 #auth #protocol'), out);
+}]);
+
 let pass = 0;
 for (const [name, fn] of cases) {
   try {

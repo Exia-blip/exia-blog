@@ -5,7 +5,7 @@
 //      浏览器打开还看得见内容，只有 reader 会静默丢整份订阅。
 // 用法：node scripts/test-rss.mjs
 import assert from 'node:assert/strict';
-import { rssDoc, rssItem } from '../src/index.js';
+import { rssDoc, rssItem, rssBuildDate } from '../src/index.js';
 
 let pass = 0;
 const t = (name, fn) => {
@@ -148,6 +148,21 @@ t('channel 的三个必需元素都在：title / link / description', () => {
   const x = doc();
   for (const tag of ['title', 'link', 'description']) assert.match(x, new RegExp(`<${tag}>`));
   assert.match(x, /<link>https:\/\/exia\.de5\.net\/<\/link>/);
+});
+
+/* ---------- lastBuildDate ---------- */
+t('批量排期入库后 lastBuildDate 跟最新 pubDate，不卡在旧的 updated_at', () => {
+  const x = rssBuildDate(
+    { published_at: '2026-12-21 01:00:00', updated_at: '2026-11-21 14:17:43', created_at: '2026-11-21 14:17:43' },
+    new Date('2026-12-29T00:00:00Z').getTime()
+  );
+  assert.equal(x, 'Mon, 21 Dec 2026 01:00:00 GMT');
+});
+
+t('未来 updated_at 被夹到 now，聚合器不会见到未来构建时间', () => {
+  const now = new Date('2026-12-29T00:00:00Z').getTime();
+  assert.equal(rssBuildDate({ published_at: '2026-12-21 01:00:00', updated_at: '2027-02-03 10:00:00' }, now),
+    'Mon, 21 Dec 2026 01:00:00 GMT');
 });
 
 console.log(`\n${pass} 条全过`);
