@@ -586,16 +586,20 @@ a.cat-chip:hover { filter: brightness(0.96); }
 /* 行内代码默认不折行是刻意的（"Ctrl/Cmd + S" 不该被拆断），
    但窄屏放不下时会把整页撑宽。两档由 app.js 的 bindInlineCode 量出来（P-119）：
    放得下 → .code-keep 整段不折；真放不下 → .code-long 才 anywhere + clone。
-   没 JS 时退回 break-word，只在整段放不下时才断。 */
+   没 JS 时窄屏退回 break-word，只在整段放不下时才断。
+   .code-long 不能只写在窄屏媒体查询里：桌面基础规则恒为 nowrap，一整段
+   「`code` 、 `code` …」没有断点，桌面 1440 也会把页面撑宽（第 84 篇实测 1822px）。
+   量测对全宽度生效（bindInlineCode 不再按 640 提前返回），任何视口下真放不下的
+   行内代码都走 anywhere + clone；放得下的保持 nowrap。 */
 @media (max-width: 640px) {
   .md code {
     white-space: normal; word-break: normal; overflow-wrap: break-word;
   }
-  .md code.code-keep { white-space: nowrap; }
-  .md code.code-long {
-    white-space: normal; overflow-wrap: anywhere;
-    -webkit-box-decoration-break: clone; box-decoration-break: clone;
-  }
+}
+.md code.code-keep { white-space: nowrap; }
+.md code.code-long {
+  white-space: normal; overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 .md .code-wrap {
   margin: 1.5em 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-soft);

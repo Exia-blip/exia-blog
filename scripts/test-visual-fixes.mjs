@@ -126,8 +126,13 @@ t('P1-8 行内代码：窄屏只在放不下时才折，且断点各自完整', 
   assert.ok(/box-decoration-break:\s*clone/.test(long), '断点没做 clone，胶囊还是会被撕成两截');
   /* anywhere 不能回到通配口径：那正是「Server-Timing 断在词中间」的来源 */
   const mobile = css.match(/@media \(max-width: 640px\) \{\s*\.md code \{[^}]*\}/);
-  assert.ok(mobile, '找不到窄屏 .md code 的基础规则');
-  assert.ok(!/\.md code \{[^}]*overflow-wrap:\s*anywhere/.test(mobile[0]), '基础规则又变成 anywhere 了');
+  assert.ok(mobile && !/\.md code \{[^}]*overflow-wrap:\s*anywhere/.test(mobile[0]), '基础规则又变成 anywhere 了');
+  /* 只有窄屏量测时，桌面上一段「`code` 、 `code`…」没有断点会把整页撑宽（第 84 篇 1440 实测 1822px）；
+     所以 keep/long 两档必须是全宽规则，bindInlineCode 也不能再按 640 提前返回。 */
+  const mobileBlock = css.match(/@media \(max-width: 640px\) \{\s*\.md code \{[^}]*\}\s*\}/);
+  assert.ok(mobileBlock, '找不到只含基础规则的窄屏块');
+  assert.ok(!/code-(?:keep|long)/.test(mobileBlock[0]), 'keep/long 又被关回窄屏媒体查询里了');
+  assert.ok(!/const NARROW|innerWidth\s*<\s*NARROW/.test(app), 'bindInlineCode 又在非窄屏提前返回，桌面不再量测');
   assert.ok(/export function bindInlineCode/.test(app), 'app.js 没有 bindInlineCode');
   assert.ok(srcHits(post, /bindInlineCode\(document(?:,\s*\w+)?\)/) === 1, 'post.html 没有调用 bindInlineCode');
 }, 'P-119');

@@ -422,8 +422,9 @@ export function bindCodeScroll(root = document, sig) {
   return marks;
 }
 
-/* 行内代码折行：窄屏默认整段不折（"Server-Timing" 断在连字符上，胶囊会裂成两截），
-   只有「确实放不下」的才放开。
+/* 行内代码折行：默认整段不折（"Server-Timing" 断在连字符上，胶囊会裂成两截），
+   只有「确实放不下」的才放开。所有宽度都量：桌面不再是安全的 —— 基础规则恒为
+   nowrap，一整段「`code` 、 `code` …」没有断点，第 84 篇在 1440 下把页面撑到 1822px。
    判据必须是测量而不是字数：等宽字体里全角、连字符、字母占的宽度都不一样，
    按字符数估会把 24 个宽字符当成 24 个窄字符。
    测的是「这一行里还剩多少地方」，不是「它自己有多宽」——
@@ -432,15 +433,9 @@ export function bindCodeScroll(root = document, sig) {
    做法：先给全部挂上 nowrap 的测量类 → 一次读布局 → 再一次性回写。
    读写分开只触发两次布局；逐元素「读一个写一个」会踩强制同步布局。 */
 export function bindInlineCode(root = document, sig) {
-  const NARROW = 641; // 与 style.css 里 640 那条断点同源
   const mark = () => {
     const items = [...root.querySelectorAll('.md code')].filter((c) => !c.closest('pre'));
     if (!items.length) return;
-    const narrow = innerWidth < NARROW;
-    if (!narrow) {
-      for (const c of items) c.classList.remove('code-keep', 'code-long');
-      return;
-    }
     for (const c of items) c.classList.add('code-keep');
     /* 所在块的「内容右缘」：clientWidth 不含边框，clientLeft 是左内边距 */
     const blockOf = (el) => {

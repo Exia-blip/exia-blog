@@ -481,11 +481,11 @@ a.cat-chip:hover { filter: brightness(0.96); }
   .md code {
     white-space: normal; word-break: normal; overflow-wrap: break-word;
   }
-  .md code.code-keep { white-space: nowrap; }
-  .md code.code-long {
-    white-space: normal; overflow-wrap: anywhere;
-    -webkit-box-decoration-break: clone; box-decoration-break: clone;
-  }
+}
+.md code.code-keep { white-space: nowrap; }
+.md code.code-long {
+  white-space: normal; overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 .md .code-wrap {
   margin: 1.5em 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-soft);
