@@ -20,6 +20,7 @@ const posts = [
     summary:
       '给站点重做「夜读 Night Atelier」配色时，前后被三层覆盖拦住。第一层：:root[data-theme="anzhiyu"] 权重 (0,2,0) 压过 :root 的 (0,1,0)，只改九槽导致首轮上线只有「去实心蓝块」生效、色板与衬线标题没变；把九槽在浅深主题块逐槽对齐、删掉 --serif/--sans 覆写才落地。第二层：变量对了，部件块仍残留 .post-head h1 无衬线、.btn.primary 旧渐变+重阴影、.md h2::before 紫渐变、8 条 --tw 橙紫圆点死规则与四处常驻重阴影，逐一清零并把 [P-151] 收成 10 条断言。第三层：shapePost 把 cover 换成轮换预设图，列表无字插画必须补 display_cover 贯通 shapePost/SSR/Pjax；/cards/ 82 张烧录标题卡只留 og:image 与 RSS。最终 82 张无字插画、CSS gzip 25281/26000 B、check:live 167/0。',
     tags: ['css', 'design', 'theme', 'testing', 'cache'],
+    cover: '/cards/night-atelier-override-chain.webp',
     at: '2026-12-28 01:00:00',
   },
 ];
@@ -37,14 +38,14 @@ for (const post of posts) {
   const md = readFileSync(new URL(post.file, dir), 'utf8');
   const html = sanitizeHtml(renderBody(md, { tags: post.tags }));
   const coverBody = bodyCoverFor(md);
-  sql += `INSERT INTO posts (slug, title, content, html_content, cover_body, category, summary, series, series_order,
+  sql += `INSERT INTO posts (slug, title, content, html_content, cover_body, cover, category, summary, series, series_order,
                    is_private, hidden, author_id, published_at, created_at, updated_at)
-VALUES (${q(post.slug)}, ${q(post.title)}, ${q(md)}, ${q(html)}, ${q(coverBody)}, ${q(post.category)}, ${q(post.summary)},
+VALUES (${q(post.slug)}, ${q(post.title)}, ${q(md)}, ${q(html)}, ${q(coverBody)}, ${q(post.cover)}, ${q(post.category)}, ${q(post.summary)},
         '', 0, 0, 0, 1, ${q(post.at)}, datetime('now'), datetime('now'))
 ON CONFLICT(slug) DO NOTHING;
 
 UPDATE posts SET title = ${q(post.title)}, content = ${q(md)}, html_content = ${q(html)}, cover_body = ${q(coverBody)},
-                 summary = ${q(post.summary)}, category = ${q(post.category)},
+                 cover = ${q(post.cover)}, summary = ${q(post.summary)}, category = ${q(post.category)},
                  published_at = ${q(post.at)}, updated_at = datetime('now')
   WHERE slug = ${q(post.slug)};
 
