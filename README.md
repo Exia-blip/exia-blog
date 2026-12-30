@@ -87,8 +87,8 @@ exia-blog/
 │   ├── cover.js          # 封面分配规则（前后端同构）
 │   ├── theme.js          # 明暗三档切换面板
 │   ├── app.js / pjax.js / boot.js / style.css
-│   ├── illustrations/    # 82 张无字插画（列表 / 头图）
-│   ├── cards/            # 82 张烧录标题卡（og / RSS）
+│   ├── illustrations/    # 86 张无字插画（列表 / 头图）
+│   ├── cards/            # 86 张烧录标题卡（og / RSS）
 │   ├── thumbs/           # 预设图与自动缩略图
 │   └── vendor/           # 自托管前端依赖
 ├── content/              # 文章 Markdown 源稿 + EDITORIAL.md 排期登记
