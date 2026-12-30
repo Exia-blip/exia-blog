@@ -179,6 +179,9 @@ export function friendProbeResult(main, avatar = null) {
   return {
     status: badAvatar ? 2 : main.status,
     code: badAvatar ? avatar.code : main.code,
+    /* ms 必须一起带上：checkFriends 要把它绑到 latency_ms，漏了就是 undefined →
+       D1_TYPE_ERROR，整轮巡检在 batch 写入时崩掉（2026-12-30 线上实测，已断 47h）。 */
+    ms: badAvatar ? avatar.ms : main.ms,
     note: badAvatar ? (avatar.note || 'avatar') : main.note,
     avatarBad: badAvatar,
   };
