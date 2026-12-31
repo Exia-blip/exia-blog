@@ -90,6 +90,7 @@ exia-blog/
 │   ├── illustrations/    # 86 张无字插画（列表 / 头图）
 │   ├── cards/            # 86 张烧录标题卡（og / RSS）
 │   ├── thumbs/           # 预设图与自动缩略图
+│   ├── banners/          # 全站风格图（首页头图 / 文章页背景 / 归档 / 友链，WebP）
 │   └── vendor/           # 自托管前端依赖
 ├── content/              # 文章 Markdown 源稿 + EDITORIAL.md 排期登记
 ├── scripts/              # 测试、部署闸门、卡片生成、数据迁移与体检脚本

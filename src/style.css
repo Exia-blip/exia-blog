@@ -2646,6 +2646,79 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   :root[data-theme="anzhiyu"] .comments { padding: 18px 16px 20px; border-radius: 18px; }
 }
 
+/* ============ 全站风格图（夜读 Night Atelier） ============
+   四张自绘配图放 public/banners/，引用统一带内容哈希 ?v=：
+   字节不变 URL 不变，换图必须改哈希（测试会核对文件存在）。
+   首页把插画铺进 .hero-brand，左侧压深色蒙版托白字；
+   文章页把低对比星空铺在 .post-main 白卡顶部、往下淡回卡面，
+   正文对比度由不透明卡面兜住（只用 title 区；打印时 ::before 本就隐藏）；
+   归档与友链的 .hero 变成横幅卡，文字仍走原有 DOM，不改结构。 */
+
+/* ---- 首页头图 ---- */
+:root[data-theme="anzhiyu"] .hero-brand {
+  background:
+    linear-gradient(100deg, rgba(9, 11, 28, .9) 0%, rgba(9, 11, 28, .66) 40%, rgba(9, 11, 28, .18) 76%, rgba(9, 11, 28, .06) 100%),
+    url("/banners/home-hero.webp?v=4e76cd92") center 42% / cover no-repeat,
+    var(--card);
+  border-color: rgba(24, 28, 60, .55);
+}
+:root[data-theme="anzhiyu"] .hero-brand .hb-kicker { color: rgba(255, 255, 255, .72); }
+:root[data-theme="anzhiyu"] .hero-brand h1 { color: #fff; }
+:root[data-theme="anzhiyu"] .hero-brand p { color: rgba(255, 255, 255, .84); }
+:root[data-theme="anzhiyu"] .hero-brand .hb-site { color: rgba(255, 255, 255, .58); }
+:root[data-theme="anzhiyu"] .hero-brand .hb-ico {
+  color: #fff;
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .26);
+  backdrop-filter: blur(4px);
+}
+
+/* ---- 文章页背景（白卡顶部星空，向下淡回卡面） ---- */
+:root[data-theme="anzhiyu"] main.wrap-post .post-main::before {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 68%, transparent) 0%, color-mix(in srgb, var(--card) 90%, transparent) 240px, var(--card) 420px),
+    url("/banners/post-bg.webp?v=a2a074ed") right top / 100% auto no-repeat,
+    var(--card);
+}
+
+/* ---- 归档横幅 ---- */
+:root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: 176px; padding: 26px 30px 24px;
+  border: 1px solid rgba(24, 28, 60, .55); border-radius: 16px; overflow: hidden;
+  background:
+    linear-gradient(92deg, rgba(8, 10, 24, .88) 0%, rgba(8, 10, 24, .56) 45%, rgba(8, 10, 24, .08) 82%),
+    url("/banners/archive-banner.webp?v=219ca456") center 42% / cover no-repeat,
+    #0d1024;
+  color: #fff;
+}
+:root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero h1 { color: #fff; margin: 0; }
+:root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero p { color: rgba(255, 255, 255, .82); }
+/* 归档副标题里的篇数是 <b>，通用规则给了 var(--fg) 深墨色，压到深色横幅上会消失 */
+:root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero #hero-sub b { color: #fff; }
+
+/* ---- 友链横幅 ---- */
+:root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: 172px; margin: 0 0 18px; padding: 24px 28px 22px;
+  border: 1px solid rgba(24, 28, 60, .55); border-radius: 16px; overflow: hidden;
+  background:
+    linear-gradient(92deg, rgba(8, 10, 24, .88) 0%, rgba(8, 10, 24, .54) 48%, rgba(8, 10, 24, .08) 82%),
+    url("/banners/friends-banner.webp?v=d42af43b") center 45% / cover no-repeat,
+    #0d1024;
+  color: #fff;
+}
+:root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero h1 { color: #fff; margin: 0; }
+:root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero p { color: rgba(255, 255, 255, .82); }
+
+@media (max-width: 640px) {
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero {
+    min-height: 136px; padding: 18px 20px 16px; border-radius: 14px;
+  }
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero { margin-bottom: 14px; }
+}
+
 @media print {
   /* 白纸黑字直接用 token 换，比逐条改选择器省一半规则。
      这里必须 !important：六套皮肤是独立文件（/theme/ink.css 等），
