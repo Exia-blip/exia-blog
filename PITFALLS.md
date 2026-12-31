@@ -1608,7 +1608,7 @@
 - **现象**：2027-01-01 后台阶段 A 给友链表单加两列网格，`display: grid` 用 `.stat-page :is(.adm-fr-add, .adm-fr-edit)` 写到 form 上——行内编辑表单（`<form class="adm-fr-edit" hidden>`）默认全展开，保存/取消按钮和四条字段直接铺在友链行下面；`node scripts/hidden-guard.mjs --check` 却报「hidden 兜底齐了」。
 - **根因**：两层。①作者样式永远赢 UA 样式（与特异度无关），UA 的 `[hidden]{display:none}` 被任何 display 声明顶掉——这正是 hidden-guard 存在的原因（`src/style.css` 1327 行注释），但 guard 的扫描器按「选择器字面含类名 + display 声明」匹配，`:is(.adm-fr-add, .adm-fr-edit)` 里的类名它认不出来，漏判报绿。②修法不是给 guard 打补丁，而是**别让 display 落在带 hidden 的元素上**：网格放到内层 wrapper（`.adm-fr-grid`），外层 form 的 hidden 交给 UA，成本还更低（省掉 `:last-child` placement 规则）。
 - **复现**：把 `display: grid` 加回 `.adm-fr-edit`（含 :is 写法）→ `/admin/friends` 编辑表单直接展开；`hidden-guard --check` 不报红。改回 wrapper 方案 → 恢复隐藏。
-- **守卫**：`scripts/hidden-guard.mjs --check` 已在流程内（谁再给这些元素声明 display 会报红）——但它对 `:is()`/`:where()` 参数里的类名视而不见，**新样式凡是可能落到带 hidden 属性的元素上，一律走内层 wrapper 或 `:not([hidden])` 限定，并在浏览器里实测一眼**，别只信 guard 的绿。
+- **断言**：`scripts/hidden-guard.mjs --check` 已在流程内（谁再给这些元素声明 display 会报红）——但它对 `:is()`/`:where()` 参数里的类名视而不见，**新样式凡是可能落到带 hidden 属性的元素上，一律走内层 wrapper 或 `:not([hidden])` 限定，并在浏览器里实测一眼**，别只信 guard 的绿。
 - **出处**：`src/style.css`（`.adm-fr-grid` 规则、`.adm-cmt-toggle` 布局修复、全局 reset 补 `margin: 0`）、`src/admin-pages.js`（友链两个表单改 `.field` + wrapper 结构）；前置 P-087（guard 的来历）。
 
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
