@@ -59,9 +59,16 @@ t('boot.js：事件委托 + 动态 import theme.js，配 404/系列页', () => {
   assert.ok(boot.includes('aria-pressed'), '无障碍状态');
 });
 
-t('theme.js：syncUI 覆盖 data-mode-pick，两处选中态一致', () => {
+t('theme.js：syncUI 覆盖 data-mode-pick，页脚三档选中态一致', () => {
   assert.ok(theme.includes("querySelectorAll('[data-mode-pick]')"), 'syncUI 应同步所有 mode 按钮');
-  assert.ok(theme.includes("m.dataset.modePick"), '面板内按钮仍可切 mode');
+  assert.ok(theme.includes('el.dataset.modePick === mode'), 'syncUI 应按当前 mode 切换 on/aria-pressed');
+});
+
+t('「切换风格」弹窗已下线，明暗只走页脚三档与右键菜单', () => {
+  assert.ok(!theme.includes('theme-pop') && !theme.includes('initSwitcher'), 'theme.js 不应再带弹窗/按钮绑定');
+  assert.ok(!css.includes('.theme-pop') && !css.includes('.theme-btn'), 'style.css 不应再留弹窗样式');
+  assert.ok(!readFileSync('public/editor.html', 'utf8').includes('data-theme-btn'), 'editor 顶栏不该再有切换风格按钮');
+  assert.ok(theme.includes('export function apply('), 'apply 必须保留给页脚与右键菜单');
 });
 
 t('样式：跟随主题变量、窄屏、reduced-motion、打印隐藏', () => {

@@ -191,15 +191,12 @@ export async function mountHeader(active = '') {
   }
 
   if (ssr) {
-    const { initSwitcher } = await import('/theme.js');
     const slot = document.getElementById('nav-user');
     if (slot) slot.innerHTML = user ? userNav(user, active) : '<a href="/login">登录</a>';
-    initSwitcher();
     initNavToggle();
     return user;
   }
 
-  const { initSwitcher } = await import('/theme.js');
   if (!host) return null;
 
   const siteDesc = (s.desc || '').trim();
@@ -235,7 +232,6 @@ export async function mountHeader(active = '') {
       <button class="nav-toggle" id="nav-toggle" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path class="nt-a" d="M4 7h16"/><path class="nt-b" d="M4 12h16"/><path class="nt-c" d="M4 17h16"/></svg></button>
     </div>
   </header>`;
-  initSwitcher();
   initNavToggle();
   return user;
 }
@@ -260,10 +256,9 @@ export function initNavToggle() {
     e.stopPropagation();
     set(!nav.classList.contains('open'));
   });
-  // 点了链接就收起来：同页锚点不会触发跳转重建，不主动收会一直挂着。
-  // 色板也收 —— 主题面板是从底部弹的，抽屉开着会叠成两层背景，看着乱
+  // 点了链接就收起来：同页锚点不会触发跳转重建，不主动收会一直挂着
   nav.addEventListener('click', (e) => {
-    if (e.target.closest('a') || e.target.closest('.theme-btn')) close();
+    if (e.target.closest('a')) close();
   });
   document.addEventListener('click', (e) => {
     if (!nav.contains(e.target) && !btn.contains(e.target)) close();

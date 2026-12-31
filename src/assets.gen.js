@@ -3,9 +3,9 @@
  * 测试里有一条会校验这份表与磁盘文件是否同步，忘了跑会被发版闸门拦下。 */
 export const ASSET_HASH = {
   'accent-from-cover.js': { v: '14b31497de', i: 'sha384-cDWt5Q1vrqW0xbeb+l6hhVlSTqcKuuGK7QNTD4OfUBe4EHLeazbYJxgjysKTbEf7' },
-  'app.js': { v: 'fa81376ea8', i: 'sha384-+k19guqaOznvDVyiQ89WMd349GlzAmm7fMc7OQXfXzJ7ES9mTMANewyPM2SvWPVG' },
+  'app.js': { v: 'f5b7c7fb0b', i: 'sha384-SVkHNUTgV262ewLVvagDe1+pykJQ2McfnJCZuBHtA7BKiObjx/NYGl/PTuFB2uAp' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
-  'boot.js': { v: '06366c81b9', i: 'sha384-weTE+6cT2cVQOJjYPuoqy30lKXgryInLKJkgtLmZJyaDMkmbWrgNyBYmC0V4yGpu' },
+  'boot.js': { v: '303f1957fa', i: 'sha384-5omLc17/BOuZZNhkrVtomYT7BOgyPLuVqFWh/QkMIKv2mTYed9J/Sf4aP+zNkiP5' },
   'chat-badge.js': { v: '4ea20520e6', i: 'sha384-r8Sgy06fS8mIs7cc8BP2sRnyGnJlaEY0HccyL7cEGfIOqixDsvkF5KVP2TlIXRoF' },
   'chat.js': { v: 'a7d59f4444', i: 'sha384-cpvVrfVbTGolfvWLYnN8dh1CQcF9pgrLCXNEYMkPtqZC50PQpaFChWnUOKjh/Hnw' },
   'copy-notice.js': { v: '9244b7ce73', i: 'sha384-l5UVmwYDiWq68IRagkZJfz+I+EGGEWJR5keZkDJ0ZFqUbea2ojbOuUSLrNdgnxT3' },
@@ -13,8 +13,8 @@ export const ASSET_HASH = {
   'md.js': { v: '156bb09552', i: 'sha384-5x30YCcd8uDb9p+Q5rwH2TJAD02L6EkhaNgDIRoU/e/8A/iy1GZe69vi+VKdAZTX' },
   'music.js': { v: 'ea3b3c7ca7', i: 'sha384-Scn4sRjPqM9W1TaddRSel18qtZYnuwJPmC9SenjfHS20tKAe5tHchtLTWbx5n9Di' },
   'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
-  'style.css': { v: '45be9e60bb', i: 'sha384-SAxAMycNV2bK4B01xTqZbKEtTtZoF6S7KT8I2gKsOmu0kSJSudhdUTsB86xXvkew' },
-  'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
+  'style.css': { v: 'b3a90e2370', i: 'sha384-QWPG2SuL6HDTM8/9qk70rXJcSUy2j2vJ02SCtrhaMxFNI14W/OoY5a3BW7fvtqxS' },
+  'theme.js': { v: '9e5cf6ec47', i: 'sha384-d+mBRsoA8VgODN+XeQL+OK4hVzLq6IGWBBgPWwUYJTFA56x32OyECKKSIOIQiKL/' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };
 

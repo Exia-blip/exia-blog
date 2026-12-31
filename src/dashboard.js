@@ -48,7 +48,7 @@ export function renderDashboard({ site = {}, user = {}, kpi = {}, recent = [], s
     if (p.review_status === 'pending')
       return '<a class="sv-pill warn dash-flag-link" href="/admin/review" title="去审核">待审</a>';
     if (p.review_status === 'rejected') return pill('bad', '驳回');
-    return esc(p.is_private ? '私密' : p.hidden ? '不列出' : '公开');
+    return pill(p.is_private || p.hidden ? 'warn' : 'ok', p.is_private ? '私密' : p.hidden ? '不列出' : '公开');
   };
   const whenOf = (p) => {
     const t = localParts(p.when || p.updated_at || p.published_at || '');
@@ -99,7 +99,7 @@ export function renderDashboard({ site = {}, user = {}, kpi = {}, recent = [], s
     ${todosHtml}
     <div class="dash-kpis">${cards
       .map(
-        (c) => `${c.key === 'pending' && c.value > 0 ? '<a class="dash-kpi dash-kpi-link" href="/admin/review">' : '<div class="dash-kpi">'}
+        (c) => `${c.key === 'pending' && c.value > 0 ? '<a class="dash-kpi dash-kpi-link" href="/admin/review">' : `<div class="dash-kpi${c.value === 0 ? ' zero' : ''}">`}
           <span class="dash-kpi-l">${esc(c.label)}</span>
           <strong class="dash-kpi-v">${n(c.value)}</strong>
           <span class="dash-kpi-s">${esc(c.sub)}</span>

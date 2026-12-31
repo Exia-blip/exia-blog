@@ -112,14 +112,6 @@
 <div class="publish-card">
   <div class="pub-head">
     <div class="pub-actions">
-      <button class="theme-btn" data-theme-btn type="button" aria-label="切换风格" aria-expanded="false" title="切换风格">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3a9 9 0 1 0 0 18 2.2 2.2 0 0 0 1.7-3.6 2.2 2.2 0 0 1 1.7-3.6H18A3 3 0 0 0 21 10.8 9 9 0 0 0 12 3Z"/>
-          <circle cx="8" cy="9.2" r="1.1" fill="currentColor" stroke="none"/>
-          <circle cx="12.4" cy="7" r="1.1" fill="currentColor" stroke="none"/>
-          <circle cx="16.4" cy="9.4" r="1.1" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
       <button class="btn sm" id="btn-new" title="新建文章">新建</button>
       <button class="btn primary" id="btn-save">发布</button>
     </div>
@@ -322,9 +314,8 @@
 <script type="module">
 import { api, esc, toast, fmtDate, me, bindCopyButtons, enhanceCodeBlocks } from '/app.js';
 import { renderMarkdown, extractTags, extractCover, cleanAltName } from '/md.js';
-import { THEMES, initSwitcher } from '/theme.js';
+import { THEMES } from '/theme.js';
 
-initSwitcher();
 bindCopyButtons(document.getElementById('preview'));
 
 const $ = (id) => document.getElementById(id);

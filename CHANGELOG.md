@@ -93,6 +93,21 @@
 - `npm test` 398 绿；`check:browser` 14 组全绿；CSS gzip 25965 / 26000 B（余 35 B）。
 - `npm run deploy` 闸门通过：部署后 `check:live` 167/0 + sitemap 13/0 全绿；1440 浅/深两态截图核对评论开关行与友链表单（编辑表单 hidden 恢复正常）。
 
+### Changed（2027-01-01 后台阶段 A 收尾：下线切换风格弹窗 + 行/空态语言）
+
+只剩一套主题后，editor 顶栏的「切换风格」弹窗是页脚明暗三档的复制品。下线它腾出 CSS 预算，把阶段 A 剩余的后台层次一次补齐。
+
+- **弹窗彻底下线**：删 `public/theme.js` 的 `panelHTML`/`open`/`close`/`place`/`initSwitcher`/`buttonHTML` 与 `syncUI` 的 `[data-theme-pick]` 同步，`public/app.js` 与 `public/editor.html` 的调用和按钮，`src/style.css` 的 `.theme-btn`/`.theme-pop`/`tp-*`/640 弹层媒体查询；保留 `THEMES`（站点设置下拉）、`pref`/`apply`/`syncUI`（页脚三档与右键菜单）。TC-44 `--muted` 消费点 163 → 156 签字。
+- **行 / 徽章 / 空态语言**：`.kv-row`/`.rv-row`/`.adm-hist-row`/`.adm-audit-table tbody tr` 统一 hover 轻抬；`.sv-pill` 加字重，「公开」改语义绿徽章、私密/不列出改琥珀；`.sv-empty` 改虚线空态卡 + 柔和大圆点 + 居中文案（全后台 12 页共用 `emptyState()`，零 JS 改动）。
+- **工作台主次分层**：首张「已发布文章」大卡（1.35fr + 主题色淡底 + 34px 数字），0 值卡数字弱化 `.dash-kpi.zero`。
+- **操作日志筛选**：多于一种动作时渲染复用 `.tag`/`.year-filter` 的筛选 chips，点击按 `data-audit-act` 切 `tr.hidden`（不声明 `display`，避开 P-155）。
+- **后台文案去黑话**：通知投递页改面向操作者的措辞，去掉 `comments.notify_status`、`WEBHOOK_URL`、`npm run verify:comment-e2e`、本机 dev 等开发细节；工具页仍保留命令速查。
+
+### Verification（2027-01-01 后台阶段 A 收尾后）
+
+- `npm test` 398 绿；`check:browser` 14 组全绿；`hidden-guard --check` 与 `check-pitfalls` 全绿；CSS gzip **25610 / 26000 B（余 390 B）**。
+- 1440 浅/深两态 + 390 手机截图逐页核对；浏览器实测日志筛选 chips 点击后仅目标动作行可见。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

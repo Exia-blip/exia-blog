@@ -235,7 +235,7 @@ ok('等宽数字全站生效、渲染优化限定后台，统计页标题归一 
 const dash = renderDashboard({
   site: { name: '<img>' },
   user: { login: '<script>' },
-  kpi: { posts: 12, queue: 2, pv: 88, uv: 31, friendsUp: 3, friendsTotal: 4 },
+  kpi: { posts: 12, pending: 0, queue: 2, pv: 88, uv: 31, friendsUp: 3, friendsTotal: 4 },
   recent: [
     { id: 1, title: '<b>标题</b>', updated_at: '2026-11-22', is_private: 0 },
     { id: 2, title: '待审稿', updated_at: '2026-11-22 01:00:00', review_status: 'pending' },
@@ -263,6 +263,8 @@ assert.ok(dash.includes('id="nav-notify"') && dash.includes('id="nav-tools"'), '
 assert.ok((dash.match(/href="\/admin\/health"/g) || []).length >= 2, '运行状态卡要给健康页明细链接');
 assert.ok(dash.includes('dash-flag-link') && dash.includes('待审'), '待审稿要能直达审核页');
 assert.ok(dash.includes('sv-pill bad') && dash.includes('驳回'), '驳回稿要有独立徽标，不能显示成公开');
+assert.ok(dash.includes('sv-pill ok') && dash.includes('>公开</span>'), '公开稿要用语义徽章，不是灰字');
+assert.ok(dash.includes('dash-kpi zero'), '0 值指标卡要弱化，别和有效数字抢视线');
 assert.ok(dash.includes('11-22 09:00'), '最近编辑时间要按北京时间显示（库里 01:00 → 09:00）');
 assert.ok(!dash.includes('会话'), '运行状态不能写没查过的会话结论');
 // 数据口径：KPI SQL 与公开闸门同口径，否则待审稿会混进「已发布」

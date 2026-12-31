@@ -130,8 +130,10 @@ export const TOK_EXCEPTION = Object.freeze({
        （订阅卡说明）两处次要文字色，仍是文字，没有拿它当底色或边框。
        2027-01-01 回到 163：死规则清理删掉 `.post-card .meta`（首页卡片
        meta 真类名是 .card-meta，该规则从未命中）与 `nav.top button`
-       组选择器（导航里只有 <a>），各带走一处 --muted 文字色。 */
-    sites: 163,
+       组选择器（导航里只有 <a>），各带走一处 --muted 文字色。
+       同日下线「切换风格」弹窗（只剩一套主题，明暗改走页脚三档/右键菜单），
+       `.theme-btn` 与 `.theme-pop`/`tp-*` 共带走 7 处 --muted 消费，降到 156。 */
+    sites: 156,
   },
 });
 

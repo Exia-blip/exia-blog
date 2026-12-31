@@ -226,10 +226,17 @@ export async function queuePage(env, request) {
 
 /** 纯渲染：单测喂假数据即可验证转义与结构。rows 是 audit_log 行。 */
 export function renderAudit({ site = {}, rows = [], nav = null }) {
+  const actions = [...new Set(rows.map((r) => r.action || '—'))];
+  const filters = actions.length > 1
+    ? `<div class="year-filter adm-audit-filters">
+        <button type="button" class="tag on" data-audit-act="">全部</button>
+        ${actions.map((a) => `<button type="button" class="tag" data-audit-act="${esc(a)}">${esc(a)}</button>`).join('')}
+      </div>`
+    : '';
   const list = rows.length
-    ? `<div class="sv-table-wrap"><table class="sv-table adm-audit-table"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th></tr></thead><tbody>${rows
+    ? `${filters}<div class="sv-table-wrap"><table class="sv-table adm-audit-table"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th></tr></thead><tbody>${rows
         .map(
-          (r) => `<tr>
+          (r) => `<tr data-audit-act="${esc(r.action || '—')}">
       <td class="sv-time">${esc(toCN(r.created_at))}</td>
       <td class="adm-audit-actor">${esc(r.actor_login || (r.actor_id ? `#${r.actor_id}` : 'system'))}</td>
       <td><span class="sv-pill adm-audit-action">${esc(r.action || '—')}</span></td>
@@ -252,7 +259,21 @@ export function renderAudit({ site = {}, rows = [], nav = null }) {
     ${list}
   </div>
 </div>
-</div>`;
+</div>
+<script>
+(() => {
+  const bar = document.querySelector('.adm-audit-filters');
+  if (!bar) return;
+  const rows = [...document.querySelectorAll('.adm-audit-table tbody tr')];
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-audit-act]');
+    if (!b) return;
+    const act = b.getAttribute('data-audit-act');
+    bar.querySelectorAll('.tag').forEach((x) => x.classList.toggle('on', x === b));
+    rows.forEach((tr) => { tr.hidden = !!act && tr.dataset.auditAct !== act; });
+  });
+})();
+</script>`;
   return renderAdminShell({
     site,
     nav,
@@ -814,11 +835,11 @@ export function renderCommentsAdmin({
         <span>${
           hookOn
             ? '每条评论都有自己的投递结果，失败的在列表里标红，悬停看 HTTP 码或平台码。'
-            : '当前没有通知地址，投递一律记为跳过；配好 WEBHOOK_URL 后新评论才会真发。'
+            : '当前没有通知地址，投递一律记为跳过；配置通知地址后新评论才会发送。'
         }</span>
       </div>
     </div>
-    <p class="sv-note">此前这条链路只有日志，成没成没人知道；现在每次投递写回 comments.notify_status。这仍是「本机观测到的平台回执」，群里是否真的跳出消息，用 <code>npm run verify:comment-e2e</code> 真发一次最稳。</p>
+    <p class="sv-note">以前只有日志，成没成没人知道；现在每次投递都会留下结果。这里显示的是平台回执，群里是否真的收到消息，可发一条测试评论确认。</p>
   </div>
 </div>`;
   const body = `<div class="wrap-s">
@@ -1055,7 +1076,7 @@ export function renderNotify({ site = {}, rows = [], stats = {}, hook = '', nav 
     </div>`;
         })
         .join('')
-    : emptyState(hookOn ? '还没有投递记录。发一条评论后这里会出现它的结果。' : '没有通知地址，投递全部记为跳过；配好 WEBHOOK_URL 后新评论才会真发。');
+    : emptyState(hookOn ? '还没有投递记录。发一条评论后这里会出现它的结果。' : '没有通知地址，投递全部记为跳过；配置通知地址后新评论才会发送。');
 
   const body = `<div class="wrap-s">
 <div class="admin-view-card">
@@ -1066,7 +1087,7 @@ export function renderNotify({ site = {}, rows = [], stats = {}, hook = '', nav 
   <div class="admin-view-body">
     ${summary}
     <div class="kv-list">${list}</div>
-    <p class="sv-note">这些是「本机观测到的平台回执」：HTTP 200 里塞 errcode 也算失败。评论落库 → 触发通知这段已在本地 dev 真发验证，线上仍待人工点一次验证码（<code>npm run verify:comment-e2e</code>）。</p>
+    <p class="sv-note">这些是平台返回的实际送达结果：即使返回 HTTP 200，平台报错误码也算失败。发送链路已在本地验证，线上可发一条测试评论确认。</p>
   </div>
 </div>
 </div>`;

@@ -46,7 +46,23 @@ assert.ok(audit.includes('&lt;script&gt;'), '操作人必须转义（外壳本�
 assert.ok(!audit.includes('<b>x</b>'));
 assert.ok(audit.includes('post.update'));
 assert.ok(!/undefined|NaN|\[object Object\]/.test(renderAudit({})));
-ok('审计页渲染：转义、动作名、空态无脏值');
+/* 多动作时给操作日志加筛选 chips；筛选靠 tr.hidden，绝不给 tr 声明 display，
+   否则 UA 隐藏规则会被顶掉（P-155）。 */
+const auditMulti = renderAudit({
+  site: {},
+  rows: [
+    { action: 'post.save', created_at: '2026-11-22 01:00:00' },
+    { action: 'comment.delete', created_at: '2026-11-22 01:01:00' },
+  ],
+});
+assert.ok(auditMulti.includes('adm-audit-filters') && auditMulti.includes('data-audit-act="post.save"'),
+  '多动作日志应有筛选 chips');
+assert.ok(auditMulti.includes('tr.hidden =') && /tr data-audit-act=/.test(auditMulti),
+  '筛选应按动作切换 tr.hidden');
+const adminCss = readFileSync('src/style.css', 'utf8');
+assert.ok(/\.stat-page \.sv-empty::before/.test(adminCss) && /dash-kpi\.zero/.test(adminCss),
+  '后台行/空态/主次卡语言丢失');
+ok('审计页渲染：转义、动作名、空态无脏值 + 筛选芯片');
 
 const hist = renderHistory({
   site: {}, post: { id: 7, title: '版本测试' },

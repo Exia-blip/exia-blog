@@ -331,7 +331,7 @@
   /* ---------------- 页脚明暗三按钮 ----------------
      独立在这里、不塞进 theme.js：404 与系列页只加载 boot.js，不 import theme.js，
      放在模块里那两页会点不动。用事件委托 + 动态 import 复用同一套 apply()，
-     过渡动画、localStorage 持久化、theme-color 都跟顶栏面板走一条路，不重复实现。 */
+     过渡动画、localStorage 持久化、theme-color 都跟右键菜单走一条路，不重复实现。 */
   function syncFootModes(mode) {
     var btns = document.querySelectorAll('.foot-mode[data-mode-pick]');
     for (var i = 0; i < btns.length; i++) {
