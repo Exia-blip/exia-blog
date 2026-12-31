@@ -53,6 +53,19 @@
 
 验证：`npm test` 全绿；`check:browser` 14 组全部通过（含 3 次服务自愈）；CSS gzip 25766 / 26000 B（余 234 B）。
 
+### Changed（2027-01-01 阶段 2：统一四处横幅语言）
+
+四张夜读配图接入后四处各写一套背景（蒙版角度 / 色阶 / 高度 / 内边距 / 对齐都不一致），文章页还是白卡里几乎看不见的淡图。本轮把「夜读横幅语言」收成同一套。详见 `PITFALLS.md` P-153。
+
+- **共用 `--bn-skin`**：并入 `:root[data-theme="anzhiyu"]` 变量块（不新增规则块，避开 TC-06 的 ≤100 条上限），一个变量装两层——底部内缘一道靛紫渐隐线（四处同一签名）+ 92° 左深右浅蒙版（`rgba(8,10,24)` .92 → .58 → .12）。
+- **四处对齐**：首页 `.hero-brand`、归档/友链 `.hero`、文章页 `.post-head` 全部吃 `var(--bn-skin)`；圆角 16px（手机 14px）、描边 `1px rgba(24,28,60,.55)`、最小高 176px（手机 136px）、内距 26/30/24（手机 18/20/16）、文字三层（h1 `#fff` / 副标题 `rgba(255,255,255,.82)` / 小标注 `.62`）。
+- **文章页抬头变横幅**：`.post-head` 从白卡里淡入改成白卡顶部同款深底横幅（`post-bg.webp` + `--bn-skin` + 白字左对齐贴底），内容按横幅重新着色（读数行 `#c6ccff`、meta / 分隔点半透明白、系列徽章 / 复制链接 / 进度开关玻璃态）；白卡 `.post-main::before` / `.post-tail::before` 圆角改 `var(--radius)` 与 16px 横幅对齐；≤1079 时 margin 收进 -10px；打印段补文章抬头清洗（`check-print` 文章两路由无报警）。
+- **归档/友链合并**：两处原重复的 display / flex / padding / border / background 合成一条 `:is(...)` 规则，图 URL 走 `--bn-img` 变量；归档副标题篇数 `#hero-sub b` 保留 ID 权重（否则被通用规则染成深墨色）。
+- **预算**：在 234 B 余量里重写整块，最终 CSS gzip 25989 / 26000 B（余 11 B）。
+- **守卫**：`scripts/test-visual-fixes.mjs` 增 `[P-153]` 七条（`--bn-skin` 两层定义、四处引用、文章抬头 16px/176px、打印清洗）；注入（蒙版 92→100deg、撤打印 `!important`）各自变红。`PITFALLS.md` 增 P-153。
+
+验证：`npm test` 全绿；`check:browser` 14 组全绿；1440/390 浅深两态截图逐页核对（含带读数行与系列徽章的文章）。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

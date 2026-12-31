@@ -345,5 +345,25 @@ t('手机端 hero 装饰收成 2×2 紧凑簇', () => {
   assert.ok(ys[1] - ys[0] >= 30, `两行 top 差 ${ys[1] - ys[0]}px，块会重叠`);
 });
 
+/* 夜读横幅语言（2027-01-01）：四处横幅共用同一套 --bn-skin（底部靛紫渐隐线
+   + 92° 左深右浅蒙版），文章页 .post-head 抬头也从「白卡里淡入一张图」改成
+   同款深底横幅。判据落在「四处都吃同一个变量」——只查各自有 background
+   会放过有人把其中一处蒙版换回 100deg / 旧色阶的漂移。 */
+t('夜读横幅语言：四处共用 --bn-skin，文章抬头也是同款横幅', () => {
+  assert.ok(/--bn-skin:\s*linear-gradient\(90deg,[^;]*bottom\s*\/\s*100% 1px no-repeat,\s*linear-gradient\(92deg/.test(css),
+    '--bn-skin 不是「底部渐隐线 + 92° 蒙版」两层');
+  assert.ok(/background:\s*var\(--bn-skin\),\s*url\("\/banners\/home-hero\.webp/.test(rule(':root[data-theme="anzhiyu"] .hero-brand')),
+    '.hero-brand 没吃 --bn-skin');
+  assert.ok(/background:\s*var\(--bn-skin\),\s*var\(--bn-img\)/.test(css),
+    '归档/友链横幅没吃 --bn-skin');
+  const head = rule(':root[data-theme="anzhiyu"] main.wrap-post .post-head');
+  assert.ok(/background:\s*var\(--bn-skin\),\s*url\("\/banners\/post-bg\.webp/.test(head),
+    '文章抬头不是同款横幅（没铺 post-bg + --bn-skin）');
+  assert.ok(/border-radius:\s*16px 16px 0 0/.test(head), '文章抬头圆角没跟白卡 16px 对齐');
+  assert.ok(/min-height:\s*176px/.test(head), '文章抬头没对齐 176px 横幅高度');
+  assert.ok(/main\.wrap-post \.post-head \{\s*display: block !important; min-height: 0 !important;/.test(css),
+    '打印段没洗文章抬头横幅');
+}, 'P-153');
+
 console.log(fails.length ? `\n✗ ${fails.length} 项视觉修复断言失败` : '');
 process.exit(fails.length ? 1 : 0);
