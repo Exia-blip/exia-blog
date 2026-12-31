@@ -487,6 +487,7 @@ a.cat-chip:hover { filter: brightness(0.96); }
   white-space: normal; overflow-wrap: anywhere;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
+.md p:has(> code) { overflow-wrap: anywhere; }
 .md .code-wrap {
   margin: 1.5em 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-soft);
 }
@@ -2383,6 +2384,22 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   }
   .hero h1 { font-size: 15pt !important; margin: 0 0 2px !important; }
   .hero p { font-size: 9pt !important; margin: 0 !important; color: #444 !important; }
+
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero {
+    display: block !important; min-height: 0 !important;
+    background: none !important; color: #000 !important;
+    border: 0 !important; border-radius: 0 !important; overflow: visible !important;
+  }
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero h1,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero h1,
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero #hero-sub b {
+    color: #000 !important;
+  }
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero p,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero p {
+    color: #444 !important;
+  }
 
   body.stat-page, body.editor-page { height: auto !important; overflow: visible !important; }
   .stat-page .admin-main .wrap-s,

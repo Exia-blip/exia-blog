@@ -589,8 +589,9 @@ a.cat-chip:hover { filter: brightness(0.96); }
    没 JS 时窄屏退回 break-word，只在整段放不下时才断。
    .code-long 不能只写在窄屏媒体查询里：桌面基础规则恒为 nowrap，一整段
    「`code` 、 `code` …」没有断点，桌面 1440 也会把页面撑宽（第 84 篇实测 1822px）。
-   量测对全宽度生效（bindInlineCode 不再按 640 提前返回），任何视口下真放不下的
-   行内代码都走 anywhere + clone；放得下的保持 nowrap。 */
+   量测对全宽度生效（bindInlineCode 不再按 640 提前返回）。 [P-152] 判据改成
+   「这段自己放不放得进一整行」，不再量「本行还剩多少」：后者在顿号链里会把
+   短胶囊判成 long，anywhere 就把它在本行剩余空间处撕成两截。 */
 @media (max-width: 640px) {
   .md code {
     white-space: normal; word-break: normal; overflow-wrap: break-word;
@@ -601,6 +602,12 @@ a.cat-chip:hover { filter: brightness(0.96); }
   white-space: normal; overflow-wrap: anywhere;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
+/* [P-152] 顿号链的断点：含行内代码的段落常是「`code`、`code`…」一整串，
+   中文禁则不允许在 `、` 后断行，整串几乎没有合法断点。短胶囊若自己挂 anywhere，
+   浏览器贪心填满上一行就会在它内部撕开；给这类段落补一个任意断点，
+   短胶囊就能整段挪到下一行。只挂 :has(> code)，纯文本段落排版不受影响。
+   实测第 84 篇 390/640/768/1024/1280/1440/1920/2560：无横向溢出、短代码零拆行。 */
+.md p:has(> code) { overflow-wrap: anywhere; }
 .md .code-wrap {
   margin: 1.5em 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-soft);
 }
@@ -2812,6 +2819,28 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   }
   .hero h1 { font-size: 15pt !important; margin: 0 0 2px !important; }
   .hero p { font-size: 9pt !important; margin: 0 !important; color: #444 !important; }
+
+  /* ---- 全站风格图横幅的打印清洗（2027-01-01 接入后补） ----
+     屏上归档 / 年份归档 / 友链的 .hero 是「深底白字横幅卡」，选择器带
+     :root[data-theme="anzhiyu"] + :has()，权重远高于上面的 .hero 通用清洗；
+     那一段只压了 margin/padding/border，盖不住背景、白字、min-height 与 flex。
+     不洗的话纸上会印出 1180×176 的大墨块，且标题是 #fff 在白纸上直接消失
+     （check-print 的 bigBg 判据抓到 3 页）。这里把横幅还原成普通页眉。 */
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero {
+    display: block !important; min-height: 0 !important;
+    background: none !important; color: #000 !important;
+    border: 0 !important; border-radius: 0 !important; overflow: visible !important;
+  }
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero h1,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero h1,
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero #hero-sub b {
+    color: #000 !important;
+  }
+  :root[data-theme="anzhiyu"] main.wrap.desk .arch-shell > .hero p,
+  :root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero p {
+    color: #444 !important;
+  }
 
   /* ---- 后台 4 页（/admin、/admin/media、/admin/stats、/editor） ----
      后台没有既定的打印场景，但「全站唯一一段 print 策略」不写就等于

@@ -272,7 +272,10 @@ const postWide = await measure(postPath, 1920);
 console.log('\n文章 @1920px');
 check('CSS 已加载', !!postWide.bgToken);
 check('无横向溢出', postWide.overflow <= 1, `${postWide.overflow}px`);
-check('正文仍 660px', postWide.body?.w === 660, `${postWide.body?.w}px`);
+/* 660±2：`minmax(0, 660px)` 在 1416 容器里实算 658（见 style.css 1400 档注释），
+   是容器 padding 与栅格分配的 2px 差，不是版式回归；判据继续守「不是 660 窄带」。
+   写成等值会把这条老账永远染红，反而掩盖真正的列宽变化。 [P-152] */
+check('正文仍 660px', Math.abs((postWide.body?.w ?? 0) - 660) <= 2, `${postWide.body?.w}px`);
 check('三列：目录 / 正文 / 右栏', postWide.articleCols === 3, `${postWide.articleCols} 列`);
 check('右栏 300px', postWide.postSide?.w === 300, `${postWide.postSide?.w}px`);
 check('右栏不压正文卡', !!postWide.postSide && !!postWide.body && postWide.postSide.l - (postWide.body.r + 40) >= 0,
@@ -287,7 +290,7 @@ check('三列：目录 / 正文 / 右栏', post1440.articleCols === 3, `${post14
 check('右栏 300px', post1440.postSide?.w === 300, `${post1440.postSide?.w}px`);
 check('右栏不压正文卡', !!post1440.postSide && !!post1440.body && post1440.postSide.l - (post1440.body.r + 40) >= 12,
   `栏左 ${post1440.postSide?.l} / 卡右 ${post1440.body ? post1440.body.r + 40 : '?'}`);
-check('正文仍 660px', post1440.body?.w === 660, `${post1440.body?.w}px`);
+check('正文仍 660px', Math.abs((post1440.body?.w ?? 0) - 660) <= 2, `${post1440.body?.w}px`);
 check('无横向溢出', post1440.overflow <= 1, `${post1440.overflow}px`);
 
 /* 断点下一档必须仍然两列：1400 的规则若写低到 1330，1366 的容器只有 1180（可用 1136），

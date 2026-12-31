@@ -31,11 +31,29 @@ const UID = Number(process.env.AUDIT_UID || 1);
 let fails = 0;
 
 
-const b = await puppeteer.launch({
+const launch = () => puppeteer.launch({
   executablePath: resolveChrome(),
   headless: 'new',
   args: ['--no-first-run', '--disable-gpu'],
 });
+let b = await launch();
+/* 每页 probe 要遍历 body * 读计算样式，17 个前台路由 + 13 个后台页全压在
+   一个 Chrome 实例上会 CDP 会话失效（Target.createTarget: Session with given
+   id not found / Connection closed）——原来不进任何闸门，所以没人碰上。
+   [P-152] 进闸门后必须能跑完：每 8 页预防性重启一次，newPage 失败再重连一次。 */
+const freshPage = async () => {
+  try { return await b.newPage(); }
+  catch (e) {
+    console.log(`(Chrome 会话失效，重启浏览器：${e.message.split('\n')[0]})`);
+    try { await b.close(); } catch {}
+    b = await launch();
+    return await b.newPage();
+  }
+};
+const restartBrowser = async () => {
+  try { await b.close(); } catch {}
+  b = await launch();
+};
 
 const probe = async (p) =>
   p.evaluate(() => {
@@ -58,11 +76,21 @@ const probe = async (p) =>
       }
       return bits.join(' > ');
     };
-    // 白色不是耗墨块：洗 token 之后 body / 卡片 / 代码块本来就是 #fff，
-    // 只有非白且不透明的背景才值得在纸上担心。
+    // 白色不是耗墨块：洗 token 之后 body / 卡片本来就是 #fff，
+    // 只有明显非白且不透明的背景才值得在纸上担心。
+    // [P-152] 浅灰也要放过：打印段刻意给 .md pre.code-block 留 #f5f5f5
+    // （token 洗白后不给它划边界会和纸面融成一片），.post-lead 是 srgb .94。
+    // 这两处各通道 ≥ 0.9，墨量差 4%~6%，不是「大墨块」；
+    // 但 #0d1024 那种深底（13/16/36）必须照旧报红。
+    const nearWhite = (c) => {
+      const rgb = c.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+      if (rgb) return [1, 2, 3].every((i) => Number(rgb[i]) >= 229);
+      const srgb = c.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+      if (srgb) return [1, 2, 3].every((i) => Number(srgb[i]) >= 0.9);
+      return false;
+    };
     const opaque = (c) =>
-      c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c) &&
-      c !== 'rgb(255, 255, 255)' && !/^color\(srgb 1 1 1\)$/.test(c);
+      c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c) && !nearWhite(c);
     const floats = [];
     const bigBg = [];
     const over = [];
@@ -123,7 +151,7 @@ const line = (name, url, r, opts = {}) => {
   );
 };
 
-const p = await b.newPage();
+const p = await freshPage();
 await p.setViewport({ width: 1280, height: 900 });
 await p.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
 const link = (sel) =>
@@ -165,8 +193,11 @@ const routes = [
   ['/auth/callback?code=x&state=bad', '登录提示页', 400, { selfStyled: true }],
 ].filter(([u]) => u);
 
+let routeNo = 0;
 for (const [u, name, expect = 0, opts = {}] of routes) {
-  const page = await b.newPage();
+  if (routeNo && routeNo % 8 === 0) await restartBrowser();
+  routeNo++;
+  const page = await freshPage();
   await page.setViewport({ width: 1280, height: 900 });
   /* 带 ?v= 的样式表换了内容之后，边缘/本地缓存里可能还留着旧 HTML（旧 integrity），
      浏览器会把新 CSS 整张拒收 —— 打印段全部失效，报出来的却是一堆「按钮没隐藏」。
@@ -194,6 +225,8 @@ if (!cred.cookie) {
   const i = ck.indexOf('=');
   const cookie = { name: ck.slice(0, i), value: ck.slice(i + 1), url: ORIGIN };
   console.log(`\n(cookie: ${cookie.name}=… len=${cookie.value.length} attrs=${attrs.join(';').trim()})`);
+  await restartBrowser();
+  let adminNo = 0;
   for (const [u, label] of [
     ['/admin', '后台概览'],
     ['/admin/review', '审核队列'],
@@ -209,7 +242,9 @@ if (!cred.cookie) {
     ['/admin/stats', '统计'],
     ['/editor', '编辑器'],
   ]) {
-    const page = await b.newPage();
+    if (adminNo && adminNo % 8 === 0) await restartBrowser();
+    adminNo++;
+    const page = await freshPage();
     await page.setViewport({ width: 1280, height: 900 });
     await page.setCookie(cookie);
     const res = await page.goto(`${ORIGIN}${u}`, { waitUntil: 'networkidle2' });

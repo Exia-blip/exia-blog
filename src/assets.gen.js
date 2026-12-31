@@ -3,7 +3,7 @@
  * 测试里有一条会校验这份表与磁盘文件是否同步，忘了跑会被发版闸门拦下。 */
 export const ASSET_HASH = {
   'accent-from-cover.js': { v: '14b31497de', i: 'sha384-cDWt5Q1vrqW0xbeb+l6hhVlSTqcKuuGK7QNTD4OfUBe4EHLeazbYJxgjysKTbEf7' },
-  'app.js': { v: '580e35a810', i: 'sha384-8f/WUI9re+nD6L24SRRi2kvpuIGkEnzmDUKL92KkYDwV5NHJnV1sZyw+U2qa8yoj' },
+  'app.js': { v: 'fa81376ea8', i: 'sha384-+k19guqaOznvDVyiQ89WMd349GlzAmm7fMc7OQXfXzJ7ES9mTMANewyPM2SvWPVG' },
   'avatar.js': { v: '13fb3a7d52', i: 'sha384-rXytu9LqUdAgLzs0wUtX3S00WHDVx4x6bQcHWKiyJ9LH1RAi4y9Eg55+Kl/yfQxE' },
   'boot.js': { v: '06366c81b9', i: 'sha384-weTE+6cT2cVQOJjYPuoqy30lKXgryInLKJkgtLmZJyaDMkmbWrgNyBYmC0V4yGpu' },
   'chat-badge.js': { v: '4ea20520e6', i: 'sha384-r8Sgy06fS8mIs7cc8BP2sRnyGnJlaEY0HccyL7cEGfIOqixDsvkF5KVP2TlIXRoF' },
@@ -13,7 +13,7 @@ export const ASSET_HASH = {
   'md.js': { v: '156bb09552', i: 'sha384-5x30YCcd8uDb9p+Q5rwH2TJAD02L6EkhaNgDIRoU/e/8A/iy1GZe69vi+VKdAZTX' },
   'music.js': { v: 'ea3b3c7ca7', i: 'sha384-Scn4sRjPqM9W1TaddRSel18qtZYnuwJPmC9SenjfHS20tKAe5tHchtLTWbx5n9Di' },
   'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
-  'style.css': { v: '65fb217171', i: 'sha384-fYLVzE6BdPOfNFxBS+kAAvCMGFVO6GtxQ1n1A02sC3mQOglZJz/0piDt6+2WX+Ep' },
+  'style.css': { v: '38ee78ec70', i: 'sha384-+r3y5sAWH9Gj893U/T7/iaNdprqw7aZdHhym5p/+VwUPa4UGPtYrv47N3tEE3wn9' },
   'theme.js': { v: '7b384fcaee', i: 'sha384-L63UBB9X5famJaSY4fokVL4AffIKSI3p2zTpSEuBPUNGe/BXYgwNXE3nEyhFp2a9' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };

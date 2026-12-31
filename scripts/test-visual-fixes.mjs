@@ -135,6 +135,12 @@ t('P1-8 行内代码：窄屏只在放不下时才折，且断点各自完整', 
   assert.ok(!/const NARROW|innerWidth\s*<\s*NARROW/.test(app), 'bindInlineCode 又在非窄屏提前返回，桌面不再量测');
   assert.ok(/export function bindInlineCode/.test(app), 'app.js 没有 bindInlineCode');
   assert.ok(srcHits(post, /bindInlineCode\(document(?:,\s*\w+)?\)/) === 1, 'post.html 没有调用 bindInlineCode');
+  /* [P-152] 顿号链里短胶囊被撕开：段落要有任意断点，判据要按自身宽度分档，
+     两端缺一就会回到「量本行剩余空间」→ 短代码 anywhere 被断成两截。 */
+  assert.ok(/\.md p:has\(> code\) \{ overflow-wrap: anywhere; \}/.test(css),
+    '含行内代码的段落没补断点，短胶囊会被 anywhere 撕开');
+  assert.ok(/self\s*<=\s*box\.clientWidth\s*\+\s*1/.test(app),
+    'bindInlineCode 不是按「自身能否放进一整行」分档');
 }, 'P-119');
 
 t('P1-9 卡片：摘要节点恒出，标题与摘要各留两行高度', () => {

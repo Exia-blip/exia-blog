@@ -61,6 +61,12 @@ const CHECKS = [
      放 SW 之前，避免预缓存把产物换掉。npm test 里的同名断言是纯 Node 层，
      不解码像素 —— 两层合起来才既能在无 Chrome 的 CI 常驻，又能验到真字节。 */
   { name: '封面配色六张一套色阶（真像素）', script: 'test-cover-palette.mjs', args: ['--pixels'] },
+  /* [P-152] 这两个原来只能人肉「先起 8787、再挨个 node scripts/check-*.mjs」，
+     没进任何闸门。横幅接进主题后打印段漏洗、行内代码判据回归，部署前后
+     167/0 照样全绿 —— 缺的不是 Chrome，是自动起服务的那一层。
+     用 BASE 覆盖 AUDIT_ORIGIN，跟着本脚本自己选的空闲端口跑。 */
+  { name: '桌面框架体检（导航/主区/页脚/文章三列/手机形态）', script: 'check-desktop.mjs', args: [], env: { AUDIT_ORIGIN: BASE } },
+  { name: '打印样式（13+ 路由 / 后台 / 空壳表单）', script: 'check-print.mjs', args: [], env: { AUDIT_ORIGIN: BASE } },
   // SW 放最后：它会注册/注销 Service Worker、写又清浏览器缓存，
   // 跑在别的检查前面等于给它们换一层网络栈。它自己收尾时也会清干净。
   { name: 'Service Worker（注册 / 预缓存 / 断网）', script: 'check-sw.mjs', args: [BASE] },
@@ -112,18 +118,44 @@ if (seeded.status !== 0) {
   process.exit(1);
 }
 
-let serverLog = '';
-let server = null;
-if (!noServer) {
-  console.log(`[2/3] 起 wrangler dev :${PORT}`);
-  server = spawn(process.execPath, [WRANGLER, 'dev', '--port', PORT, '--local'], {
+const spawnDev = () => {
+  const child = spawn(process.execPath, [WRANGLER, 'dev', '--port', PORT, '--local'], {
     cwd: ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
     detached: process.platform !== 'win32',
   });
-  server.stdout.on('data', (d) => (serverLog += d));
-  server.stderr.on('data', (d) => (serverLog += d));
+  child.stdout.on('data', (d) => (serverLog += d));
+  child.stderr.on('data', (d) => (serverLog += d));
+  return child;
+};
+
+/* [P-152] 组数从 12 增到 14 后，本地 workerd 会在跑完十几组后突然不再响应：
+   下一组的第一条 page.goto 30s 超时，之后所有组连着超时，报出来的却是
+   「桌面体检 / 打印 / SW 各红一条」，看起来像三处代码回归。
+   每组前用首页指纹探一次，死了就重启 dev 再跑 —— 编排层自愈，
+   不让服务的寿命伪装成断言失败。 */
+const alive = async () => {
+  try {
+    const r = await fetch(`${BASE}/`, { signal: AbortSignal.timeout(3000) });
+    return r.ok && (await r.text()).includes('/style.css?v=');
+  } catch { return false; }
+};
+const ensureServer = async () => {
+  if (noServer || (await alive())) return true;
+  console.log(`(本地服务无响应，重启 wrangler dev :${PORT})`);
+  stop(server);
+  await new Promise((r) => setTimeout(r, 1200));  // 等端口从 taskkill 里释放
+  serverLog = '';
+  server = spawnDev();
+  return waitReady();
+};
+
+let serverLog = '';
+let server = null;
+if (!noServer) {
+  console.log(`[2/3] 起 wrangler dev :${PORT}`);
+  server = spawnDev();
 
   if (!(await waitReady())) {
     console.error(`服务在 90 秒内没起来。wrangler 输出：\n${serverLog.slice(-2000)}`);
@@ -137,6 +169,11 @@ if (!noServer) {
 console.log(`[3/3] 跑 ${CHECKS.length} 组断言`);
 const fails = [];
 for (const c of CHECKS) {
+  if (!(await ensureServer())) {
+    console.error(`服务重启后仍没起来。wrangler 输出：\n${serverLog.slice(-2000)}`);
+    fails.push(c.name);
+    break;
+  }
   console.log(`\n— ${c.name}（${c.script}）`);
   const r = run(c.script, c.args, c.env);
   if (r.status !== 0) fails.push(c.name);

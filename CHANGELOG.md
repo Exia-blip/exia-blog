@@ -41,6 +41,18 @@
 - **友链头像失效无人发现 / 裂图空白**：`src/cron.js` 每轮留 8 次配额探外链头像（`AVATAR_LIMIT`，主探测 40 + 头像 8 ≤ 50 上限），抽出纯函数 `friendProbeResult()`，主站正常但头像挂了标 `status=2` 复用「1→非1 提醒」去重；`public/app.js` 的 img error 兜底从隐藏改成首字母占位，和没头像的卡片同形。`scripts/test-cron.mjs` 新增 3 条断言。
 - **RSS `lastBuildDate` 滞后**：`src/index.js` 抽出 `rssBuildDate()`，取窗口内最新文章 `pubDate` / `updated_at` / `created_at` 中较新者并夹到 `now`，避免批量排期入库后停在旧的 `updated_at`（实测 11-21 vs 最新 `pubDate` 12-21）。`scripts/test-rss.mjs` 新增 2 条断言。
 
+### Fixed（2027-01-01 阶段 1：补齐两个体检缺口与三处回归）
+
+四张夜读风格图接入后，常规闸门（167/0）没拦住的三处问题；根因是 `check-desktop` / `check-print` 只能人肉先起 8787 再跑，从不进 CI。详见 `PITFALLS.md` P-152。
+
+- **打印横幅漏洗**：归档 / 年份归档 / 友链在 `@media print` 下仍是 `#0d1024` 深底 + `#fff` 白字横幅卡（1180×176），纸上印出大墨块且标题消失。打印段补针对性清洗（背景 none、文字回黑、`min-height`/flex/圆角归零），三页 `hero` 压回 57px 页眉。
+- **短行内代码被撕开**：`bindInlineCode` 原量「本行剩余空间」，中文顿号链里短胶囊被判 `code-long` 挂 `anywhere`。改成按「自身能否放进一整行」分档，并给 `.md p:has(> code)` 补段落级任意断点；390–2560 八档实测无横向溢出、短代码零拆行，`code-long` 数 17 → 3。
+- **660px 老账**：`minmax(0,660px)` 实算 658，`check-desktop` 判据改 `Math.abs(w-660) <= 2`（不是改容器）。
+- **两个体检接进闸门**：`ci-browser.mjs` 的 `CHECKS` 增 `check-desktop.mjs` / `check-print.mjs`，用 `AUDIT_ORIGIN: BASE` 跟着自动端口跑；每组前 `ensureServer()` 探活并重启假死的本地 workerd；`check-print.mjs` 每 8 页重启 Chrome + `freshPage()` 重连，`opaque()` 加 `nearWhite()` 放行打印段刻意的 `#f5f5f5` 代码块浅灰底。
+- **接线断言**：`scripts/test-ci-browser-gates.mjs` 六条进 `npm test`，`test-visual-fixes.mjs` 增两条源码守卫；注入验证（删接线 / 撤段落断点 / 判据回退 / 撤打印清洗）各自变红，恢复后全绿。
+
+验证：`npm test` 全绿；`check:browser` 14 组全部通过（含 3 次服务自愈）；CSS gzip 25766 / 26000 B（余 234 B）。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

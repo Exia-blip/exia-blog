@@ -427,9 +427,11 @@ export function bindCodeScroll(root = document, sig) {
    nowrap，一整段「`code` 、 `code` …」没有断点，第 84 篇在 1440 下把页面撑到 1822px。
    判据必须是测量而不是字数：等宽字体里全角、连字符、字母占的宽度都不一样，
    按字符数估会把 24 个宽字符当成 24 个窄字符。
-   测的是「这一行里还剩多少地方」，不是「它自己有多宽」——
-   前面紧跟一个 `、` 时，避头尾规则不允许在它之前断行，77px 的代码照样会被挤出右边界，
-   而它的宽度远小于容器。所以拿元素右缘和所在块的内容右缘比。
+   [P-152] 判据是「它自己放不放得进一整行」，不是「这一行里还剩多少地方」：
+   后者在「`code`、`code`…」这种顿号链里，会把一个只有 100px 的短胶囊判成 long，
+   anywhere 随即在上一行的剩余空间处把它撕成两截（390 实测 `--fg #eef0ff`）。
+   段落级断点由 `.md p:has(> code) { overflow-wrap: anywhere }` 提供，
+   短胶囊因此能整段挪到下一行；只有自身宽度超过内容宽的才真的需要 anywhere + clone。
    做法：先给全部挂上 nowrap 的测量类 → 一次读布局 → 再一次性回写。
    读写分开只触发两次布局；逐元素「读一个写一个」会踩强制同步布局。 */
 export function bindInlineCode(root = document, sig) {
@@ -445,9 +447,10 @@ export function bindInlineCode(root = document, sig) {
     const rows = items.map((c) => {
       const box = blockOf(c);
       if (!box) return { c, fits: true };
-      const br = box.getBoundingClientRect();
-      const contentRight = br.left + box.clientLeft + box.clientWidth;
-      return { c, fits: c.getBoundingClientRect().right <= contentRight + 1 };
+      /* nowrap 态下的自身宽度 vs 所在块内容宽：只有单独一行也放不下的
+         才放开 anywhere；本行剩余空间不足由段落级断点解决（整段挪行）。 */
+      const self = c.getBoundingClientRect().width;
+      return { c, fits: self <= box.clientWidth + 1 };
     });
     for (const { c, fits } of rows) {
       c.classList.toggle('code-keep', fits);
