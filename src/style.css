@@ -203,7 +203,7 @@ nav.top { display: flex; gap: 4px; margin-left: auto; align-items: center; flex-
 /* 登录态是 Worker 先留空、JS 再填：空的时候整块不占位，避免「已登录却闪一下登录」 */
 #nav-user { display: contents; }
 #nav-user:empty { display: none; }
-nav.top a, nav.top button, nav.top .active {
+nav.top a, nav.top .active {
   padding: 6px 11px;
   border-radius: 6px;
   font-size: 14.5px;
@@ -212,7 +212,7 @@ nav.top a, nav.top button, nav.top .active {
   border: 0;
   cursor: pointer;
 }
-nav.top a:hover, nav.top button:hover { color: var(--fg); background: var(--bg-soft); }
+nav.top a:hover { color: var(--fg); background: var(--bg-soft); }
 nav.top .active, nav.top [aria-current="page"] { color: var(--accent); background: var(--bg-soft); }
 
 /* 窄屏汉堡：桌面不出现，640 以下顶掉整条导航（见文件末尾的移动端规则） */
@@ -455,8 +455,6 @@ a.cat-chip:hover { filter: brightness(0.96); }
   margin: 0 0 8px; color: var(--muted); font-size: 14.5px; line-height: 1.6;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.post-card .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
-
 .pagination { display: flex; gap: 8px; justify-content: center; margin: 34px 0 60px; align-items: center; }
 .pagination .page-info { font-size: 13px; color: var(--muted); padding: 0 6px; }
 
@@ -966,26 +964,10 @@ input.invalid, textarea.invalid {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 16%, transparent);
 }
 
-/* 站点设置：折叠卡片 */
-.site-box {
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-  overflow: hidden; box-sizing: border-box;
-}
-.site-box > summary {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px;
-  font-size: 12.5px; font-weight: 500; color: var(--fg);
-  cursor: pointer; list-style: none; user-select: none; transition: background .16s;
-}
-.site-box > summary::-webkit-details-marker { display: none; }
-.site-box > summary:hover { background: var(--bg-soft); }
-.site-box > summary .ico { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted); }
-.site-box[open] > summary { background: var(--bg-soft); border-bottom: 1px solid var(--line); }
+/* 站点设置视图：#site-box 只有 id 没有 class（探针实测 .site-box 类规则零命中），
+   抽屉时代的折叠条与容器样式已删；表单控件宽度由 .field 体系管。 */
 .site-body { padding: 12px; display: flex; flex-direction: column; gap: 11px; }
 
-/* 发布自检已独立成一整个视图（见 .view-card），原先抽屉里的折叠块样式随之删除 */
-.site-box textarea, .site-box input, .site-box select { width: 100%; box-sizing: border-box; }
-.site-box textarea { resize: vertical; min-height: 62px; font: inherit; font-size: 13px; }
 .site-hint { font-size: 11.5px; line-height: 1.5; color: var(--muted); opacity: .85; }
 .side-save { width: 100%; justify-content: center; margin-top: 1px; }
 
@@ -1594,15 +1576,9 @@ body.editor-page, body.stat-page {
     transition: opacity .18s ease, transform .18s ease;
   }
   nav.top.open { opacity: 1; transform: none; pointer-events: auto; }
-  nav.top a, nav.top button {
+  nav.top a {
     padding: 12px; font-size: 16px; text-align: left; flex: none; border-radius: 10px;
   }
-  /* 色板在抽屉底部靠右，保持一个独立入口的感觉 */
-  nav.top .theme-btn {
-    position: static; transform: none; width: 34px; height: 34px;
-    margin: 6px 0 0; align-self: flex-end; z-index: auto;
-  }
-  nav.top .theme-btn svg { width: 17px; height: 17px; }
 
   .editor-body { padding: 10px; }
   #md-input, .preview { padding: 16px; }
@@ -2290,8 +2266,20 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   --accent: #4f5bd5;
   --accent-soft: #eaedfd;
   --radius: 16px;
-  /* 横幅语言：底部靛紫渐隐线 + 92° 左深右浅蒙版，四处横幅共用 */
-  --bn-skin: linear-gradient(90deg, transparent, rgba(129, 140, 248, .55) 22%, rgba(167, 139, 250, .55) 50%, transparent) bottom / 100% 1px no-repeat, linear-gradient(92deg, rgba(8, 10, 24, .92) 0%, rgba(8, 10, 24, .58) 40%, rgba(8, 10, 24, .12) 82%);
+  /* 横幅语言（浅色为基底）：底部靛紫渐隐线 + 92° 左实右透蒙版，左托墨字、右露画面；
+     夜读暗色版的同款语言在 [data-mode="dark"] 块覆盖（见下）。 */
+  --bn-skin: linear-gradient(90deg, transparent, rgba(129, 140, 248, .55) 22%, rgba(167, 139, 250, .55) 50%, transparent) bottom / 100% 1px no-repeat, linear-gradient(92deg, rgba(245, 247, 253, .94) 0%, rgba(245, 247, 253, .55) 40%, rgba(245, 247, 253, .04) 82%);
+  --bn-bg: #eef1fb;
+  --bn-fg: #232a4d;
+  --bn-fg-2: rgba(35, 42, 77, .78);
+  --bn-fg-3: rgba(35, 42, 77, .55);
+  --bn-chip: rgba(255, 255, 255, .6);
+  --bn-chip-bd: rgba(35, 42, 77, .22);
+  --bn-bd: rgba(24, 28, 60, .18);
+  --bn-hero: url("/banners/home-hero-light.webp?v=898a8ed1");
+  --bn-arch: url("/banners/archive-banner-light.webp?v=92c12dcc");
+  --bn-friends: url("/banners/friends-banner-light.webp?v=89bfd0f2");
+  --bn-post: url("/banners/post-bg-light.webp?v=71c40af8");
   color-scheme: light;
 }
 :root[data-theme="anzhiyu"][data-mode="dark"] {
@@ -2304,12 +2292,23 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   --line: #2c3150;
   --accent: #8b9cff;
   --accent-soft: #242a49;
-  color-scheme: dark;
-}
   --tok-k: #bda6f8;
   --tok-s: #5fd6a8;
   --tok-n: #f0b976;
   --tok-f: #93b8ff;
+  /* 夜读暗色横幅：同一套语言，左深右浅蒙版托白字 */
+  --bn-skin: linear-gradient(90deg, transparent, rgba(129, 140, 248, .55) 22%, rgba(167, 139, 250, .55) 50%, transparent) bottom / 100% 1px no-repeat, linear-gradient(92deg, rgba(8, 10, 24, .92) 0%, rgba(8, 10, 24, .58) 40%, rgba(8, 10, 24, .12) 82%);
+  --bn-bg: #0d1024;
+  --bn-fg: #fff;
+  --bn-fg-2: rgba(255, 255, 255, .82);
+  --bn-fg-3: rgba(255, 255, 255, .62);
+  --bn-chip: rgba(255, 255, 255, .1);
+  --bn-chip-bd: rgba(255, 255, 255, .26);
+  --bn-bd: rgba(24, 28, 60, .55);
+  --bn-hero: url("/banners/home-hero.webp?v=4e76cd92");
+  --bn-arch: url("/banners/archive-banner.webp?v=219ca456");
+  --bn-friends: url("/banners/friends-banner.webp?v=d42af43b");
+  --bn-post: url("/banners/post-bg.webp?v=a2a074ed");
   color-scheme: dark;
 }
 
@@ -2337,7 +2336,6 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   main.wrap.home .post-list > :not(.post-card) { grid-column: 1 / -1; }
   main.wrap.home .post-card { height: 100%; }
   main.wrap.home .post-card .body { display: flex; flex-direction: column; }
-  main.wrap.home .post-card .meta { margin-top: auto; }
   /* 两列后卡片只剩 589 宽，232 的封面会把正文压到 309 —— 标题两行都放不下。
      缩到 176×132，正文回到 ~370，标题与摘要都能正常舒展。 */
   main.wrap.home .post-card .thumb { width: 176px; height: 132px; flex: 0 0 176px; }
@@ -2366,8 +2364,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   border: 0;
   box-shadow: none;
 }
-:root[data-theme="anzhiyu"] nav.top a,
-:root[data-theme="anzhiyu"] nav.top button { border-radius: 999px; }
+:root[data-theme="anzhiyu"] nav.top a { border-radius: 999px; }
 :root[data-theme="anzhiyu"] nav.top a.active {
   background: var(--accent-soft);
   color: var(--accent);
@@ -2655,13 +2652,15 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   :root[data-theme="anzhiyu"] .comments { padding: 18px 16px 20px; border-radius: 18px; }
 }
 
-/* ============ 全站风格图（夜读 Night Atelier） ============
-   四张自绘配图放 public/banners/，引用统一带内容哈希 ?v=：
-   字节不变 URL 不变，换图必须改哈希（测试会核对文件存在）。
+/* ============ 全站风格图（夜读 Night Atelier / 晨读双版） ============
+   八张自绘配图放 public/banners/（夜读暗色版 + 晨读浅色版各四张），
+   引用统一带内容哈希 ?v=：字节不变 URL 不变，换图必须改哈希。
+   浅色为基底（:root[data-theme="anzhiyu"]），暗色版在 [data-mode="dark"]
+   块覆盖同一组 --bn-* 变量 —— 换模式只换变量值，规则一处不改。
    四处横幅共用一套「夜读横幅语言」——--bn-skin 一个变量装两层：
      ① 底部内缘一道靛紫渐隐线（四处同一签名）
-     ② 92° 左深右浅蒙版（左托白字、右露画面）
-   16px 圆角 + 1px rgba(24,28,60,.55) 描边；文字三层 kicker → h1 → 副标题。
+     ② 92° 左实右透蒙版（浅色左托墨字 / 暗色左托白字，右露画面）
+   16px 圆角；文字三层 kicker → h1 → 副标题，颜色全部走 --bn-fg* 变量。
    首页是品牌大卡（.hero-brand），归档/友链是独立横幅卡（.hero），
    文章页把 .post-head 抬头变成白卡顶部的同款横幅（正文白卡不动，
    对比度由不透明卡面兜住；打印清洗见 @media print 段，别删）。 */
@@ -2671,45 +2670,45 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
 
 /* ---- 首页头图 ---- */
 :root[data-theme="anzhiyu"] .hero-brand {
-  background: var(--bn-skin), url("/banners/home-hero.webp?v=4e76cd92") center 42% / cover no-repeat, #0d1024;
-  border-color: rgba(24, 28, 60, .55);
+  background: var(--bn-skin), var(--bn-hero) center 42% / cover no-repeat, var(--bn-bg);
+  border-color: var(--bn-bd);
 }
-:root[data-theme="anzhiyu"] .hero-brand :is(.hb-kicker, .hb-site) { color: rgba(255, 255, 255, .62); }
-:root[data-theme="anzhiyu"] .hero-brand h1 { color: #fff; }
-:root[data-theme="anzhiyu"] .hero-brand p { color: rgba(255, 255, 255, .82); }
+:root[data-theme="anzhiyu"] .hero-brand :is(.hb-kicker, .hb-site) { color: var(--bn-fg-3); }
+:root[data-theme="anzhiyu"] .hero-brand h1 { color: var(--bn-fg); }
+:root[data-theme="anzhiyu"] .hero-brand p { color: var(--bn-fg-2); }
 :root[data-theme="anzhiyu"] .hero-brand .hb-ico {
-  color: #fff; background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .26);
+  color: var(--bn-fg); background: var(--bn-chip); border-color: var(--bn-chip-bd);
 }
 
 /* ---- 归档 / 友链横幅（独立横幅卡，共用尺寸与蒙版） ---- */
 :root[data-theme="anzhiyu"] :is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero) {
   display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
   min-height: 176px; padding: 26px 30px 24px;
-  border: 1px solid rgba(24, 28, 60, .55); border-radius: 16px; overflow: hidden;
-  background: var(--bn-skin), var(--bn-img) center 42% / cover no-repeat, #0d1024;
-  color: #fff;
+  border: 1px solid var(--bn-bd); border-radius: 16px; overflow: hidden;
+  background: var(--bn-skin), var(--bn-img) center 42% / cover no-repeat, var(--bn-bg);
+  color: var(--bn-fg);
 }
-:root[data-theme="anzhiyu"] .arch-shell > .hero { --bn-img: url("/banners/archive-banner.webp?v=219ca456"); }
-:root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero { --bn-img: url("/banners/friends-banner.webp?v=d42af43b"); margin: 0 0 18px; }
+:root[data-theme="anzhiyu"] .arch-shell > .hero { --bn-img: var(--bn-arch); }
+:root[data-theme="anzhiyu"] main.wrap:has(.friend-apply) > .hero { --bn-img: var(--bn-friends); margin: 0 0 18px; }
 /* 副标题里的篇数是 <b>（#hero-sub b 带 ID 权重），不点名会被通用规则染成深墨色 */
-:root[data-theme="anzhiyu"] :is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero) :is(h1, #hero-sub b) { color: #fff; margin: 0; }
-:root[data-theme="anzhiyu"] :is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero) p { color: rgba(255, 255, 255, .82); }
+:root[data-theme="anzhiyu"] :is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero) :is(h1, #hero-sub b) { color: var(--bn-fg); margin: 0; }
+:root[data-theme="anzhiyu"] :is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero) p { color: var(--bn-fg-2); }
 
 /* ---- 文章页抬头横幅（白卡顶部的同款，正文白卡不动） ---- */
 :root[data-theme="anzhiyu"] main.wrap-post .post-head {
   display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px;
   margin: -26px -40px 26px; padding: 64px 34px 24px; min-height: 176px;
   text-align: left; border: 0; border-radius: 16px 16px 0 0; overflow: hidden;
-  background: var(--bn-skin), url("/banners/post-bg.webp?v=a2a074ed") center 38% / cover no-repeat, #0d1024;
-  color: #fff;
+  background: var(--bn-skin), var(--bn-post) center 38% / cover no-repeat, var(--bn-bg);
+  color: var(--bn-fg);
 }
-:root[data-theme="anzhiyu"] main.wrap-post .post-head h1 { color: #fff; }
-:root[data-theme="anzhiyu"] main.wrap-post .post-head .post-stat { color: #c6ccff; margin: 0; }
-:root[data-theme="anzhiyu"] main.wrap-post .post-head .meta { color: rgba(255, 255, 255, .82); }
-:root[data-theme="anzhiyu"] main.wrap-post .post-head .post-stat i { color: rgba(255, 255, 255, .55); }
-:root[data-theme="anzhiyu"] main.wrap-post .post-head .meta .sep-dot::before { color: rgba(255, 255, 255, .4); }
+:root[data-theme="anzhiyu"] main.wrap-post .post-head h1 { color: var(--bn-fg); }
+:root[data-theme="anzhiyu"] main.wrap-post .post-head .post-stat { color: var(--bn-fg-2); margin: 0; }
+:root[data-theme="anzhiyu"] main.wrap-post .post-head .meta { color: var(--bn-fg-2); }
+:root[data-theme="anzhiyu"] main.wrap-post .post-head .post-stat i { color: var(--bn-fg-3); }
+:root[data-theme="anzhiyu"] main.wrap-post .post-head .meta .sep-dot::before { color: var(--bn-fg-3); }
 :root[data-theme="anzhiyu"] main.wrap-post .post-head :is(.series-chip, .copy-link, .readbar-toggle) {
-  border-color: rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .1); color: #fff;
+  border-color: var(--bn-chip-bd); background: var(--bn-chip); color: var(--bn-fg);
 }
 
 @media (max-width: 1079px) {
@@ -3442,11 +3441,11 @@ header.site .inner { height: 60px; }
 .brand { font-family: var(--sans); font-weight: 700; }
 nav.top { margin-left: auto; margin-right: auto; }
 /* 必须把 .active / [aria-current] 一起写进来：基线那条是
-   `nav.top a, nav.top button, nav.top .active { padding: 6px 11px }`，对选中项的特异度
+   `nav.top a, nav.top .active { padding: 6px 11px }`，对选中项的特异度
    是 0,2,1，比这里的 `nav.top a`（0,1,1）高 —— 只写 a 的话，选中项仍吃 6px 11px，
    胶囊比旁边矮 4px，同一行里垂直居中差 2px。视觉上是「首页那个胶囊缩了一圈」，
    而 check-nav 按 top 数行会把这个 2px 读成「换行」——8 个宽度全红就是这么来的。 */
-nav.top a, nav.top button, nav.top .active, nav.top [aria-current="page"] {
+nav.top a, nav.top .active, nav.top [aria-current="page"] {
   border-radius: 10px;
   padding: 8px 13px;
 }

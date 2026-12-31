@@ -1592,8 +1592,16 @@
 - **现象**：2027-01-01 阶段 1 收尾时四处「夜读」配图各长各的——首页 `.hero-brand`、归档/友链 `.hero` 是「满幅图 + 深蒙版 + 白字」，文章页却在 `.post-main::before` 白卡顶部铺一张被 68%→90% 卡色蒙版压到几乎看不见的淡图 + 深字；蒙版角度（100deg / 92deg）、色阶（rgba(9,11,28) / rgba(8,10,24)）、最小高度（246 / 176 / 172）、内边距（30 32 26 / 26 30 24 / 24 28 22）各写一套，文章标题居中而三处横幅左对齐——首屏到正文像两个站。
 - **根因**：横幅分两次接入（`b031424` 先接四处、`eecb9a7` 修打印与短代码），每处各写一份 `background` 与参数，没有共享的「横幅语言」；文章页当初为了不压正文阅读，把图铺在卡背景上淡回卡面，成了视觉重量最轻的一处。还有两条结构约束：CSS gzip 只剩 234 B（上限 26000）做不了大改；TC-06 限主表里 `:root[data-theme="anzhiyu"]` 规则 ≤100 条，另起变量块会直接把主题契约判红。
 - **复现**：`node scripts/test-visual-fixes.mjs` 看「夜读横幅语言」；真浏览器对照 1440 + 390、浅/深两态截图。改坏验红：把 `--bn-skin` 的 `92deg` 改 `100deg`、或撤掉打印段文章抬头的 `!important`，两条各自报红。
-- **断言**：`scripts/test-visual-fixes.mjs` 的 `[P-153]` 七条源码守卫：`--bn-skin` 必须是「底部 `bottom / 100% 1px no-repeat` 靛紫渐隐线 + `linear-gradient(92deg… )` 蒙版」两层、`.hero-brand` 与归档/友链共用规则都吃 `var(--bn-skin)`、文章 `.post-head` 含 `var(--bn-skin)` + `post-bg.webp` + `border-radius: 16px 16px 0 0` + `min-height: 176px`、打印段有 `main.wrap-post .post-head` 清洗；两次注入各自变红、恢复全绿。`npm run check:browser` 14 组全绿（`check-print` 文章两路由无 `bg` 报警、`check-desktop` 三档列宽与 660±2 未动）。
+- **断言**：`scripts/test-visual-fixes.mjs` 的 `[P-153]` 七条源码守卫：`--bn-skin` 必须是「底部 `bottom / 100% 1px no-repeat` 靛紫渐隐线 + `linear-gradient(92deg… )` 蒙版」两层、`.hero-brand` 与归档/友链共用规则都吃 `var(--bn-skin)`、文章 `.post-head` 含 `var(--bn-skin)` + `var(--bn-post)` + `border-radius: 16px 16px 0 0` + `min-height: 176px`、打印段有 `main.wrap-post .post-head` 清洗；两次注入各自变红、恢复全绿。`npm run check:browser` 14 组全绿（`check-print` 文章两路由无 `bg` 报警、`check-desktop` 三档列宽与 660±2 未动）。（阶段 3 起图片 URL 收进 `--bn-hero/--bn-arch/--bn-friends/--bn-post`，见 P-154。）
 - **出处**：`src/style.css`（`--bn-skin` 并入 2282 的 anzhiyu 变量块、`.hero-brand`、`:is(.arch-shell > .hero, main.wrap:has(.friend-apply) > .hero)`、`main.wrap-post .post-head` 及内部 `.post-stat` / `.meta` / `.series-chip` / `.copy-link` / `.readbar-toggle`、`@media (max-width: 1079px)` 与 640 的边距/内距、`@media print` 文章抬头清洗、`.post-main::before` / `.post-tail::before` 圆角改 `var(--radius)` 与 16px 横幅对齐）、`scripts/test-visual-fixes.mjs`；前置 P-152（打印清洗与闸门）、P-123（圆角分层）、P-087（TC-06 规则数上限）、P-119。
+
+## P-154 CSS 括号断裂被浏览器静默吞掉 + 横幅双版共用一套变量
+
+- **现象**：2027-01-03 阶段 3 清死规则时发现两件事。① anzhiyu 暗色变量块被提前一个 `}` 闭合，`--tok-k/s/n/f` 四行成了顶层孤儿声明——浏览器解析时静默丢弃，页面 200、其余断言全绿，**暗色模式的代码高亮色从未生效过**，一直回退到基础暗色块的旧值；顺带多一个不配平的 `}`。② 四处横幅的图片 URL 与白字色阶（rgba(255,255,255,…)）写死在规则里，浅色模式整块深底横幅压在浅色页面上，做「晨读」浅色版配图时没处下手。
+- **根因**：①手工编辑变量块时花括号错位；CSS 解析器对孤儿声明和多余的 `}` 都是「丢弃继续」，无任何运行时报错，且当时的断言都不看括号配平。②横幅当初只有暗色一套（夜读），白字对比度是设计前提而非变量，模式切换没有可覆盖的槽位。
+- **复现**：`node scripts/test-css-build.mjs` 看「没有孤儿声明」；`node scripts/test-visual-fixes.mjs` 看 `[P-153]`。改坏验红：把 `src/style.css` anzhiyu 暗色块的 `}` 提前一行再 `npm run build:css`，孤儿断言报「多余的 }」或「顶层孤儿声明」；把暗色块里任一 `--bn-*` 行删掉，`[P-153]` 报「暗色块没覆盖」。
+- **断言**：`scripts/test-css-build.mjs` 新增「没有孤儿声明（花括号配平）」守卫（走产物文本，顶层出现 `prop:value` 或 `}` 不配平即红）；`scripts/test-visual-fixes.mjs` 的 `[P-153]` 增两条：暗色块必须覆盖全部 12 个 `--bn-*` 变量（浅色值漏进暗色即红）、CSS 里每个 `banners/*.webp?v=` 的哈希必须与文件字节一致且文件存在（换图不改哈希 = 边缘一年 immutable 吐旧图）；`src/theme-contract.js` TOK_EXCEPTION.c 的 `--muted` 消费点随死规则删除 165 → 163（TC-44 影响面签字）。
+- **出处**：`src/style.css`（anzhiyu 暗色块括号修复、`--bn-skin/--bn-bg/--bn-fg*/--bn-chip*/--bn-bd` 双版变量、四处横幅改 `var(--bn-hero|--bn-arch|--bn-friends|--bn-post)`、`.site-box` 类规则与 `.post-card .meta` / `nav.top button` 死规则删除）、`public/banners/*-light.webp`（四张晨读浅色版）、`scripts/test-css-build.mjs`、`scripts/test-visual-fixes.mjs`、`src/theme-contract.js`；前置 P-153（横幅语言）、P-130（产物链路）。
 
 ## 每篇长文末尾的「复现条件 + 断言代码」模板
 

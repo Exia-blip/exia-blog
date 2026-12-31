@@ -103,6 +103,36 @@ t('产物里没有空规则块', () => {
   if (m.length) throw new Error(`有 ${m.length} 处空规则块 { }：剥注释时把内容一起吃了`);
 });
 
+t('没有孤儿声明（花括号配平，顶层不许出现 prop:value）', () => {
+  /* [P-154] 2027-01 实测：anzhiyu 暗色块被提前一个 } 闭合，--tok-* 四行成了顶层孤儿，
+     浏览器静默丢弃 —— 暗色代码高亮色从未生效，页面 200、其余断言全绿。
+     判据走产物（剥注释后的最终形态），源里注释含 { } 不干扰。 */
+  let depth = 0, cur = '';
+  const orphans = [];
+  for (const ch of out) {
+    if (ch === '{') {
+      if (depth === 0) {
+        const head = cur.trim();
+        if (head && !head.startsWith('@') && /;\s*$/.test(head)) {
+          orphans.push(head.slice(-80));
+        }
+      }
+      depth++;
+      cur = '';
+      continue;
+    }
+    if (ch === '}') {
+      if (depth === 0) throw new Error(`多余的 }（花括号不配平）：…${cur.trim().slice(-80)}`);
+      depth--;
+      cur = '';
+      continue;
+    }
+    if (depth === 0) cur += ch;
+  }
+  if (depth !== 0) throw new Error(`花括号不配平：还有 ${depth} 个 { 没闭合`);
+  if (orphans.length) throw new Error(`${orphans.length} 处顶层孤儿声明（括号提前闭合把变量踢出规则块）：${orphans[0]}`);
+});
+
 t('确实变小了（gzip 降幅 ≥ 20%）', () => {
   const a = gzipSync(Buffer.from(src), { level: 9 }).length;
   const b = gzipSync(Buffer.from(out), { level: 9 }).length;

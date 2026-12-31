@@ -66,6 +66,21 @@
 
 验证：`npm test` 全绿；`check:browser` 14 组全绿；1440/390 浅深两态截图逐页核对（含带读数行与系列徽章的文章）。
 
+### Changed（2027-01-03 阶段 3：晨读浅色版配图 + 死规则清理）
+
+浅色模式此前也吃夜读深底横幅，整块深底压在浅色页面上。本轮给四张配图做浅色版并双版接线，顺带清死规则腾预算。详见 `PITFALLS.md` P-154。
+
+- **晨读浅色版四张**：`public/banners/*-light.webp`（home-hero / archive / friends / post，1920×1097 WebP，与暗色版同构图），由 ImageGen 从暗色原图改绘。
+- **双版一套变量**：浅色为基底（`--bn-skin` 换左实右透浅蒙版托墨字，`--bn-fg/--bn-fg-2/--bn-fg-3/--bn-chip/--bn-chip-bd/--bn-bd/--bn-bg` 七槽浅色值 + 四个图片 URL 变量 `--bn-hero/--bn-arch/--bn-friends/--bn-post`），暗色块覆盖同一组变量 —— 模式切换只换变量值，四处横幅规则零改动；横幅内所有白字/玻璃态硬编码色阶改吃变量。
+- **死规则清理**（探针 = 每条选择器进真实渲染页 `querySelector` 实测 + 产出方逐一核对）：`.site-box > summary` 折叠条五条（`#site-box` 是 `<section>` 不是 `<details>`）、`.site-box` 类容器与表单规则（元素只有 id 没有 class）、`.post-card .meta`（真类名是 `.card-meta`，从未命中）、`nav.top button` / `nav.top .theme-btn`（导航三种来源里只有 `<a>`）；CSS gzip 25989 → 25749 B（余 251 B）。
+- **修一个真 bug**：anzhiyu 暗色变量块被提前一个 `}` 闭合，`--tok-k/s/n/f` 成顶层孤儿声明被浏览器静默丢弃——暗色代码高亮色从未生效；`test-css-build.mjs` 增「没有孤儿声明（花括号配平）」守卫（P-154）。
+- **守卫加码**：`test-visual-fixes.mjs` `[P-153]` 增「暗色块覆盖全部 12 个 `--bn-*` 变量」「每个 `banners/*.webp?v=` 哈希与文件字节一致且文件存在」；`test-theme-contract.mjs` TC-44 `--muted` 消费点 165 → 163 签字。
+
+### Verification（2027-01-03 阶段 3 后）
+
+- `npm test` 全绿；`check:browser` 14 组全绿；CSS gzip 25978 / 26000 B。
+- 1440 截图逐页核对浅/深两态：浅色横幅墨字可读、暗色横幅与阶段 2 无回归。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

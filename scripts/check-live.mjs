@@ -1094,11 +1094,13 @@ console.log(`\n${ORIGIN}\n`);
     ok('[P-151] .post-head h1 不被主题块压回无衬线', !/font-family\s*:\s*var\(--sans\)/.test(headH1));
     /* 夜读「零橙 / 无常驻重阴影」：主题部件块曾留五色 --tw 圆点（含 #c47a00 /
        #f0b976）、#b06bff 紫渐变竖条，以及 post-card / article / comments /
-       search input 的常驻重阴影。色相圆点随已下线的标签栏一起清掉。 */
+       search input 的常驻重阴影。色相圆点随已下线的标签栏一起清掉。
+       --tok-* 槽位豁免：#bda6f8 / #5fd6a8 现在是暗色代码高亮的合法契约值
+       （曾因变量块括号断裂躺在块外、扫描器看不见，括号修复后会误报）。 */
     const excess = ['#c47a00', '#f0b976', '#b06bff', '#d23f74', '#f58bb1', '#6d4ee0', '#bda6f8',
       '#12946a', '#5fd6a8'];
     const excessBlocks = [...css.matchAll(/:root\[data-theme="anzhiyu"\][^{}]*\{([^}]+)\}/g)]
-      .filter((m) => excess.some((c) => m[1].toLowerCase().includes(c)));
+      .filter((m) => excess.some((c) => m[1].replace(/--tok-[a-z-]+\s*:\s*[^;]+;/gi, '').toLowerCase().includes(c)));
     ok('[P-151] 主题块不残留橙/杂色圆点与紫渐变', excessBlocks.length === 0 && !/--tw\s*:/.test(css),
       `${excessBlocks.length} 块 / --tw ${(css.match(/--tw\s*:/g) || []).length} 处`);
     const shadowSel = ['.post-card', 'article', '.comments', '.toolbar .search input'];

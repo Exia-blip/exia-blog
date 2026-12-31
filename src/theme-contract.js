@@ -127,8 +127,11 @@ export const TOK_EXCEPTION = Object.freeze({
        同日到 163：侧栏月历的篇数（`.sm i`）与统计项的标签（`.side-nums li`），
        都是右栏里的小字，没有拿 --muted 当底色。
        12-22 到 165：「夜读」风格新增 `.hero-cat b`（分类卡篇数）与 `.side-cta span`
-       （订阅卡说明）两处次要文字色，仍是文字，没有拿它当底色或边框。 */
-    sites: 165,
+       （订阅卡说明）两处次要文字色，仍是文字，没有拿它当底色或边框。
+       2027-01-03 回到 163：死规则清理删掉 `.post-card .meta`（首页卡片
+       meta 真类名是 .card-meta，该规则从未命中）与 `nav.top button`
+       组选择器（导航里只有 <a>），各带走一处 --muted 文字色。 */
+    sites: 163,
   },
 });
 

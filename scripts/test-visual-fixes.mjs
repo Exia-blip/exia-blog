@@ -7,7 +7,8 @@
  * 两边互补 —— 只有源码断言会漏掉「写了但被更高优先级压住」，
  * 只有浏览器断言则进不了 CI。
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { report } from './pitfall-check.mjs';
 
@@ -346,23 +347,40 @@ t('手机端 hero 装饰收成 2×2 紧凑簇', () => {
 });
 
 /* 夜读横幅语言（2027-01-01）：四处横幅共用同一套 --bn-skin（底部靛紫渐隐线
-   + 92° 左深右浅蒙版），文章页 .post-head 抬头也从「白卡里淡入一张图」改成
-   同款深底横幅。判据落在「四处都吃同一个变量」——只查各自有 background
+   + 92° 蒙版），文章页 .post-head 抬头也从「白卡里淡入一张图」改成
+   同款横幅。2027-01-01 阶段 3 起浅色为基底、夜读暗色在 [data-mode="dark"]
+   块覆盖同一组 --bn-* 变量；图片 URL 收进 --bn-hero/--bn-arch/--bn-friends/
+   --bn-post 四个变量，规则里不再出现硬编码 URL。
+   判据落在「四处都吃同一个变量」——只查各自有 background
    会放过有人把其中一处蒙版换回 100deg / 旧色阶的漂移。 */
 t('夜读横幅语言：四处共用 --bn-skin，文章抬头也是同款横幅', () => {
   assert.ok(/--bn-skin:\s*linear-gradient\(90deg,[^;]*bottom\s*\/\s*100% 1px no-repeat,\s*linear-gradient\(92deg/.test(css),
     '--bn-skin 不是「底部渐隐线 + 92° 蒙版」两层');
-  assert.ok(/background:\s*var\(--bn-skin\),\s*url\("\/banners\/home-hero\.webp/.test(rule(':root[data-theme="anzhiyu"] .hero-brand')),
-    '.hero-brand 没吃 --bn-skin');
+  assert.ok(/background:\s*var\(--bn-skin\),\s*var\(--bn-hero\)/.test(rule(':root[data-theme="anzhiyu"] .hero-brand')),
+    '.hero-brand 没吃 --bn-skin + --bn-hero');
   assert.ok(/background:\s*var\(--bn-skin\),\s*var\(--bn-img\)/.test(css),
     '归档/友链横幅没吃 --bn-skin');
   const head = rule(':root[data-theme="anzhiyu"] main.wrap-post .post-head');
-  assert.ok(/background:\s*var\(--bn-skin\),\s*url\("\/banners\/post-bg\.webp/.test(head),
-    '文章抬头不是同款横幅（没铺 post-bg + --bn-skin）');
+  assert.ok(/background:\s*var\(--bn-skin\),\s*var\(--bn-post\)/.test(head),
+    '文章抬头不是同款横幅（没吃 --bn-post + --bn-skin）');
   assert.ok(/border-radius:\s*16px 16px 0 0/.test(head), '文章抬头圆角没跟白卡 16px 对齐');
   assert.ok(/min-height:\s*176px/.test(head), '文章抬头没对齐 176px 横幅高度');
   assert.ok(/main\.wrap-post \.post-head \{\s*display: block !important; min-height: 0 !important;/.test(css),
     '打印段没洗文章抬头横幅');
+  /* 双版图片：暗色块必须覆盖全部 URL 变量，且每个 ?v= 哈希与文件字节一致
+     （换图不改哈希 = CF 边缘一年 immutable 会一直吐旧图）。 */
+  const darkAt = css.indexOf(':root[data-theme="anzhiyu"][data-mode="dark"] {');
+  assert.ok(darkAt > 0, '暗色主题块不存在');
+  const darkSeg = css.slice(darkAt, css.indexOf('}', darkAt));
+  for (const v of ['--bn-skin', '--bn-bg', '--bn-fg', '--bn-fg-2', '--bn-fg-3', '--bn-chip', '--bn-chip-bd', '--bn-bd', '--bn-hero', '--bn-arch', '--bn-friends', '--bn-post']) {
+    assert.ok(darkSeg.includes(v + ':'), `暗色块没覆盖 ${v}：浅色值会漏进暗色模式`);
+  }
+  for (const m of css.matchAll(/\/banners\/([a-z-]+\.webp)\?v=([0-9a-f]{8})/g)) {
+    const p = join(ROOT, 'public/banners', m[1]);
+    assert.ok(existsSync(p), `横幅文件不存在：${p}`);
+    const h = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
+    assert.equal(h, m[2], `${m[1]} 的 ?v=${m[2]} 与文件字节不符（应为 ${h}）`);
+  }
 }, 'P-153');
 
 console.log(fails.length ? `\n✗ ${fails.length} 项视觉修复断言失败` : '');
