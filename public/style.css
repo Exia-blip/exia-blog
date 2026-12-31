@@ -89,6 +89,7 @@ button, input, textarea, select {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+  margin: 0;
 }
 
 ::selection { background: var(--accent-soft); color: var(--accent); }
@@ -886,7 +887,6 @@ input.invalid, textarea.invalid {
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 20px 26px 0; font-size: 12.5px; color: var(--muted);
 }
-.view-card .view-head h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 .view-card .view-body {
   flex: 1; min-height: 0; overflow-y: auto; padding: 14px 26px 30px;
   display: flex; flex-direction: column; gap: 16px;
@@ -1124,10 +1124,11 @@ body.editor-page, body.stat-page {
   transition: border-color .15s, background .15s;
 }
 .stat-page .adm-fr-op:hover { border-color: var(--accent); background: var(--accent-soft); }
+.stat-page .adm-fr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 .stat-page .adm-cmt-toggle {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0; font-size: 13px; color: var(--fg);
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 0; font-size: 13px; color: var(--fg); accent-color: var(--accent);
 }
 .stat-page .adm-cmt-row {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
@@ -1159,7 +1160,7 @@ body.editor-page, body.stat-page {
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--card); overflow: hidden;
 }
-.cat-list > .tiny, .cat-list > .empty-hint { padding: 16px; }
+.cat-list > .empty-hint { padding: 16px; }
 .cat-list > .empty-hint { color: var(--muted); font-size: 13px; }
 .cat-item {
   padding: 13px 16px; font-size: 13px; color: var(--fg-soft);
@@ -2405,7 +2406,7 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
     overflow: visible !important; height: auto !important; max-height: none !important;
   }
   .admin-shell { display: block !important; background: #fff !important; padding: 0 !important; }
-  .admin-rail, .pub-actions, .view-head .btn { display: none !important; }
+  .admin-rail, .pub-actions { display: none !important; }
   .admin-main { border: 0 !important; border-radius: 0 !important; background: #fff !important; }
   .admin-main input, .admin-main textarea, .admin-main select {
     border: 0 !important; background: #fff !important; color: #000 !important;

@@ -81,6 +81,18 @@
 - `npm test` 全绿；`check:browser` 14 组全绿；CSS gzip 25978 / 26000 B。
 - 1440 截图逐页核对浅/深两态：浅色横幅墨字可读、暗色横幅与阶段 2 无回归。
 
+### Changed（2027-01-01 后台阶段 A：死规则清理 + 评论开关/友链表单修复）
+
+- **死选择器探针后台覆盖补全**（26 本地页含全部 admin 路由与 editor 五个 panel + 17 线上页，Chrome 分批自愈）：确认死删三处——`.view-card .view-head h2`（view-head 里只有 span）、`@media print` 的 `.view-head .btn`（view-head 无按钮）、`.cat-list > .tiny`（空态分支实际输出 `.empty-hint`）。其余 68 个后台候选全是条件态/JS 注入态（`sv-pill.bad`、`kv-v.warn/bad`、`adm-hist-*`、`rv-*`、`theme-pop` 等均核实有产出方），保留。
+- **评论开关布局修复**：`.adm-cmt-toggle` 去掉 `justify-content: space-between`（勾选框与「开启评论审核」label 曾经一个在左上一个在最右），checkbox 吃 `accent-color: var(--accent)`。
+- **友链表单重做**（全后台最糙的一页）：`adm-fr-field` 内联 label 裸 input 改为 editor 同款 `.field` 纵向字段组 + `.adm-fr-grid` 两列网格；**网格必须放在内层 wrapper 上**——`display` 写到带 `hidden` 属性的 `form.adm-fr-edit` 上会顶掉 UA 隐藏规则，编辑表单默认全展开（且 hidden-guard 扫描器不认 `:is()` 写法，漏判报绿）。
+- **全局 reset 补 `margin: 0`**：`button, input, textarea, select` 统一清零（此前 checkbox 吃 UA 默认 3px margin，开关行内错位）。
+
+### Verification（2027-01-01 后台阶段 A 后）
+
+- `npm test` 398 绿；`check:browser` 14 组全绿；CSS gzip 25965 / 26000 B（余 35 B）。
+- `npm run deploy` 闸门通过：部署后 `check:live` 167/0 + sitemap 13/0 全绿；1440 浅/深两态截图核对评论开关行与友链表单（编辑表单 hidden 恢复正常）。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

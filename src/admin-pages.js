@@ -446,10 +446,12 @@ export function renderFriendsAdmin({ site = {}, rows = [], nav = null }) {
       <button type="button" class="rv-btn no" data-act="delete">删除</button>
     </div>
     <form class="adm-fr-edit" hidden>
-      <label class="adm-fr-field">名称<input name="name" value="${esc(f.name)}" required></label>
-      <label class="adm-fr-field">网址<input name="url" type="url" value="${esc(f.url)}" required></label>
-      <label class="adm-fr-field">头像<input name="avatar" value="${esc(f.avatar || '')}"></label>
-      <label class="adm-fr-field">描述<input name="desc" value="${esc(f.desc || '')}"></label>
+      <div class="adm-fr-grid">
+        <div class="field"><label>名称</label><input name="name" value="${esc(f.name)}" required></div>
+        <div class="field"><label>网址</label><input name="url" type="url" value="${esc(f.url)}" required></div>
+        <div class="field"><label>头像</label><input name="avatar" value="${esc(f.avatar || '')}"></div>
+        <div class="field"><label>描述</label><input name="desc" value="${esc(f.desc || '')}"></div>
+      </div>
       <span class="adm-fr-editops">
         <button type="submit" class="rv-btn ok">保存</button>
         <button type="button" class="rv-btn" data-act="cancel">取消</button>
@@ -467,10 +469,12 @@ export function renderFriendsAdmin({ site = {}, rows = [], nav = null }) {
   </div>
   <div class="admin-view-body">
     <form class="adm-fr-add">
-      <label class="adm-fr-field">名称<input name="name" required placeholder="站点名称"></label>
-      <label class="adm-fr-field">网址<input name="url" type="url" required placeholder="https://example.com"></label>
-      <label class="adm-fr-field">头像<input name="avatar" placeholder="可选，头像地址"></label>
-      <label class="adm-fr-field">描述<input name="desc" placeholder="可选，一句话介绍"></label>
+      <div class="adm-fr-grid">
+        <div class="field"><label>名称</label><input name="name" required placeholder="站点名称"></div>
+        <div class="field"><label>网址</label><input name="url" type="url" required placeholder="https://example.com"></div>
+        <div class="field"><label>头像</label><input name="avatar" placeholder="可选，头像地址"></div>
+        <div class="field"><label>描述</label><input name="desc" placeholder="可选，一句话介绍"></div>
+      </div>
       <button type="submit" class="rv-btn ok">添加友链</button>
     </form>
     <p class="sv-note adm-fr-msg" aria-live="polite"></p>
