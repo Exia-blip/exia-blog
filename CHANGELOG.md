@@ -148,6 +148,7 @@
 - `npm test` 全绿；`hidden-guard --check`、`check-pitfalls` 全绿；`check:size` gzip **25463 / 26000 B**（距 25900 目标还有 437 B）。
 - `scripts/verify-editor.mjs` 真机验证 **31 passed / 0 failed**（工具条插入、多文档、Monaco 同步不受影响）。
 - 1440 浅/深 + 390 手机截图与 DOM 探针：工具栏高 51（桌面）/ 89（手机两行），工具槽 424×34，4 条分组线，零横向溢出；字号实测标题 18、标签 12、开关/标签页/工具 13、写作 15、预览 17。
+- `check:browser` 全部通过；`npm run deploy` 上线成功（Version ID `bee09edc`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**（未撞缓存窗口）。
 
 ### Verification
 
