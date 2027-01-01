@@ -176,7 +176,7 @@
       <label class="ed-sync" title="编辑区滚动时预览区按比例跟随；仅本地保存偏好">
         <input type="checkbox" id="sync-scroll"><span>同步滚动</span>
       </label>
-      <div class="ed-tools">
+      <div class="ed-tools" id="ed-tools">
         <button type="button" data-cmd="h" title="标题" aria-label="标题">H</button>
         <button type="button" data-cmd="b" title="加粗" aria-label="加粗"><b>B</b></button>
         <button type="button" data-cmd="i" title="斜体" aria-label="斜体"><i>I</i></button>
@@ -194,6 +194,7 @@
         <span class="ed-sep" aria-hidden="true"></span>
         <button type="button" data-cmd="hr" title="分割线" aria-label="分割线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16"/></svg></button>
       </div>
+      <button type="button" class="ed-tools-toggle" id="ed-tools-toggle" aria-controls="ed-tools" aria-expanded="true" title="收起工具条" aria-label="收起工具条"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
     </div>
     <div class="ed-panes">
       <div class="pane left" data-pane="edit">
@@ -1304,6 +1305,25 @@ function insertAtCursor(text, into = S) {
     const btn = ev.target.closest('button[data-cmd]');
     if (btn && actions[btn.dataset.cmd]) actions[btn.dataset.cmd]();
   });
+})();
+
+/* 工具条收起/展开：窄屏（≤860px）默认收起，跨断点自动跟着切；手动点按钮可临时改。 */
+(function initToolbarToggle() {
+  const bar = document.querySelector('.ed-toolbar');
+  const btn = document.getElementById('ed-tools-toggle');
+  if (!bar || !btn) return;
+  const mq = window.matchMedia('(max-width: 860px)');
+  const set = (collapsed) => {
+    bar.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? '展开工具条' : '收起工具条';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  };
+  btn.addEventListener('click', () => set(!bar.classList.contains('collapsed')));
+  set(mq.matches);
+  mq.addEventListener('change', (e) => set(e.matches));
+  
 })();
 
 /* 编辑 / 预览标签切换：单一宽面，同一时刻只显示一个 */

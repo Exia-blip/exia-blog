@@ -150,6 +150,19 @@
 - 1440 浅/深 + 390 手机截图与 DOM 探针：工具栏高 51（桌面）/ 89（手机两行），工具槽 424×34，4 条分组线，零横向溢出；字号实测标题 18、标签 12、开关/标签页/工具 13、写作 15、预览 17。
 - `check:browser` 全部通过；`npm run deploy` 上线成功（Version ID `bee09edc`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**（未撞缓存窗口）。
 
+### Changed（2027-01-02 编辑器工具条收起/展开 + 窄屏自动切换）
+
+- **收起/展开按钮**（`public/editor.html`、`src/style.css`）：工具条右侧新增 `.ed-tools-toggle`（30×30，`aria-controls="ed-tools"`、`aria-expanded`、`title`/`aria-label` 随态切换「收起工具条 / 展开工具条」）；收起态 `.ed-toolbar.collapsed` 隐藏 `.ed-tools`、按钮吸右、箭头旋转 180°，焦点环与悬停沿用主色语言。
+- **窄屏自动切换**：`initToolbarToggle()` 以 `matchMedia('(max-width: 860px)')` 初始化并监听 `change`，≤860px 进入即收起、回宽屏自动展开；手动点按钮只改当前态，跨断点会被自动态接管。窄屏展开时按钮留在首行右侧（`order: 2; margin-left: auto`），工具槽独占第二行横滚（`order: 3`）。
+- **守卫**：`test-admin-ui.mjs` ⑪ 锁按钮标记、收起态隐藏、按钮尺寸、箭头翻转、窄屏 order 与自动切换接线；`verify-editor.mjs` 新增 6 条真机断言（桌面手动收起/展开、390 窄屏自动收起、窄屏手动展开不撑宽、回 1440 自动展开）。注入验红（收起态 `display:none→flex`、删 `change` 监听）各自变红后恢复。
+
+### Verification（2027-01-02 工具条收起/展开后）
+
+- `npm test` 全绿；`check:size` gzip **25557 / 26000 B**（较 25463 +94 B，仍低于 25900 目标 343 B）；TC-44 `--muted` 维持 159。
+- `scripts/verify-editor.mjs` 真机验证 **37 passed / 0 failed**（原 31 + 收起/展开 6 条）。
+- 1440 浅/深 + 390 截图与 DOM 探针：桌面展开工具槽 424×34、收起后工具栏 49px、按钮始终贴右（x=1354）；390 进入自动收起、手动展开后工具栏 89px、工具槽 322×34 内横滚（scrollW 422）、零横向溢出。
+- `check:browser` 全部通过。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

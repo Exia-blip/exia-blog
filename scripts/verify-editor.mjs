@@ -202,6 +202,40 @@ try {
   t('工具栏插入 mermaid 围栏', /```mermaid\n/.test(mmIns) && /graph TD/.test(mmIns), JSON.stringify(mmIns.slice(0, 40)));
   t('正文换行统一是 LF（不引入看不见的 \\r）', !mmIns.includes('\r'), 'CRLF found');
 
+  /* 工具条收起/展开：桌面手动切，窄屏自动收起/展开，跨断点自动跟随 */
+  const tbSt = async () =>
+    page.evaluate(() => {
+      const bar = document.querySelector('.ed-toolbar');
+      const tools = document.querySelector('.ed-tools');
+      const btn = document.getElementById('ed-tools-toggle');
+      return {
+        collapsed: bar.classList.contains('collapsed'),
+        toolsShown: getComputedStyle(tools).display !== 'none',
+        expanded: btn.getAttribute('aria-expanded'),
+        label: btn.getAttribute('aria-label'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+  const tb0 = await tbSt();
+  t('桌面默认展开工具条', !tb0.collapsed && tb0.toolsShown && tb0.expanded === 'true', JSON.stringify(tb0));
+  await page.click('#ed-tools-toggle');
+  const tb1 = await tbSt();
+  t('点收起按钮后工具条隐藏', tb1.collapsed && !tb1.toolsShown && tb1.expanded === 'false' && tb1.label === '展开工具条', JSON.stringify(tb1));
+  await page.click('#ed-tools-toggle');
+  const tb2 = await tbSt();
+  t('再点展开后工具条恢复', !tb2.collapsed && tb2.toolsShown && tb2.expanded === 'true' && tb2.label === '收起工具条', JSON.stringify(tb2));
+  await page.setViewport({ width: 390, height: 844 });
+  await new Promise((r) => setTimeout(r, 200));
+  const tb3 = await tbSt();
+  t('窄屏进入时自动收起', tb3.collapsed && !tb3.toolsShown && tb3.expanded === 'false' && !tb3.overflow, JSON.stringify(tb3));
+  await page.click('#ed-tools-toggle');
+  const tb4 = await tbSt();
+  t('窄屏手动展开后工具条可见且不撑宽页面', !tb4.collapsed && tb4.toolsShown && tb4.expanded === 'true' && !tb4.overflow, JSON.stringify(tb4));
+  await page.setViewport({ width: 1440, height: 900 });
+  await new Promise((r) => setTimeout(r, 200));
+  const tb5 = await tbSt();
+  t('回宽屏自动展开', !tb5.collapsed && tb5.toolsShown && tb5.expanded === 'true', JSON.stringify(tb5));
+
   /* 预览里的 mermaid 应该被渲染出来 */
   await page.evaluate(() => {
     window.monaco.editor.getModels()[0].setValue('```mermaid\ngraph TD\n  A[开始] --> B[结束]\n```\n');
