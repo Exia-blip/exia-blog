@@ -131,6 +131,7 @@
 
 - `npm test` 全绿（含 hidden-guard --check、check-pitfalls）；`check:browser` 全部通过；`check:size` gzip **25982 / 26000 B（余 18 B）**。
 - 截图与 DOM 探针：媒体 1440 浅/深 6 列（卡宽 162 / 缩略图高 108、三格概览同一行 top=210）、390 手机 2 列、零按钮、零横向溢出；日志 1440 浅/深 + 390 手机零溢出（表格在 `.sv-table-wrap` 内横滚），chip 点击 + 关键词过滤后可见行与计数同步、无匹配显示提示。
+- `npm run deploy` 上线成功（Version ID `0370b44a`）；部署后即时复跑 `check:live` **167/0 + sitemap 13/0 全绿**（未撞缓存窗口）。
 
 ### Verification
 
