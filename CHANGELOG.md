@@ -161,7 +161,7 @@
 - `npm test` 全绿；`check:size` gzip **25557 / 26000 B**（较 25463 +94 B，仍低于 25900 目标 343 B）；TC-44 `--muted` 维持 159。
 - `scripts/verify-editor.mjs` 真机验证 **37 passed / 0 failed**（原 31 + 收起/展开 6 条）。
 - 1440 浅/深 + 390 截图与 DOM 探针：桌面展开工具槽 424×34、收起后工具栏 49px、按钮始终贴右（x=1354）；390 进入自动收起、手动展开后工具栏 89px、工具槽 322×34 内横滚（scrollW 422）、零横向溢出。
-- `check:browser` 全部通过。
+- `check:browser` 全部通过；`npm run deploy` 上线成功（Version ID `aace27bb`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**。
 
 ### Verification
 
