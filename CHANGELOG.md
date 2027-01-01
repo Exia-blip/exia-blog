@@ -154,6 +154,7 @@
 
 - `npm test` 全绿（TC-06 100 条不涨）；`check:browser` 22 组通过 0 失败；CSS gzip **25810 / 26000 B**（余 190 B）。
 - 注入验红：删 1 条 `-sm` 变量 → P-153 计数断言变红（7≠8），恢复后绿。手机 390 首页/归档浅深截图与 1440 对照视觉无损。
+- `npm run deploy` 上线成功（Version ID `cb1070be`，asset version `myddfdr3`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**；线上 CSS 含 899 分流、`-sm` 图 200 可达。
 
 ### Verification（2027-01-02 横滚渐变提示后）
 
