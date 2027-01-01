@@ -135,8 +135,10 @@ export const TOK_EXCEPTION = Object.freeze({
        `.theme-btn` 与 `.theme-pop`/`tp-*` 共带走 7 处 --muted 消费，降到 156。
        2027-01-02 阶段 B 媒体库网格与日志筛选增强，新增 `.adm-media-code/.adm-media-time`、
        `.adm-audit-n`、`.adm-audit-count` 三处次要文字色，以及筛选无结果的
-       `.adm-audit-none td` 一处，回到 160。 */
-    sites: 160,
+       `.adm-audit-none td` 一处，回到 160。
+       2027-01-02 阶段 C 编辑器工具条：`.ed-tools button` 图标字色由 --muted 提到
+       --fg-soft（工具按钮要一眼可辨），少一处，降到 159。 */
+    sites: 159,
   },
 });
 

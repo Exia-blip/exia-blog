@@ -14,6 +14,17 @@ import { report } from './pitfall-check.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const css = readFileSync(join(ROOT, 'public/style.css'), 'utf8');
+/* 按花括号配平取顶层 @media 块：产物去掉缩进后，所有闭括号都在行首，`\n\}` 会提前截断。 */
+const atBlock = (head) => {
+  const i = css.indexOf(head);
+  if (i < 0) return '';
+  let d = 0;
+  for (let j = css.indexOf('{', i); j < css.length; j++) {
+    if (css[j] === '{') d++;
+    else if (css[j] === '}' && --d === 0) return css.slice(i, j + 1);
+  }
+  return '';
+};
 const app = readFileSync(join(ROOT, 'public/app.js'), 'utf8');
 const post = readFileSync(join(ROOT, 'public/post.html'), 'utf8');
 const indexHtml = readFileSync(join(ROOT, 'public/index.html'), 'utf8');
@@ -250,12 +261,12 @@ t('P3-18 基础层首页卡 hover 只换边框与底色（主题那档的位移�
   assert.ok(/background:\s*var\(--bg-soft\)/.test(hv), 'hover 没有底色反馈');
   assert.ok(/border-color:\s*color-mix\(in srgb, var\(--accent\) 32%/.test(hv), 'hover 没有边框加深');
   /* 位移撤掉后，触屏段那条 transform:none 就是死规则，不能留着装样子 */
-  const touch = css.match(/@media \(hover: none\) and \(pointer: coarse\) \{[\s\S]*?\n\}/)?.[0] || '';
+  const touch = atBlock('@media (hover: none) and (pointer: coarse) {');
   assert.ok(!/main\.home \.post-card:hover/.test(touch), '触屏段还在覆盖已不存在的位移');
 }, 'P-122');
 
 t('P3-19 打印：代码块浅灰底，token 洗白后仍划得出边界', () => {
-  const pr = css.match(/@media print \{[\s\S]*?\n\}/)?.[0] || '';
+  const pr = atBlock('@media print {');
   const block = pr.match(/\.md pre\.code-block\s*\{([^}]*)\}/)?.[1] || '';
   assert.ok(/background:\s*#f5f5f5\s*!important/.test(block), '打印代码块没有浅灰底（和纸面融成一片）');
   assert.ok(/--bg-soft:\s*#fff\s*!important/.test(pr), 'token 洗白段没了（浅灰底的前提）');

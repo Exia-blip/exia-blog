@@ -130,4 +130,26 @@ assert.ok(!/<link rel="stylesheet" href="\/style\.css">/.test(stats), '统计页
 assert.match(adminUi, /throw new Error\('ASSET_HASH\["style\.css"\] 缺失/, 'styleCssLink 缺哈希时未抛错');
 ok('⑨ 后台/统计页样式表版本化（?v= + integrity），不吃 5 分钟旧缓存');
 
+// ⑩ 编辑器工具条分组 + 字号层级（阶段 C）
+assert.equal((editor.match(/<span class="ed-sep" aria-hidden="true"><\/span>/g) || []).length, 4, '工具条应有 4 处分组分隔');
+assert.equal((editor.match(/data-cmd="/g) || []).length, 12, '工具条命令按钮数量变了');
+assert.equal((editor.match(/data-cmd="[a-z]+"[^>]*aria-label="/g) || []).length, 12, '工具按钮都应有 aria-label');
+assert.match(css, /\.ed-tools \{[^}]*margin-left: auto[^}]*border: 1px solid var\(--line\)[^}]*background: var\(--card\)/, '工具条未收成右侧卡槽');
+assert.match(css, /\.ed-sep \{[^}]*width: 1px; height: 16px;[^}]*background: var\(--line\)/, '分组竖线缺失');
+assert.match(css, /\.ed-tools button:focus-visible \{[^}]*outline: 2px solid var\(--accent\)/, '工具按钮缺键盘焦点环');
+assert.match(css, /@media \(max-width: 860px\) \{[\s\S]*?\.ed-tools \{[^}]*overflow-x: auto[^}]*width: 100%; margin-left: 0/, '窄屏工具条未独占一行横滚');
+const sizeOf = (re, sel) => {
+  const m = css.match(re);
+  assert.ok(m, `找不到 ${sel} 的字号规则`);
+  return Number(m[1]);
+};
+assert.equal(sizeOf(/\.title-input \{[^}]*font-size: (\d+)px/, '.title-input'), 18, '文章标题应为 18px（主标题层级）');
+assert.equal(sizeOf(/#md-input \{[^}]*font-size: ([\d.]+)px/, '#md-input'), 15, '写作区应为 15px');
+assert.equal(sizeOf(/\.ed-tab \{[^}]*font-size: (\d+)px/, '.ed-tab'), 13, '标签页应为 13px');
+assert.equal(sizeOf(/\.ed-tools button \{[^}]*font-size: (\d+)px/, '.ed-tools button'), 13, '工具按钮应为 13px');
+assert.equal(sizeOf(/\.pub-switch, \.pub-time \{[^}]*font-size: (\d+)px/, '.pub-switch'), 13, '开关行应为 13px');
+assert.equal(sizeOf(/\.publish-card \.field label \{[^}]*font-size: (\d+)px/, '.publish-card label'), 12, '字段标签应为 12px');
+assert.equal(sizeOf(/\.pub-time > label, \.pub-time > span:first-child \{[^}]*font-size: (\d+)px/, '.pub-time label'), 12, '定时标签应为 12px');
+ok('⑩ 编辑器工具条分组卡槽 + 字号层级 18/15/13/12');
+
 console.log(`\nadmin ui: ${pass} passed`);

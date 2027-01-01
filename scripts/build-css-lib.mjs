@@ -7,7 +7,7 @@
  *   单双引号与反斜杠转义一起处理。
  */
 
-/** 剥掉注释，顺带清掉「注释独占整行」留下的空行与行尾空白 */
+/** 剥掉注释，并压掉行首缩进、行尾空白与空行（浏览器不需要缩进，可读性靠 src 源文件） */
 export function stripCssComments(css) {
   let out = '';
   let i = 0;
@@ -43,8 +43,9 @@ export function stripCssComments(css) {
     i++;
   }
   return out
+    .replace(/^[ \t]+/gm, '')
     .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\n{2,}/g, '\n')
     .replace(/\s+$/, '\n');
 }
 

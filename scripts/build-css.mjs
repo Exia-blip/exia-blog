@@ -50,4 +50,4 @@ if (process.argv.includes('--check')) {
 writeFileSync(OUT, out, 'utf8');
 const before = Buffer.byteLength(src);
 const after = Buffer.byteLength(out);
-console.log(`[css] 写入 public/style.css · ${before} B → ${after} B（剥掉 ${before - after} B 注释）`);
+console.log(`[css] 写入 public/style.css · ${before} B → ${after} B（剥注释 + 压空白，少 ${before - after} B）`);

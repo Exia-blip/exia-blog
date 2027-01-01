@@ -153,8 +153,14 @@ await t('读数行比 h1 小一档（≥8px 落差）', () => {
 });
 
 await t('读数行只在文章头出现一处规则', () => {
-  // 只数 `.post-stat {` 本体；`.post-stat i {` 是子规则，算进来会误报（第一版就这么红了一次）
-  const rules = (css.match(/^\.post-stat \{/gm) || []).length;
+  // 只数顶层 `.post-stat {` 本体；`.post-stat i {` 是子规则，媒体查询里的窄屏覆盖也不算重复定义。
+  // 产物去缩进后媒体块内规则也在行首，不能再靠 `^` 区分层级，按花括号深度数。
+  let rules = 0;
+  for (let i = 0, d = 0; i < css.length; i++) {
+    if (d === 0 && (i === 0 || css[i - 1] === '\n') && css.startsWith('.post-stat {', i)) rules++;
+    if (css[i] === '{') d++;
+    else if (css[i] === '}') d--;
+  }
   assert.equal(rules, 1, `.post-stat 本体规则出现 ${rules} 次，重复定义会互相覆盖`);
   assert.equal((idx.match(/class="post-stat"/g) || []).length, 1, '模板里出现多处读数行');
 });
