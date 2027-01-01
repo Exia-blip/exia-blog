@@ -108,6 +108,17 @@
 - `npm test` 398 绿；`check:browser` 14 组全绿；`hidden-guard --check` 与 `check-pitfalls` 全绿；CSS gzip **25610 / 26000 B（余 390 B）**。
 - 1440 浅/深两态 + 390 手机截图逐页核对；浏览器实测日志筛选 chips 点击后仅目标动作行可见。
 
+### Changed（2027-01-02 后台阶段 B：工作台指标卡重构）
+
+- **主指标大卡 + 次要指标紧凑行**：原来 5 张等宽 KPI 里两张 0 值也占大位，视线被平摊。现改为「已发布文章」独占主卡（40px 主色数字 + 右侧「管理文章 →」直达），待审核 / 待发布 / 今日浏览 / 友链在线四项收进一条细线分隔的紧凑指标带（22px 数字）；0 值数字 `.dash-kpi.zero` 弱化，900px 以下紧凑行折 2×2，480px 以下缩字号。
+- **待办直达**：`todoBar` 只有非零待办渲染主色带下划线的可点数字（直达对应管理页），0 值只报事实不诱导点击；待审评论链接显式指向 `/admin/comments?status=pending`。
+- **守卫**：`test-admin-nav.mjs` / `test-admin-extras.mjs` / `test-admin-atoms.mjs` 锁主卡与紧凑行结构、4 项数量、非零直达与 0 值无链接；注入验红（把 `.dash-kpi-strip` 改名、待办恢复全量出链接）均正确变红。
+
+### Verification（2027-01-02 后台阶段 B 后）
+
+- `npm test` 全绿；`check:browser` 14 组全绿；CSS gzip **25703 / 26000 B（余 297 B）**；TC-44 `--muted` 消费点 156 不变。
+- 1440 浅/深两态 + 390 手机截图与 DOM 探针核对：主卡 1030×134、紧凑行 1030×99、四项各 257px、0 值无链接、三态零横向溢出；非零待办链接主色带下划线。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

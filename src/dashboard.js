@@ -23,7 +23,7 @@ import { dayCN } from './stats.js';
    队列全量（`kpi.queue`）故意不在这张表里 —— 它只回答「队列有多长」，
    出现在待办条就是把两个问题混成一个。 */
 export const TODOS = [
-  { key: 'cmtPending', from: 'kpi', label: '待审评论', href: '/admin/comments', window: null, total: '未结项全量：不处理就一直挂着' },
+  { key: 'cmtPending', from: 'kpi', label: '待审评论', href: '/admin/comments?status=pending', window: null, total: '未结项全量：不处理就一直挂着' },
   { key: 'queueToday', from: 'kpi', label: '24h 内待发', href: '/admin/queue', window: '24h' },
   { key: 'friendDown', from: 'sys', label: '友链异常', href: '/admin/friends', window: null, total: '未结项全量：探测失败即算，不按天数归零' },
   /* 这条原本写的是 label「通知失败」+ 无窗口声明，但 `kpi.notifyFail` 取自
@@ -35,13 +35,25 @@ export const TODOS = [
 
 export function renderDashboard({ site = {}, user = {}, kpi = {}, recent = [], sys = {}, nav = null }) {
   const n = (v) => (v === undefined || v === null ? '—' : String(v));
-  const cards = [
-    { label: '已发布文章', value: kpi.posts, sub: '公开且已到点' },
-    { label: '待审核', value: kpi.pending, sub: '投稿等放行', key: 'pending' },
-    { label: '待发布', value: kpi.queue, sub: '定时队列里' },
-    { label: '今日浏览', value: kpi.pv, sub: `独立访客 ${n(kpi.uv)}` },
-    { label: '友链在线', value: kpi.friendsUp, sub: kpi.friendsTotal != null ? `共 ${kpi.friendsTotal} 条` : '' },
+  /* 主卡只留「已发布文章」回答站点规模，其余四项收进紧凑指标带（阶段 B）。
+     5 张等宽卡时两张 0 值也占大位，视线被平摊；非零项各自可点直达管理页，
+     0 值与「—」只做展示，不诱导点进空列表。 */
+  const hero = { label: '已发布文章', value: kpi.posts, sub: '公开且已到点' };
+  const minor = [
+    { label: '待审核', value: kpi.pending, sub: '投稿等放行', href: '/admin/review' },
+    { label: '待发布', value: kpi.queue, sub: '定时队列里', href: '/admin/queue' },
+    { label: '今日浏览', value: kpi.pv, sub: `独立访客 ${n(kpi.uv)}`, href: '/admin/stats' },
+    { label: '友链在线', value: kpi.friendsUp, sub: kpi.friendsTotal != null ? `共 ${kpi.friendsTotal} 条` : '', href: '/admin/friends' },
   ];
+  const miniOf = (c) => {
+    const body = `<span class="dash-kpi-l">${esc(c.label)}</span>
+          <strong class="dash-kpi-v">${n(c.value)}</strong>
+          <span class="dash-kpi-s">${esc(c.sub)}</span>`;
+    const cls = `dash-kpi${c.value === 0 ? ' zero' : ''} dash-kpi-mini`;
+    return c.href && Number(c.value) > 0
+      ? `<a class="${cls} dash-kpi-link" href="${c.href}">${body}</a>`
+      : `<div class="${cls}">${body}</div>`;
+  };
 
   // 待审 / 驳回优先于「公开」：审核态没过，列表里的「公开」是误导。
   const postFlag = (p) => {
@@ -97,15 +109,17 @@ export function renderDashboard({ site = {}, user = {}, kpi = {}, recent = [], s
   </div>
   <div class="admin-view-body">
     ${todosHtml}
-    <div class="dash-kpis">${cards
-      .map(
-        (c) => `${c.key === 'pending' && c.value > 0 ? '<a class="dash-kpi dash-kpi-link" href="/admin/review">' : `<div class="dash-kpi${c.value === 0 ? ' zero' : ''}">`}
-          <span class="dash-kpi-l">${esc(c.label)}</span>
-          <strong class="dash-kpi-v">${n(c.value)}</strong>
-          <span class="dash-kpi-s">${esc(c.sub)}</span>
-        ${c.key === 'pending' && c.value > 0 ? '</a>' : '</div>'}`
-      )
-      .join('')}</div>
+    <div class="dash-kpis">
+      <a class="dash-kpi${hero.value === 0 ? ' zero' : ''} dash-kpi-hero" href="/editor?panel=posts">
+        <span class="dash-kpi-main">
+          <span class="dash-kpi-l">${esc(hero.label)}</span>
+          <strong class="dash-kpi-v">${n(hero.value)}</strong>
+          <span class="dash-kpi-s">${esc(hero.sub)}</span>
+        </span>
+        <span class="dash-kpi-go">管理文章 →</span>
+      </a>
+      <div class="dash-kpi-strip">${minor.map(miniOf).join('')}</div>
+    </div>
   </div>
 </div>
 

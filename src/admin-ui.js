@@ -83,7 +83,11 @@ export function todoBar(items = []) {
       <div class="sv-summary-main">
         <strong>${total > 0 ? `今天要做的 ${total} 件` : '今天没有待办'}</strong>
         <span>${items
-          .map((t) => `${esc(t.label)} <a href="${esc(t.href)}">${val(t.v)}</a>`)
+          .map((t) => {
+            const v = val(t.v);
+            /* 非零才是待办，给可点直达链接；0 只报事实，不引导点进空列表。 */
+            return `${esc(t.label)} ${v > 0 ? `<a href="${esc(t.href)}">${v}</a>` : v}`;
+          })
           .join(' · ')}</span>
       </div>
     </div>`;

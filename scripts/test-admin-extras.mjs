@@ -60,8 +60,12 @@ assert.ok(auditMulti.includes('adm-audit-filters') && auditMulti.includes('data-
 assert.ok(auditMulti.includes('tr.hidden =') && /tr data-audit-act=/.test(auditMulti),
   '筛选应按动作切换 tr.hidden');
 const adminCss = readFileSync('src/style.css', 'utf8');
-assert.ok(/\.stat-page \.sv-empty::before/.test(adminCss) && /dash-kpi\.zero/.test(adminCss),
-  '后台行/空态/主次卡语言丢失');
+assert.ok(/\.stat-page \.sv-empty::before/.test(adminCss)
+  && /\.stat-page \.dash-kpi\.zero \.dash-kpi-v/.test(adminCss)
+  && /\.stat-page \.dash-kpi-hero/.test(adminCss)
+  && /\.stat-page \.dash-kpi-strip/.test(adminCss)
+  && /\.stat-page \.sv-summary a/.test(adminCss),
+  '后台行/空态/主次卡/待办直达语言丢失');
 ok('审计页渲染：转义、动作名、空态无脏值 + 筛选芯片');
 
 const hist = renderHistory({
@@ -121,8 +125,11 @@ ok('评论管理：四态过滤、层级、通知三态与汇总数字');
 const dashTodo = renderDashboard({ site: {}, kpi: { cmtPending: 3, queue: 20, queueToday: 2, notifyFail: 1 }, sys: { friendDown: 1 } });
 assert.ok(dashTodo.includes('今天要做的 7 件'), '四个数字要相加，且队列只算 24h 内（20 不计入）');
 assert.ok(!dashTodo.includes('要做的 25 件'), '待办条不能吃队列全量');
-assert.ok(dashTodo.includes('/admin/comments') && dashTodo.includes('/admin/queue') && dashTodo.includes('/admin/friends'));
+assert.ok(dashTodo.includes('/admin/comments?status=pending') && dashTodo.includes('/admin/queue') && dashTodo.includes('/admin/friends'),
+  '待审待办应直达待审过滤');
+assert.ok(/<a href="\/admin\/comments\?status=pending">3<\/a>/.test(dashTodo), '非零待办数字应是可点直达链接');
 const dashClean = renderDashboard({ site: {}, kpi: { cmtPending: 0, queue: 0, queueToday: 0, notifyFail: 0 }, sys: { friendDown: 0 } });
+assert.ok(!/<a href="[^"]*">0<\/a>/.test(dashClean), '全零待办不该做成可点链接');
 assert.ok(dashClean.includes('今天没有待办'), '全零要明确说没有待办');
 assert.ok(!dashClean.includes('要做的 0 件'));
 assert.ok(!/undefined|NaN/.test(renderDashboard({})), '缺数据不许漏脏值');

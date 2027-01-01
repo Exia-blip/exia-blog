@@ -13,7 +13,7 @@ export const ASSET_HASH = {
   'md.js': { v: '156bb09552', i: 'sha384-5x30YCcd8uDb9p+Q5rwH2TJAD02L6EkhaNgDIRoU/e/8A/iy1GZe69vi+VKdAZTX' },
   'music.js': { v: 'ea3b3c7ca7', i: 'sha384-Scn4sRjPqM9W1TaddRSel18qtZYnuwJPmC9SenjfHS20tKAe5tHchtLTWbx5n9Di' },
   'pjax.js': { v: '67cd670da8', i: 'sha384-xjcUSERGosZMfI/qF46nH19rGRRVEzxUBhfy7rEKB1lp1rk8iApVppzkWzsbJujp' },
-  'style.css': { v: 'b3a90e2370', i: 'sha384-QWPG2SuL6HDTM8/9qk70rXJcSUy2j2vJ02SCtrhaMxFNI14W/OoY5a3BW7fvtqxS' },
+  'style.css': { v: '23e73c57f5', i: 'sha384-jjenHAwhIkS99KzIlE4B2735O+2zHDBS3vCphdiCi9OcJ18VUruZiJIQpAJVWGMS' },
   'theme.js': { v: '9e5cf6ec47', i: 'sha384-d+mBRsoA8VgODN+XeQL+OK4hVzLq6IGWBBgPWwUYJTFA56x32OyECKKSIOIQiKL/' },
   'vendor/mermaid.min.js': { v: '07e37dfa97', i: 'sha384-o+g/BxPwhi0C3RK7oQBxQuNimeafQ3GE/ST4iT2BxVI4Wzt60SH4pq9iXVYujjaS' },
 };

@@ -265,6 +265,14 @@ assert.ok(dash.includes('dash-flag-link') && dash.includes('待审'), '待审稿
 assert.ok(dash.includes('sv-pill bad') && dash.includes('驳回'), '驳回稿要有独立徽标，不能显示成公开');
 assert.ok(dash.includes('sv-pill ok') && dash.includes('>公开</span>'), '公开稿要用语义徽章，不是灰字');
 assert.ok(dash.includes('dash-kpi zero'), '0 值指标卡要弱化，别和有效数字抢视线');
+/* 阶段 B：主指标大卡 + 次要指标紧凑行（不再 5 张等宽卡），0 值不诱导点击，
+   非零项各自直达管理页。判据锁具体元素与 href，侧栏里的同名链接不算数。 */
+assert.ok(dash.includes('dash-kpi-hero') && dash.includes('dash-kpi-strip'), '工作台指标应分主卡与紧凑行');
+assert.equal((dash.match(/class="dash-kpi[^"]*dash-kpi-mini/g) || []).length, 4, '次要指标应恰好 4 项');
+assert.ok(dash.includes('管理文章 →'), '主指标卡应给出管理文章直达');
+assert.ok(/<a class="dash-kpi[^"]*dash-kpi-link" href="\/admin\/queue">/.test(dash), '非零待发布应直达队列');
+assert.ok(/<div class="dash-kpi zero dash-kpi-mini">\s*<span class="dash-kpi-l">待审核/.test(dash),
+  '0 值指标不该做成可点链接');
 assert.ok(dash.includes('11-22 09:00'), '最近编辑时间要按北京时间显示（库里 01:00 → 09:00）');
 assert.ok(!dash.includes('会话'), '运行状态不能写没查过的会话结论');
 // 数据口径：KPI SQL 与公开闸门同口径，否则待审稿会混进「已发布」

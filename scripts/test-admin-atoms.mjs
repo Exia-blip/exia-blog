@@ -114,6 +114,8 @@ t('A-12 todoBar 数字相加，零也照样列出来', () => {
   assert.match(text(out), /今天要做的 3 件/);
   /* 0 必须显示：藏起来读者就分不清「这项是 0」和「这项没接上」。 */
   assert.match(text(out), /通知失败 0/);
+  assert.match(out, /<a href="\/admin\/comments\?status=pending">3<\/a>/, '非零待办数字应直达对应过滤页');
+  assert.doesNotMatch(out, /<a href="[^"]*">0<\/a>/, '0 值只报事实，不该做成可点链接');
 });
 
 t('A-13 todoBar 全零说「今天没有待办」，不写「要做的 0 件」', () => {
