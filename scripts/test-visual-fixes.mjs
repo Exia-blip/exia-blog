@@ -392,6 +392,20 @@ t('夜读横幅语言：四处共用 --bn-skin，文章抬头也是同款横幅'
     const h = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
     assert.equal(h, m[2], `${m[1]} 的 ?v=${m[2]} 与文件字节不符（应为 ${h}）`);
   }
+  /* 窄屏分流（2027-01-02）：≤899px 媒体查询把 4 个 URL 变量换成 -sm 图，
+     浅/深两主题各 4 条；大屏仍是 1920 原图。8 条少一条 = 某主题某页漏小图。 */
+  const smQ = css.match(/@media \(max-width: 899px\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(smQ.includes('--bn-hero') && smQ.includes('--bn-arch') && smQ.includes('--bn-friends') && smQ.includes('--bn-post'),
+    '窄屏分流媒体查询缺 URL 变量');
+  assert.equal((smQ.match(/-sm\.webp/g) || []).length, 8, `-sm 图应出现 8 条（4 图 × 浅深两主题），实际 ${(smQ.match(/-sm\.webp/g) || []).length}`);
+  /* 覆盖块选择器必须压过基底/暗色块：:root[data-theme]=(0,2,0)、
+     :root[data-theme][data-mode]=(0,3,0)（:root 与属性各算 class 级），
+     html:root 只有 (0,1,1) 会输——实测漏过；html:root:root=(0,2,1)、
+     加 [data-mode]=(0,3,1) 才压得住。不写 [data-theme]，TC-06 计数不涨。 */
+  assert.ok(/html:root:root \{ --bn-hero:/.test(smQ), '浅色覆盖块特异性不足（须 html:root:root）');
+  assert.ok(/html:root:root\[data-mode="dark"\] \{ --bn-hero:/.test(smQ), '暗色覆盖块特异性不足（须 html:root:root[data-mode="dark"]）');
+  assert.ok(!smQ.includes('[data-theme='), '分流块不许带 [data-theme]，TC-06 骨架计数会涨');
+  assert.ok(!/-sm\.webp/.test(css.slice(0, css.indexOf('@media (max-width: 899px)'))), '大屏基底变量不该直接吃 -sm 图');
 }, 'P-153');
 
 console.log(fails.length ? `\n✗ ${fails.length} 项视觉修复断言失败` : '');

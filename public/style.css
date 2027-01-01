@@ -1876,6 +1876,10 @@ color-scheme: light;
 --bn-post: url("/banners/post-bg.webp?v=a2a074ed");
 color-scheme: dark;
 }
+@media (max-width: 899px) {
+html:root:root { --bn-hero: url("/banners/home-hero-light-sm.webp?v=2aee90ff"); --bn-arch: url("/banners/archive-banner-light-sm.webp?v=7bbd7627"); --bn-friends: url("/banners/friends-banner-light-sm.webp?v=a888b315"); --bn-post: url("/banners/post-bg-light-sm.webp?v=7e38e07a"); }
+html:root:root[data-mode="dark"] { --bn-hero: url("/banners/home-hero-sm.webp?v=530444bc"); --bn-arch: url("/banners/archive-banner-sm.webp?v=b5e7971e"); --bn-friends: url("/banners/friends-banner-sm.webp?v=663c1113"); --bn-post: url("/banners/post-bg-sm.webp?v=7279ca8a"); }
+}
 :root[data-theme="anzhiyu"] body {
 background:
 radial-gradient(1100px 520px at 8% -6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),

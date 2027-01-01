@@ -2328,6 +2328,17 @@ nav.top a:active, .pagination .btn:active, .back-top:active { transform: scale(.
   --bn-post: url("/banners/post-bg.webp?v=a2a074ed");
   color-scheme: dark;
 }
+/* 横幅小屏分流（2027-01-02）：≤899px 改吃 960 宽 -sm 图（体积 34-43%），
+   大屏仍吃 1920 原图。不用 image-set——它的 1x/2x 是分辨率维度，手机
+   DPR≥2 会选中 2x 大图档，按视口分流只能覆盖变量。
+   选择器用 html:root:root 而非带主题属性：基底 :root[data-theme] 是 (0,2,0)
+   （:root 与属性各算一个 class 级），html:root 只有 (0,1,1) 会输——第一版就
+   这么漏的；html:root:root=(0,2,1) / 加 [data-mode]=(0,3,1) 才压得住。
+   不写 [data-theme]，TC-06 骨架计数不涨。 */
+@media (max-width: 899px) {
+  html:root:root { --bn-hero: url("/banners/home-hero-light-sm.webp?v=2aee90ff"); --bn-arch: url("/banners/archive-banner-light-sm.webp?v=7bbd7627"); --bn-friends: url("/banners/friends-banner-light-sm.webp?v=a888b315"); --bn-post: url("/banners/post-bg-light-sm.webp?v=7e38e07a"); }
+  html:root:root[data-mode="dark"] { --bn-hero: url("/banners/home-hero-sm.webp?v=530444bc"); --bn-arch: url("/banners/archive-banner-sm.webp?v=b5e7971e"); --bn-friends: url("/banners/friends-banner-sm.webp?v=663c1113"); --bn-post: url("/banners/post-bg-sm.webp?v=7279ca8a"); }
+}
 
 /* 背景：顶部两层柔光，像贴了一层雾 */
 :root[data-theme="anzhiyu"] body {
