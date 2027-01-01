@@ -148,6 +148,7 @@
 - `npm test` 全绿（含新增 ⑫ 断言：盖板 local + 阴影 scroll 层序、卡色盖板、右缘阴影）；注入把 local 改 scroll 后断言正确变红，恢复后全绿。
 - 四宽度真机探针：900 放得下（504=504）阴影自动不出现；390/360/320 可滚（422 > 320/290/250），右缘卡色渐隐 + 阴影显示，滚到最右后左缘露出、右缘消失；4 层 background、`local, local, scroll, scroll` 附件实测正确，页面零横向溢出。
 - `check:browser` 全部通过；CSS gzip **25652 / 26000 B**（余 348 B）。
+- `npm run deploy` 上线成功（Version ID `57710c06`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**。
 
 ### Verification（2027-01-02 阶段 C 后）
 
