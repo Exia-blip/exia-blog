@@ -1,10 +1,10 @@
 # Changelog
 
-本文件记录 `Exia-blip/exia-blog` 的实质变更。版本真源为 git tag + GitHub Release（当前最新 tag：`v1.2.16`），`package.json` 的 `version` 不参与发版。风格与封面的详细设计过程见 [`docs/NIGHT-ATELIER-CHANGES.md`](docs/NIGHT-ATELIER-CHANGES.md)。
+本文件记录 `Exia-blip/exia-blog` 的实质变更。版本真源为 git tag + GitHub Release（当前最新 tag：`v1.2.17`），`package.json` 的 `version` 不参与发版。风格与封面的详细设计过程见 [`docs/NIGHT-ATELIER-CHANGES.md`](docs/NIGHT-ATELIER-CHANGES.md)。
 
-## [Unreleased] — 2026-12-27
+## [v1.2.17] — 2027-01-02
 
-对应 `v1.2.16` 之后的 9 次提交（`e96bc3d` .. `8b1f840`）：全站动漫插画封面体系、唯一风格「夜读 · Night Atelier」落地，以及 README 全量重写。
+对应 `v1.2.16` 之后的 40 次提交（`e96bc3d` .. `8dafa34`）：全站动漫插画封面体系、唯一风格「夜读 · Night Atelier」落地（浅/深双版横幅）、部署闸门补体检、读者侧与后台的多轮美化、编辑器工具条重构与收起/展开。
 
 ### Added
 
