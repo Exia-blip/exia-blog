@@ -1568,7 +1568,12 @@ body.editor-page, body.stat-page {
    避免工具卡被压到内部折两行、标签页文字竖排。≤860 的自动收起阈值不变。 */
 @media (max-width: 1060px) {
   .ed-toolbar { flex-wrap: wrap; row-gap: 6px; }
-  .ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; }
+  /* 滚动提示：盖板随内容滚（local）盖住固定阴影（scroll），只有该方向真可滚才露出边缘渐隐 */
+  .ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; background:
+    linear-gradient(90deg,var(--card) 30%,rgba(0,0,0,0)) left/18px 100% no-repeat local,
+    linear-gradient(270deg,var(--card) 30%,rgba(0,0,0,0)) right/18px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.18),rgba(0,0,0,0)) left/12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.18),rgba(0,0,0,0)) right/12px 100% no-repeat scroll; }
   .ed-tools-toggle { order: 2; margin-left: auto; }
   .ed-tools::-webkit-scrollbar { display: none; }
 }

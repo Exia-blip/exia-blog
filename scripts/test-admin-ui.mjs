@@ -149,6 +149,11 @@ assert.match(editor, /matchMedia\('\(max-width: 860px\)'\)/, '工具条未按窄
 assert.match(editor, /mq\.addEventListener\('change', \(e\) => set\(e\.matches\)\)/, '跨断点未自动更新收起态');
 assert.match(editor, /btn\.addEventListener\('click', \(\) => set\(!bar\.classList\.contains\('collapsed'\)\)\)/, '收起按钮未接点击切换');
 ok('⑪ 工具条收起/展开 + 窄屏自动切换');
+// ⑫ 窄屏横滚渐变提示：盖板 local + 阴影 scroll，只有真可滚才露出边缘渐隐
+assert.match(css, /@media \(max-width: 1060px\) \{[\s\S]*?\.ed-tools \{[^}]*overflow-x: auto[^}]*no-repeat local,[^}]*no-repeat local,[^}]*no-repeat scroll,[^}]*no-repeat scroll/, '横滚渐变提示缺失或 local/scroll 层序不对');
+assert.match(css, /@media \(max-width: 1060px\) \{[\s\S]*?linear-gradient\(90deg,var\(--card\) 30%[^}]*left\/18px/, '左侧盖板必须用卡色渐隐，硬色会撞两主题');
+assert.match(css, /@media \(max-width: 1060px\) \{[\s\S]*?radial-gradient\(farthest-side at 100% 50%,rgba\(0,0,0,\.18\)[^}]*right\/12px/, '右侧阴影缺失');
+ok('⑫ 横滚边缘渐变提示（盖板 local + 阴影 scroll）');
 const sizeOf = (re, sel) => {
   const m = css.match(re);
   assert.ok(m, `找不到 ${sel} 的字号规则`);
