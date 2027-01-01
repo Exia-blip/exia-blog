@@ -174,6 +174,7 @@
 
 - `npm test` 全绿；CSS gzip **25551 / 26000 B**（比上一版还少 6 B）；`check:browser` 全部通过；`verify-editor.mjs` **38 passed / 0 failed**。
 - 17 个宽度实测（1440 → 320）：1440–1100 单行 51px；1024–861 两行 89px、工具槽单行 34px、完整容纳；860–480 自动收起、展开后两行、≥560 无横滚；480–320 自动收起、展开后 tool slot 横滚 422px、按钮 30×28、分隔 1px、无页面溢出。
+- `npm run deploy` 上线成功（Version ID `4d85619d`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**。
 
 ### Verification
 
