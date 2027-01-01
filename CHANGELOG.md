@@ -196,6 +196,20 @@
 - 17 个宽度实测（1440 → 320）：1440–1100 单行 51px；1024–861 两行 89px、工具槽单行 34px、完整容纳；860–480 自动收起、展开后两行、≥560 无横滚；480–320 自动收起、展开后 tool slot 横滚 422px、按钮 30×28、分隔 1px、无页面溢出。
 - `npm run deploy` 上线成功（Version ID `4d85619d`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**。
 
+### Changed（2027-01-02 横幅 preload：CSS 背景图提前进下载队列）
+
+- 四处横幅（首页 hero / 归档 / 友链 / 文章抬头）都是 CSS 背景图，浏览器要等 CSS 下载+解析完才会发现它们——LCP 前最后一道串行。不走 103 Link 头：明暗档（`x_mode` 是 localStorage 偏好，服务端不知道）与 ≤899px 的 `-sm` 分流都得在浏览器端现场判，Link 头只能写死一个 URL，猜错就是替用户白下一份 1920 大图。
+- 新增 `src/banners.js`：URL 清单（4 页 × 浅/深 × 大/小屏 16 条）从 `src/style.css` 的 `--bn-*` 变量手工同步，`bannerPreloadTag(kind)` 出一行自足内联脚本——读 themeboot 已写好的 `data-mode` / `data-theme` 属性（与 CSS 同一份判定），`matchMedia('(max-width: 899px)')` 与分流断点同源，createElement 一条 `link[rel=preload][as=image]`。
+- 注入点在 `injectTheme` 的 `</head>` 前（`stampAssets` 之后），按 body 标记识别页面（`hero-brand` / `arch-shell` / `friend-apply` / `wrap-post`），不按路由表——路由怎么改都不会多注或漏注；`isPagePath` 守卫把后台/登录排除。replacement 用函数形式（$ 展开陷阱守卫）。
+- `fetchpriority="high"` 只给首页 hero（它是 LCP）；归档/友链/文章抬头是装饰位，不与正文首图（`thumbTag` 已 high）抢带宽。**必须 `setAttribute` 写**：`e.fetchpriority=` 的 IDL 赋值在这份 Chrome 不反射成 attribute，等于没设——真机探针实测，不是猜的。
+- 守卫：`test-visual-fixes.mjs` 新增两块——清单与 CSS/文件字节三面对账（改图忘同步清单 = 红）、注入脚本判据与 899 断点一致 + 只有 hero 带 `setAttribute("fetchpriority","high")`；注入接线断言（isPagePath、四个 body 标记、函数形式 replacement）。
+
+### Verification（2027-01-02 横幅 preload 后）
+
+- `npm test` 全绿；本地 dev 真机探针 **17/17 通过**：4 页 × 明暗 × 宽窄，`link[rel=preload]` 的 href 与 CSS 实际吃的档位逐组一致，hero 四组 `fp=high`，`/categories` 预载 0 条。
+- 防双下载实测：首页 performance entries 里 `/banners/` 请求恰好 1 条——preload 与 CSS 背景图请求被浏览器按同 URL 去重，没有白下。
+- 本地踩坑复证：`.wrangler/state/v3/cache` 的 caches.default 落盘缓存跨 dev 重启存活，改 `src/` 后热重载仍吐旧 HTML——清缓存重启后新脚本才出现（与 P-131 同源，别再按「没生效」去查代码）。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。
