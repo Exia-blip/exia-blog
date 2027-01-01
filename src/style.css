@@ -912,7 +912,7 @@ a.cat-chip:hover { filter: brightness(0.96); }
 }
 .ed-tab {
   border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  padding: 4px 13px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  padding: 4px 13px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap;
 }
 .ed-tab:hover { color: var(--fg); }
 .ed-tab.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -1564,6 +1564,14 @@ body.editor-page, body.stat-page {
 @media (max-width: 1080px) {
   .brand-desc { max-width: 180px; }
 }
+/* 侧栏还在的 861–1060：工具条单行放不下 12 个工具，提前折成「标签/开关/收起钮 + 工具槽」两行，
+   避免工具卡被压到内部折两行、标签页文字竖排。≤860 的自动收起阈值不变。 */
+@media (max-width: 1060px) {
+  .ed-toolbar { flex-wrap: wrap; row-gap: 6px; }
+  .ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; }
+  .ed-tools-toggle { order: 2; margin-left: auto; }
+  .ed-tools::-webkit-scrollbar { display: none; }
+}
 @media (max-width: 860px) {
   .brand-desc { display: none; }
   /* 后台外壳：窄屏左栏折成顶部条，导航收进汉堡下拉，不再横排截断 */
@@ -1608,10 +1616,6 @@ body.editor-page, body.stat-page {
   /* 发布卡在窄屏堆叠字段，编辑区仍是单一宽面 + tab 切换 */
   .publish-card { padding: 14px 16px; gap: 11px; }
   .pub-grid, .pub-switches { grid-template-columns: 1fr; }
-  .ed-toolbar { flex-wrap: wrap; row-gap: 6px; }
-  .ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; }
-  .ed-tools-toggle { order: 2; margin-left: auto; }
-  .ed-tools::-webkit-scrollbar { display: none; }
   .ed-panes .pane { min-height: 0; }
   /* 窄屏：侧栏堆到编辑区下方，整页滚动，不再抽屉/遮罩 */
   .admin-main { overflow-y: auto; }

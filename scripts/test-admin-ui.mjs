@@ -137,13 +137,14 @@ assert.equal((editor.match(/data-cmd="[a-z]+"[^>]*aria-label="/g) || []).length,
 assert.match(css, /\.ed-tools \{[^}]*margin-left: auto[^}]*border: 1px solid var\(--line\)[^}]*background: var\(--card\)/, '工具条未收成右侧卡槽');
 assert.match(css, /\.ed-sep \{[^}]*width: 1px; height: 16px;[^}]*background: var\(--line\)/, '分组竖线缺失');
 assert.match(css, /\.ed-tools button:focus-visible \{[^}]*outline: 2px solid var\(--accent\)/, '工具按钮缺键盘焦点环');
-assert.match(css, /@media \(max-width: 860px\) \{[\s\S]*?\.ed-tools \{[^}]*overflow-x: auto[^}]*width: 100%; margin-left: 0/, '窄屏工具条未独占一行横滚');
+assert.match(css, /@media \(max-width: 1060px\) \{[\s\S]*?\.ed-tools \{[^}]*overflow-x: auto[^}]*width: 100%; margin-left: 0/, '≤1060 工具条未折成两行独占横滚');
+assert.match(css, /\.ed-tab \{[^}]*white-space: nowrap/, '标签页文字会被挤到竖排');
 // ⑪ 工具条收起/展开：按钮、收起态、窄屏自动切换
 assert.match(editor, /<button[^>]*class="ed-tools-toggle"[^>]*aria-controls="ed-tools"[^>]*aria-expanded="true"/, '工具条缺收起/展开按钮');
 assert.match(css, /\.ed-toolbar\.collapsed \.ed-tools \{ display: none; \}/, '收起态未隐藏工具条');
 assert.match(css, /\.ed-tools-toggle \{[^}]*width: 30px; height: 30px/, '收起按钮尺寸异常');
 assert.match(css, /\.ed-toolbar\.collapsed \.ed-tools-toggle svg \{ transform: rotate\(180deg\)/, '收起后箭头未翻转');
-assert.match(css, /@media \(max-width: 860px\) \{[\s\S]*?\.ed-tools-toggle \{ order: 2; margin-left: auto; \}/, '窄屏收起按钮未留在首行右侧');
+assert.match(css, /@media \(max-width: 1060px\) \{[\s\S]*?\.ed-tools-toggle \{ order: 2; margin-left: auto; \}/, '≤1060 收起按钮未留在首行右侧');
 assert.match(editor, /matchMedia\('\(max-width: 860px\)'\)/, '工具条未按窄屏断点自动切换');
 assert.match(editor, /mq\.addEventListener\('change', \(e\) => set\(e\.matches\)\)/, '跨断点未自动更新收起态');
 assert.match(editor, /btn\.addEventListener\('click', \(\) => set\(!bar\.classList\.contains\('collapsed'\)\)\)/, '收起按钮未接点击切换');

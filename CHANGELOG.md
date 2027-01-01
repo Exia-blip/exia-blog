@@ -163,6 +163,18 @@
 - 1440 浅/深 + 390 截图与 DOM 探针：桌面展开工具槽 424×34、收起后工具栏 49px、按钮始终贴右（x=1354）；390 进入自动收起、手动展开后工具栏 89px、工具槽 322×34 内横滚（scrollW 422）、零横向溢出。
 - `check:browser` 全部通过；`npm run deploy` 上线成功（Version ID `aace27bb`）；部署后即时 `check:live` **167/0 + sitemap 13/0 全绿**。
 
+### Fixed（2027-01-02 编辑器工具条临界宽度收口）
+
+- **实测结论**：≤860 窄屏横滚不挤压——按钮恒 30×28、分隔线 1px、工具槽单行 34px 高，只有宽度 <~480 时 scrollWidth 422 才超出 clientWidth（320 宽仍无页面横向溢出）；滚动条隐藏属移动端惯例，末两个工具（Mermaid、分割线）靠滑动到达。
+- **修 861–1060 中间宽度**：此前侧栏还在、工具条仍单行，工具卡被压到内部折两行（64px 高、4 条视觉行），标签页文字竖排。新增 `@media (max-width: 1060px)` 仅接管工具条三件套（`flex-wrap`、工具槽 `order:3; width:100%; overflow-x:auto; nowrap`、按钮 `order:2; margin-left:auto`），折成「标签/同步/收起钮 + 工具槽」两行；工具槽 467–630px 宽完整容纳 422px，无需横滚。≤860 的自动收起/展开 JS 阈值保持不变。
+- **标签页防竖排**：`.ed-tab` 补 `white-space: nowrap`。
+- **守卫**：`test-admin-ui.mjs` ⑩ 媒体查询断言 860 → 1060 并加 `.ed-tab` nowrap 判据（注入改回 860 变红）；`verify-editor.mjs` 新增 900 宽真机断言（工具槽 ≤40px 高、单行不折、标签高 ≤32、无横向溢出）。
+
+### Verification（2027-01-02 临界宽度收口后）
+
+- `npm test` 全绿；CSS gzip **25551 / 26000 B**（比上一版还少 6 B）；`check:browser` 全部通过；`verify-editor.mjs` **38 passed / 0 failed**。
+- 17 个宽度实测（1440 → 320）：1440–1100 单行 51px；1024–861 两行 89px、工具槽单行 34px、完整容纳；860–480 自动收起、展开后两行、≥560 无横滚；480–320 自动收起、展开后 tool slot 横滚 422px、按钮 30×28、分隔 1px、无页面溢出。
+
 ### Verification
 
 - `npm run build:sri`：CSS gzip 25281 / 26000 B（余 719 B）。

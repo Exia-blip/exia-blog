@@ -720,7 +720,7 @@ background: color-mix(in srgb, var(--fg) 4%, transparent);
 }
 .ed-tab {
 border: 0; background: transparent; color: var(--muted); cursor: pointer;
-padding: 4px 13px; border-radius: 6px; font-size: 13px; font-weight: 600;
+padding: 4px 13px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap;
 }
 .ed-tab:hover { color: var(--fg); }
 .ed-tab.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -1274,6 +1274,12 @@ border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 14px; f
 @media (max-width: 1080px) {
 .brand-desc { max-width: 180px; }
 }
+@media (max-width: 1060px) {
+.ed-toolbar { flex-wrap: wrap; row-gap: 6px; }
+.ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; }
+.ed-tools-toggle { order: 2; margin-left: auto; }
+.ed-tools::-webkit-scrollbar { display: none; }
+}
 @media (max-width: 860px) {
 .brand-desc { display: none; }
 .admin-shell { flex-direction: column; gap: 10px; padding: 10px; }
@@ -1314,10 +1320,6 @@ opacity: 1; visibility: visible; transform: none; pointer-events: auto;
 .admin-main { border-radius: 10px; }
 .publish-card { padding: 14px 16px; gap: 11px; }
 .pub-grid, .pub-switches { grid-template-columns: 1fr; }
-.ed-toolbar { flex-wrap: wrap; row-gap: 6px; }
-.ed-tools { order: 3; overflow-x: auto; flex-wrap: nowrap; width: 100%; margin-left: 0; scrollbar-width: none; }
-.ed-tools-toggle { order: 2; margin-left: auto; }
-.ed-tools::-webkit-scrollbar { display: none; }
 .ed-panes .pane { min-height: 0; }
 .admin-main { overflow-y: auto; }
 .editor-body { flex-direction: column; flex: 0 0 auto; height: auto; }

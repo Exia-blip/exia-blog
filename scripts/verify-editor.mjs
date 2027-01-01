@@ -235,6 +235,22 @@ try {
   await new Promise((r) => setTimeout(r, 200));
   const tb5 = await tbSt();
   t('回宽屏自动展开', !tb5.collapsed && tb5.toolsShown && tb5.expanded === 'true', JSON.stringify(tb5));
+  await page.setViewport({ width: 900, height: 900 });
+  await new Promise((r) => setTimeout(r, 200));
+  const tbMid = await page.evaluate(() => {
+    const tools = document.querySelector('.ed-tools');
+    const tab = document.querySelector('.ed-tab');
+    return {
+      toolsH: Math.round(tools.getBoundingClientRect().height),
+      toolsCW: tools.clientWidth,
+      toolsSW: tools.scrollWidth,
+      tabH: Math.round(tab.getBoundingClientRect().height),
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  t('900 中间宽度工具槽单行不折卡、标签不竖排', tbMid.toolsH <= 40 && tbMid.tabH <= 32 && tbMid.toolsCW >= tbMid.toolsSW && !tbMid.overflow, JSON.stringify(tbMid));
+  await page.setViewport({ width: 1440, height: 900 });
+  await new Promise((r) => setTimeout(r, 200));
 
   /* 预览里的 mermaid 应该被渲染出来 */
   await page.evaluate(() => {
