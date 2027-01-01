@@ -11,6 +11,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { report } from './pitfall-check.mjs';
+import { BANNER_PRELOADS, bannerPreloadTag } from '../src/banners.js';
 
 const ROOT = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const css = readFileSync(join(ROOT, 'public/style.css'), 'utf8');
@@ -407,6 +408,60 @@ t('夜读横幅语言：四处共用 --bn-skin，文章抬头也是同款横幅'
   assert.ok(!smQ.includes('[data-theme='), '分流块不许带 [data-theme]，TC-06 骨架计数会涨');
   assert.ok(!/-sm\.webp/.test(css.slice(0, css.indexOf('@media (max-width: 899px)'))), '大屏基底变量不该直接吃 -sm 图');
 }, 'P-153');
+
+/* 横幅 preload（2027-01-02，任务③）：src/banners.js 的清单与 CSS 三面对账 +
+   注入脚本判据与 CSS 同源。这里要是红了，多半是改了横幅图或 899 断点
+   但只改了一处 —— preload 的 URL 与 CSS 吃的差一个字符，浏览器就当两个资源，
+   提前下的那份全程没人用（103 段同款事故，preload 版）。 */
+t('横幅 preload：banners.js 清单与 CSS 同源，注入脚本判据与分流断点一致', () => {
+  for (const [kind, m] of Object.entries(BANNER_PRELOADS)) {
+    /* 四个档位一条都不能少：l/lsm=浅色大/小屏，d/dsm=暗色大/小屏 */
+    for (const k of ['l', 'lsm', 'd', 'dsm']) {
+      assert.ok(typeof m[k] === 'string' && m[k].startsWith('/banners/'), `${kind}.${k} 缺 URL`);
+      assert.ok(css.includes(`"${m[k]}"`) || css.includes(`${m[k]}`), `${kind}.${k}=${m[k]} 在 CSS 里找不到（改图没同步清单，或反之）`);
+    }
+    /* 与文件字节对账：URL 里的 ?v= 必须等于文件 sha256 前 8 位 */
+    for (const k of ['l', 'lsm', 'd', 'dsm']) {
+      const mm = m[k].match(/\/banners\/([a-z-]+\.webp)\?v=([0-9a-f]{8})$/);
+      assert.ok(mm, `${kind}.${k} 不是「/banners/名.webp?v=8位哈希」形态：${m[k]}`);
+      const p = join(ROOT, 'public/banners', mm[1]);
+      assert.ok(existsSync(p), `横幅文件不存在：${p}`);
+      const h = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
+      assert.equal(h, mm[2], `${kind}.${k} ${mm[1]} 的 ?v=${mm[2]} 与文件字节不符（应为 ${h}）`);
+    }
+    const tag = bannerPreloadTag(kind);
+    assert.ok(tag.startsWith('<script>') && tag.endsWith('</script>'), `${kind} 的注入标签不是一段内联脚本`);
+    /* 判据必须与 CSS 同源：读 data-mode（themeboot 写好的属性）、
+       899 断点（与 --bn-* 分流媒体查询同一个数）、data-theme 守卫
+       （横幅规则全在 :root[data-theme="anzhiyu"] 底下）。 */
+    assert.ok(tag.includes('data-mode') && tag.includes('data-theme') && tag.includes('"anzhiyu"'), `${kind} 注入脚本缺 data-mode/data-theme 判据`);
+    assert.ok(tag.includes('max-width: 899px'), `${kind} 注入脚本的窄屏断点与 CSS 分流（899）不一致`);
+    assert.ok(tag.includes('rel="preload"') && tag.includes('as="image"'), `${kind} 注入脚本不是 image preload`);
+    /* 四档 URL 全进脚本、别的页的图不串门 */
+    for (const k of ['l', 'lsm', 'd', 'dsm']) assert.ok(tag.includes(m[k]), `${kind} 注入脚本缺 ${m[k]}`);
+    for (const other of Object.keys(BANNER_PRELOADS)) {
+      if (other === kind) continue;
+      for (const k of ['l', 'lsm', 'd', 'dsm']) assert.ok(!tag.includes(BANNER_PRELOADS[other][k]), `${kind} 注入脚本串进了 ${other} 的图`);
+    }
+    /* 只有首页 hero 是 LCP，给 fetchpriority=high；其余页不抢正文首图带宽。
+       必须是 setAttribute 形式：e.fetchpriority= 的 IDL 反射在这份 Chrome
+       不落 attribute（真机探针验过），断言锁死写法防止改回去。 */
+    assert.ok((kind === 'hero') === tag.includes('setAttribute("fetchpriority","high")'), `${kind} 的 fetchpriority 档位不对（只有 hero 该有 high，且必须 setAttribute）`);
+  }
+  /* 换主题不发 preload：把 data-theme 守卫删了，非安知鱼主题会白下一张它没有的图 */
+  assert.ok(bannerPreloadTag('') === '' && bannerPreloadTag(undefined) === '', '未知 kind 应返回空串而不是注入垃圾');
+});
+
+t('横幅 preload：injectTheme 按页注入，replacement 用函数形式', () => {
+  /* 注入必须挂在 isPagePath 底下 —— 后台/登录页不注入，别把横幅脚本带进 admin */
+  const wiring = indexSrc.slice(indexSrc.indexOf('横幅 preload（2027-01-02，任务③）'), indexSrc.indexOf('横幅 preload（2027-01-02，任务③）') + 900);
+  assert.ok(wiring.includes('isPagePath(url.pathname)'), '横幅注入没挂在 isPagePath 守卫下，后台页会被带上脚本');
+  for (const marker of ["'hero-brand'", "'arch-shell'", "'friend-apply'", "'wrap-post'"]) {
+    assert.ok(wiring.includes(marker), `页面识别缺 ${marker} 标记（按 body 识别，不按路由表）`);
+  }
+  /* 注入点必须走函数形式 replacement（$ 展开陷阱，见 test-replace-injection.mjs） */
+  assert.ok(/bannerPreloadTag\(bn\)\}<\/head>`\)/.test(wiring), '横幅注入没用函数形式 replacement');
+});
 
 console.log(fails.length ? `\n✗ ${fails.length} 项视觉修复断言失败` : '');
 process.exit(fails.length ? 1 : 0);

@@ -3,6 +3,7 @@ import { loginRedirect, handleCallback, logout, authStatus, currentUser, ownerOr
 import { html, json, umamiOn, collectOrigins, metaDesc, sqlIso, tagOf, localDay, localParts, siteOrigin, hostRedirect, isLocalHost, pageParams } from './utils.js';
 import { checkFriends, checkSelfHealth, sweepComments } from './cron.js';
 import { themeCssTag, themeCssPath, getSite } from './settings.js';
+import { bannerPreloadTag } from './banners.js';
 import { themeBootTag } from './themeboot.js';
 import { extractExcerpt, renderBody, tocOf, wordStatsFromHtml } from '../public/md.js';
 import { coverOf, displayCoverOf, autoThumb, isAutoCover, ogCoverOf, thumbOf } from './cover.js';
@@ -2302,6 +2303,27 @@ async function injectTheme(env, res, url) {
   }
   // 资源带部署版本号，静态资源才能一年强缓存
   body = stampAssets(body, env);
+
+  /* 横幅 preload（2027-01-02，任务③）。hero/归档/友链/文章抬头都是 CSS 背景图，
+     浏览器要等 CSS 下载+解析完才会发现它 —— LCP 前最后一道串行。不走 103 Link
+     头：明暗（x_mode 是本地偏好，服务端不知道）与 ≤899px 的 -sm 分流都得在
+     浏览器端现场判，Link 头只能写死一个 URL，猜错就是替用户白下一份 1920 大图
+     （103 段注释里「首图不进 Link 头」的同一理由）。按页注入一行自足脚本，
+     在 head 解析完之前挂上正确档位的 preload；判据与 CSS 同源，见 src/banners.js。
+     页面识别不按路由表按 body：哪个模板真带着横幅标记，哪页才注入 ——
+     路由将来怎么改，这里都不会多注或漏注。 */
+  if (isPagePath(url.pathname)) {
+    const bn = body.includes('hero-brand')
+      ? 'hero'
+      : body.includes('arch-shell')
+        ? 'arch'
+        : body.includes('friend-apply')
+          ? 'friends'
+          : body.includes('wrap-post')
+            ? 'post'
+            : '';
+    if (bn) body = body.replace('</head>', () => `${bannerPreloadTag(bn)}</head>`);
+  }
 
   const headers = new Headers(res.headers);
   headers.delete('content-length');
