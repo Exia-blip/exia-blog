@@ -226,11 +226,25 @@ export async function queuePage(env, request) {
 
 /** 纯渲染：单测喂假数据即可验证转义与结构。rows 是 audit_log 行。 */
 export function renderAudit({ site = {}, rows = [], nav = null }) {
-  const actions = [...new Set(rows.map((r) => r.action || '—'))];
-  const filters = actions.length > 1
-    ? `<div class="year-filter adm-audit-filters">
-        <button type="button" class="tag on" data-audit-act="">全部</button>
-        ${actions.map((a) => `<button type="button" class="tag" data-audit-act="${esc(a)}">${esc(a)}</button>`).join('')}
+  const acts = new Map();
+  const actors = new Map();
+  for (const r of rows) {
+    const a = r.action || '—';
+    const who = r.actor_login || (r.actor_id ? `#${r.actor_id}` : 'system');
+    acts.set(a, (acts.get(a) || 0) + 1);
+    actors.set(who, (actors.get(who) || 0) + 1);
+  }
+  const filters = rows.length
+    ? `<div class="adm-audit-filters">
+        ${acts.size > 1 ? `<div class="year-filter">
+          <button type="button" class="tag on" data-audit-act="">全部 <span class="adm-audit-n">${rows.length}</span></button>
+          ${[...acts].map(([a, n]) => `<button type="button" class="tag" data-audit-act="${esc(a)}">${esc(a)} <span class="adm-audit-n">${n}</span></button>`).join('')}
+        </div>` : ''}
+        <div class="adm-audit-fields">
+          ${actors.size > 1 ? `<select class="adm-audit-actor" aria-label="按操作人筛选"><option value="">全部操作人</option>${[...actors].map(([w, n]) => `<option value="${esc(w)}">${esc(w)} (${n})</option>`).join('')}</select>` : ''}
+          <input class="adm-audit-q" type="text" placeholder="搜操作人、对象或详情" aria-label="搜索日志">
+          <span class="adm-audit-count">显示 ${rows.length} / 共 ${rows.length} 条</span>
+        </div>
       </div>`
     : '';
   const list = rows.length
@@ -246,7 +260,7 @@ export function renderAudit({ site = {}, rows = [], nav = null }) {
       <td class="adm-audit-detail">${esc(r.detail || '—')}</td>
     </tr>`
         )
-        .join('')}</tbody></table></div>`
+        .join('')}<tr class="adm-audit-none" hidden><td colspan="5">没有匹配的记录，换个关键词或清空筛选试试。</td></tr></tbody></table></div>`
     : emptyState('还没有操作记录。文章增删改、审核、评论处置、友链变更与版本回滚都会记在这里。');
   const body = `<div class="wrap-s">
 <div class="admin-view-card">
@@ -264,14 +278,35 @@ export function renderAudit({ site = {}, rows = [], nav = null }) {
 (() => {
   const bar = document.querySelector('.adm-audit-filters');
   if (!bar) return;
-  const rows = [...document.querySelectorAll('.adm-audit-table tbody tr')];
+  const rows = [...document.querySelectorAll('.adm-audit-table tbody tr[data-audit-act]')];
+  const none = document.querySelector('.adm-audit-none');
+  const q = bar.querySelector('.adm-audit-q');
+  const actor = bar.querySelector('.adm-audit-actor');
+  const count = bar.querySelector('.adm-audit-count');
+  let act = '';
+  const apply = () => {
+    const kw = q ? q.value.trim().toLowerCase() : '';
+    const who = actor ? actor.value : '';
+    let shown = 0;
+    rows.forEach((tr) => {
+      const hit = (!act || tr.dataset.auditAct === act)
+        && (!who || (tr.querySelector('.adm-audit-actor')?.textContent || '') === who)
+        && (!kw || tr.textContent.toLowerCase().includes(kw));
+      tr.hidden = !hit;
+      if (hit) shown++;
+    });
+    if (none) none.hidden = shown > 0;
+    if (count) count.textContent = shown ? '显示 ' + shown + ' / 共 ' + rows.length + ' 条' : '没有匹配的记录（共 ' + rows.length + ' 条）';
+  };
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-audit-act]');
     if (!b) return;
-    const act = b.getAttribute('data-audit-act');
+    act = b.getAttribute('data-audit-act');
     bar.querySelectorAll('.tag').forEach((x) => x.classList.toggle('on', x === b));
-    rows.forEach((tr) => { tr.hidden = !!act && tr.dataset.auditAct !== act; });
+    apply();
   });
+  q?.addEventListener('input', apply);
+  actor?.addEventListener('change', apply);
 })();
 </script>`;
   return renderAdminShell({
@@ -652,21 +687,17 @@ export function mediaRows(objects = []) {
 
 export function renderMediaAdmin({ site = {}, rows = [], nav = null, sum = 0, truncated = false, error = '' }) {
   const list = rows.length
-    ? rows
-        .map(
-          (o) => `<div class="adm-fr-row">
-    <div class="adm-fr-main">
-      <img class="admin-ava" src="${esc(imgSrc(o.key))}" alt="" width="54" height="54" loading="lazy" decoding="async">
-      <strong class="adm-fr-name">${esc(String(o.key).split('/').pop())}</strong>
-      <span class="adm-fr-code">${esc(fmtBytes(o.size))}</span>
-      <span class="adm-fr-latency">${esc(toCN(o.uploaded))}</span>
-    </div>
-    <div class="adm-fr-ops">
-      <a class="adm-fr-op" href="${esc(imgSrc(o.key))}" target="_blank" rel="noopener noreferrer">打开</a>
-    </div>
-  </div>`
-        )
-        .join('')
+    ? `<div class="adm-media-grid">${rows
+        .map((o) => {
+          const src = esc(imgSrc(o.key));
+          return `<a class="adm-media-card" href="${src}" target="_blank" rel="noopener noreferrer" title="点击查看原图">
+    <img class="adm-media-thumb" src="${src}" alt="" width="320" height="240" loading="lazy" decoding="async">
+    <span class="adm-media-name">${esc(String(o.key).split('/').pop())}</span>
+    <span class="adm-media-code">${esc(fmtBytes(o.size))}</span>
+    <span class="adm-media-time">${esc(toCN(o.uploaded))}</span>
+  </a>`;
+        })
+        .join('')}</div>`
     : emptyState(
         error
           ? `读取 R2 失败：${error}`
@@ -680,10 +711,12 @@ export function renderMediaAdmin({ site = {}, rows = [], nav = null, sum = 0, tr
     <span class="view-tag">R2 · 只读清单</span>
   </div>
   <div class="admin-view-body">
-    ${row('对象', `${rows.length}${truncated ? '+' : ''} 个`)}
-    ${row('合计', fmtBytes(sum))}
-    ${row('读取', error ? '失败' : '正常', error ? 'bad' : 'ok')}
-    <p class="sv-note">图片由编辑器直传 R2；这里只列不删 —— 正文引用的图删掉就是线上裂图。清理走命令行。</p>
+    <div class="dash-kpi-strip adm-media-stats">
+      <div class="dash-kpi-mini"><span class="dash-kpi-l">对象</span><strong class="dash-kpi-v">${rows.length}${truncated ? '+' : ''}</strong></div>
+      <div class="dash-kpi-mini"><span class="dash-kpi-l">合计</span><strong class="dash-kpi-v">${esc(fmtBytes(sum))}</strong></div>
+      <div class="dash-kpi-mini"><span class="dash-kpi-l">读取</span>${pill(error ? 'bad' : 'ok', error ? '失败' : '正常')}</div>
+    </div>
+    <p class="sv-note">图片由编辑器直传 R2；这里只列不删 —— 正文引用的图删掉就是线上裂图。点击卡片看原图，清理走命令行。</p>
   </div>
 </div>
 <div class="admin-view-card">
@@ -691,7 +724,7 @@ export function renderMediaAdmin({ site = {}, rows = [], nav = null, sum = 0, tr
     <span>图片</span>
     <span class="view-tag">${rows.length} 条${truncated ? ' · 已达单次上限 200' : ''}</span>
   </div>
-  <div class="admin-view-body adm-fr-list">
+  <div class="admin-view-body">
     ${list}
   </div>
 </div>

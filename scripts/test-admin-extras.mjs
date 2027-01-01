@@ -51,22 +51,36 @@ assert.ok(!/undefined|NaN|\[object Object\]/.test(renderAudit({})));
 const auditMulti = renderAudit({
   site: {},
   rows: [
-    { action: 'post.save', created_at: '2026-11-22 01:00:00' },
-    { action: 'comment.delete', created_at: '2026-11-22 01:01:00' },
+    { action: 'post.save', actor_login: 'admin', target_type: 'post', target_id: 7, detail: '更新标题', created_at: '2026-11-22 01:00:00' },
+    { action: 'comment.delete', actor_login: 'editor', target_type: 'comment', target_id: 3, detail: '清理广告', created_at: '2026-11-22 01:01:00' },
   ],
 });
 assert.ok(auditMulti.includes('adm-audit-filters') && auditMulti.includes('data-audit-act="post.save"'),
   '多动作日志应有筛选 chips');
-assert.ok(auditMulti.includes('tr.hidden =') && /tr data-audit-act=/.test(auditMulti),
-  '筛选应按动作切换 tr.hidden');
+assert.ok(/<select class="adm-audit-actor"/.test(auditMulti) && /<option value="editor"/.test(auditMulti),
+  '多操作人应有操作人下拉筛选');
+assert.ok(/<input class="adm-audit-q"/.test(auditMulti)
+  && /<span class="adm-audit-count">显示 2 \/ 共 2 条<\/span>/.test(auditMulti)
+  && /class="adm-audit-n"/.test(auditMulti),
+  '日志筛选应有关键词搜索、命中计数与 chip 计数（判据落在实际 HTML 元素，不能只匹配脚本里的类名）');
+assert.ok(auditMulti.includes('tr.hidden =') && /tr data-audit-act=/.test(auditMulti)
+  && auditMulti.includes("q?.addEventListener('input', apply)")
+  && auditMulti.includes("actor?.addEventListener('change', apply)")
+  && auditMulti.includes('没有匹配的记录')
+  && /<tr class="adm-audit-none" hidden><td colspan="5">/.test(auditMulti)
+  && auditMulti.includes('none.hidden = shown > 0'),
+  '筛选应组合动作/操作人/关键词切换 tr.hidden，并给出无匹配提示（空结果行靠 hidden 切换，不能用 display）');
 const adminCss = readFileSync('src/style.css', 'utf8');
 assert.ok(/\.stat-page \.sv-empty::before/.test(adminCss)
   && /\.stat-page \.dash-kpi\.zero \.dash-kpi-v/.test(adminCss)
   && /\.stat-page \.dash-kpi-hero/.test(adminCss)
   && /\.stat-page \.dash-kpi-strip/.test(adminCss)
-  && /\.stat-page \.sv-summary a/.test(adminCss),
-  '后台行/空态/主次卡/待办直达语言丢失');
-ok('审计页渲染：转义、动作名、空态无脏值 + 筛选芯片');
+  && /\.stat-page \.sv-summary a/.test(adminCss)
+  && /\.stat-page \.adm-media-grid/.test(adminCss)
+  && /\.stat-page \.adm-audit-fields/.test(adminCss)
+  && /\.stat-page \.adm-audit-none td/.test(adminCss),
+  '后台行/空态/主次卡/待办直达/媒体网格/日志筛选语言丢失');
+ok('审计页渲染：转义、动作名、空态无脏值 + 组合筛选（动作/操作人/关键词/计数）');
 
 const hist = renderHistory({
   site: {}, post: { id: 7, title: '版本测试' },

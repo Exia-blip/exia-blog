@@ -132,8 +132,11 @@ export const TOK_EXCEPTION = Object.freeze({
        meta 真类名是 .card-meta，该规则从未命中）与 `nav.top button`
        组选择器（导航里只有 <a>），各带走一处 --muted 文字色。
        同日下线「切换风格」弹窗（只剩一套主题，明暗改走页脚三档/右键菜单），
-       `.theme-btn` 与 `.theme-pop`/`tp-*` 共带走 7 处 --muted 消费，降到 156。 */
-    sites: 156,
+       `.theme-btn` 与 `.theme-pop`/`tp-*` 共带走 7 处 --muted 消费，降到 156。
+       2027-01-02 阶段 B 媒体库网格与日志筛选增强，新增 `.adm-media-code/.adm-media-time`、
+       `.adm-audit-n`、`.adm-audit-count` 三处次要文字色，以及筛选无结果的
+       `.adm-audit-none td` 一处，回到 160。 */
+    sites: 160,
   },
 });
 
